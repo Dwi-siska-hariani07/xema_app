@@ -1,13 +1,909 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class EditProfileScreen extends StatelessWidget {
+class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
   @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  // Data Profil Pengguna
+  String _name = 'Lisa Arunia';
+
+  // No. Handphone & Email DIBATASI dan TIDAK DAPAT DIEDIT SAMA SEKALI
+  final String _phoneNumber = '0851 2343 5656';
+  final String _email = 'Lisaarunia@gmail.com';
+
+  // Komponen Identitas Baru
+  String _ktpNumber = '3201 2345 6789 0001';
+  final String _passwordMasked = '••••••••';
+  String _actualPassword = 'password123';
+
+  // Unggahan Foto Kartu Identitas (KTP)
+  bool _hasKtpPhoto = true;
+  String _ktpFileName = 'KTP_Lisa_Arunia_Valid.jpg';
+  int _selectedAvatarIndex = 0; // 0: Figma avatar default, 1: Kamera, 2: Galeri
+
+  // Feedback jika user mencoba mengklik field yang dibatasi (No HP & Email)
+  void _showLockedFieldNotice(String fieldName) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF262626),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        duration: const Duration(seconds: 3),
+        content: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_rounded, color: Color(0xFFFFA726), size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Akses Dibatasi',
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Pengubahan $fieldName tidak dapat diedit sama sekali demi keamanan dan verifikasi akun Anda.',
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: const Color(0xFFDDDDDD),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSuccessNotice(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF1B5E20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        duration: const Duration(seconds: 3),
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: GoogleFonts.robotoSlab(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Dialog Ubah Nama
+  void _showEditNameDialog() {
+    final TextEditingController nameController = TextEditingController(text: _name);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Ubah Nama',
+          style: GoogleFonts.robotoSlab(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Colors.black,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Masukkan nama lengkap sesuai identitas resmi Anda:',
+              style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: nameController,
+              autofocus: true,
+              style: GoogleFonts.robotoSlab(fontSize: 15),
+              decoration: InputDecoration(
+                labelText: 'Nama Lengkap',
+                hintText: 'Contoh: Lisa Arunia',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.robotoSlab(color: Colors.grey[700]),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFCA31FF),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              if (nameController.text.trim().isNotEmpty) {
+                setState(() {
+                  _name = nameController.text.trim();
+                });
+                Navigator.pop(ctx);
+                _showSuccessNotice('Nama berhasil diperbarui.');
+              }
+            },
+            child: Text(
+              'Simpan',
+              style: GoogleFonts.robotoSlab(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Dialog Ubah Nomor KTP (NIK 16 Digit)
+  void _showEditKtpDialog() {
+    final TextEditingController ktpController =
+        TextEditingController(text: _ktpNumber.replaceAll(' ', ''));
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Ubah Nomor KTP (NIK)',
+            style: GoogleFonts.robotoSlab(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Colors.black,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Masukkan 16 digit Nomor Induk Kependudukan (NIK) resmi:',
+                style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ktpController,
+                keyboardType: TextInputType.number,
+                maxLength: 16,
+                style: GoogleFonts.robotoSlab(fontSize: 15, letterSpacing: 1.2),
+                decoration: InputDecoration(
+                  labelText: 'Nomor KTP (16 Digit)',
+                  hintText: '3201xxxxxxxxxxxx',
+                  errorText: errorMsg,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
+                  ),
+                ),
+                onChanged: (val) {
+                  if (errorMsg != null) {
+                    setDialogState(() => errorMsg = null);
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Batal',
+                style: GoogleFonts.robotoSlab(color: Colors.grey[700]),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFCA31FF),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () {
+                final text = ktpController.text.replaceAll(' ', '').trim();
+                if (text.length != 16) {
+                  setDialogState(() {
+                    errorMsg = 'Nomor KTP harus terdiri dari 16 digit angka';
+                  });
+                  return;
+                }
+                final formatted =
+                    '${text.substring(0, 4)} ${text.substring(4, 8)} ${text.substring(8, 12)} ${text.substring(12, 16)}';
+                setState(() {
+                  _ktpNumber = formatted;
+                });
+                Navigator.pop(ctx);
+                _showSuccessNotice('Nomor KTP berhasil diperbarui.');
+              },
+              child: Text(
+                'Simpan',
+                style: GoogleFonts.robotoSlab(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Dialog Ubah Password
+  void _showEditPasswordDialog() {
+    final TextEditingController oldPassCtrl = TextEditingController();
+    final TextEditingController newPassCtrl = TextEditingController();
+    final TextEditingController confirmPassCtrl = TextEditingController();
+    bool obscureOld = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+    String? errorText;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'Ubah Kata Sandi',
+            style: GoogleFonts.robotoSlab(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Colors.black,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (errorText != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.red[50],
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red[200]!),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.red, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            errorText!,
+                            style: GoogleFonts.robotoSlab(
+                              color: Colors.red[900],
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                TextField(
+                  controller: oldPassCtrl,
+                  obscureText: obscureOld,
+                  style: GoogleFonts.robotoSlab(fontSize: 14),
+                  decoration: InputDecoration(
+                    labelText: 'Kata Sandi Saat Ini',
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscureOld ? Icons.visibility_off : Icons.visibility,
+                        color: Colors.grey[600],
+                      ),
+                      onPressed: () => setDialogState(() => obscureOld = !obscureOld),
+                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: newPassCtrl,
+                  obscureText: obscureNew,
+                  style: GoogleFonts.robotoSlab(fontSize: 14),
+                  decoration: InputDecoration(
+                    labelText: 'Kata Sandi Baru (Min. 6 Karakter)',
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscureNew ? Icons.visibility_off : Icons.visibility,
+                        color: Colors.grey[600],
+                      ),
+                      onPressed: () => setDialogState(() => obscureNew = !obscureNew),
+                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmPassCtrl,
+                  obscureText: obscureConfirm,
+                  style: GoogleFonts.robotoSlab(fontSize: 14),
+                  decoration: InputDecoration(
+                    labelText: 'Konfirmasi Kata Sandi Baru',
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscureConfirm ? Icons.visibility_off : Icons.visibility,
+                        color: Colors.grey[600],
+                      ),
+                      onPressed: () => setDialogState(() => obscureConfirm = !obscureConfirm),
+                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                'Batal',
+                style: GoogleFonts.robotoSlab(color: Colors.grey[700]),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFCA31FF),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () {
+                if (oldPassCtrl.text.isEmpty) {
+                  setDialogState(() => errorText = 'Masukkan kata sandi saat ini.');
+                  return;
+                }
+                if (oldPassCtrl.text != _actualPassword) {
+                  setDialogState(() => errorText = 'Kata sandi saat ini tidak cocok.');
+                  return;
+                }
+                if (newPassCtrl.text.length < 6) {
+                  setDialogState(() => errorText = 'Kata sandi baru minimal 6 karakter.');
+                  return;
+                }
+                if (newPassCtrl.text != confirmPassCtrl.text) {
+                  setDialogState(() => errorText = 'Konfirmasi kata sandi tidak cocok.');
+                  return;
+                }
+                setState(() {
+                  _actualPassword = newPassCtrl.text;
+                });
+                Navigator.pop(ctx);
+                _showSuccessNotice('Kata sandi berhasil diperbarui.');
+              },
+              child: Text(
+                'Simpan',
+                style: GoogleFonts.robotoSlab(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Modal Pilih Foto Profil
+  void _showChangePhotoModal() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Perbarui Foto Profil',
+                  style: GoogleFonts.robotoSlab(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Pilih sumber foto profil yang ingin Anda gunakan:',
+              style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFFF3E5F5),
+                child: Icon(Icons.camera_alt_rounded, color: Color(0xFFCA31FF)),
+              ),
+              title: Text(
+                'Ambil Foto dengan Kamera',
+                style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
+              ),
+              subtitle: Text(
+                'Ambil foto selfie langsung untuk foto profil',
+                style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() => _selectedAvatarIndex = 1);
+                _showSuccessNotice('Foto profil baru berhasil diambil.');
+              },
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFFF3E5F5),
+                child: Icon(Icons.photo_library_rounded, color: Color(0xFFCA31FF)),
+              ),
+              title: Text(
+                'Pilih dari Galeri Foto',
+                style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
+              ),
+              subtitle: Text(
+                'Pilih foto dari penyimpanan galeri perangkat',
+                style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() => _selectedAvatarIndex = 2);
+                _showSuccessNotice('Foto profil berhasil dipilih dari galeri.');
+              },
+            ),
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Colors.grey[200],
+                child: const Icon(Icons.restore_rounded, color: Colors.black87),
+              ),
+              title: Text(
+                'Gunakan Avatar Asli',
+                style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() => _selectedAvatarIndex = 0);
+                _showSuccessNotice('Foto profil dikembalikan ke avatar default.');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Modal Unggah Foto KTP
+  void _showUploadKtpModal() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Unggah Foto Kartu Identitas (KTP)',
+                  style: GoogleFonts.robotoSlab(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Pastikan foto KTP tampak jelas, tidak buram, dan semua teks dapat terbaca dengan sempurna.',
+              style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFFE8F5E9),
+                child: Icon(Icons.camera_alt_rounded, color: Color(0xFF2E7D32)),
+              ),
+              title: Text(
+                'Ambil Foto KTP Fisik (Kamera)',
+                style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
+              ),
+              subtitle: Text(
+                'Posisikan seluruh bagian KTP dalam bingkai foto',
+                style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  _hasKtpPhoto = true;
+                  _ktpFileName = 'KTP_${_name.replaceAll(' ', '_')}_Kamera.jpg';
+                });
+                _showSuccessNotice('Foto KTP baru berhasil difoto dan diunggah.');
+              },
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFFEDE7F6),
+                child: Icon(Icons.image_outlined, color: Color(0xFFCA31FF)),
+              ),
+              title: Text(
+                'Pilih File KTP dari Galeri / Dokumen',
+                style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
+              ),
+              subtitle: Text(
+                'Format JPG/PNG, ukuran file maksimal 5MB',
+                style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  _hasKtpPhoto = true;
+                  _ktpFileName = 'KTP_${_name.replaceAll(' ', '_')}_Galeri.png';
+                });
+                _showSuccessNotice('Foto KTP berhasil diperbarui dari galeri.');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Widget Baris Profil Interaktif / Read-Only
+  Widget _buildProfileRow({
+    required String label,
+    required String value,
+    required VoidCallback? onTap,
+    bool isLocked = false,
+    bool isPassword = false,
+  }) {
+    return InkWell(
+      onTap: isLocked ? () => _showLockedFieldNotice(label) : onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 21.0, vertical: 16.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Label sisi kiri (bersih tanpa tulisan/badge terkunci)
+            Text(
+              label,
+              style: GoogleFonts.robotoSlab(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Colors.black,
+              ),
+            ),
+
+            // Nilai sisi kanan
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.robotoSlab(
+                        fontSize: isPassword ? 18 : 16,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.black,
+                        letterSpacing: isPassword ? 2.0 : 0.0,
+                      ),
+                    ),
+                  ),
+                  if (!isLocked) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 22,
+                      color: Colors.grey[600],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Widget Tampilan Kartu Identitas (KTP)
+  Widget _buildKtpCardPreview() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 21, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBFBFB),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE0E0E0), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header Kartu
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 16, top: 14, bottom: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.badge_rounded, color: Color(0xFFCA31FF), size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Foto Kartu Identitas (KTP)',
+                      style: GoogleFonts.robotoSlab(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _hasKtpPhoto ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _hasKtpPhoto ? const Color(0xFF81C784) : const Color(0xFFFFB74D),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _hasKtpPhoto ? Icons.verified_rounded : Icons.info_outline,
+                        size: 14,
+                        color: _hasKtpPhoto ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _hasKtpPhoto ? 'Terverifikasi' : 'Belum Lengkap',
+                        style: GoogleFonts.robotoSlab(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _hasKtpPhoto ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Tampilan Mockup e-KTP Indonesia
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE1F5FE), Color(0xFFB3E5FC)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF81D4FA), width: 1.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  'REPUBLIK INDONESIA',
+                  style: GoogleFonts.robotoSlab(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF01579B),
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                Text(
+                  'KARTU TANDA PENDUDUK',
+                  style: GoogleFonts.robotoSlab(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0277BD),
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Informasi Data KTP
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'NIK : $_ktpNumber',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF0D47A1),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Nama  : $_name',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          Text(
+                            'Status : WARGA NEGARA INDONESIA',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.black54,
+                            ),
+                          ),
+                          Text(
+                            'Berlaku: SEUMUR HIDUP',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Foto KTP Thumbnail
+                    Container(
+                      width: 58,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: Colors.blueGrey[100],
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFF0288D1), width: 1.2),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: _selectedAvatarIndex == 0
+                            ? Image.asset(
+                                'assets/profile/edit_foto_avatar.png',
+                                fit: BoxFit.cover,
+                              )
+                            : Container(
+                                color: const Color(0xFFCA31FF),
+                                child: const Icon(
+                                  Icons.person,
+                                  color: Colors.white,
+                                  size: 40,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Info Nama File & Tombol Unggah / Ganti
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.file_present_rounded, size: 18, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          _ktpFileName,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 12,
+                            color: Colors.grey[700],
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ElevatedButton.icon(
+                  onPressed: _showUploadKtpModal,
+                  icon: const Icon(Icons.camera_alt_outlined, size: 16, color: Colors.white),
+                  label: Text(
+                    'Unggah / Ganti',
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFCA31FF),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Ukuran layar acuan Figma 393 x 852
-    // Menggunakan LayoutBuilder atau SafeArea dengan padding presisi
     final double statusBarHeight = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -18,9 +914,7 @@ class EditProfileScreen extends StatelessWidget {
           children: [
             // =========================================================
             // 1. TOP HEADER / APP BAR SECTION
-            // Sesuai Figma: Arrow x: 5, y: 44, w: 51, h: 51
-            // Text "Profil Saya" SemiBold
-            // Garis pembatas bawah header y: ~104 - 110
+            // Sesuai Figma & Desain Xema: Arrow Back + "Profil Saya"
             // =========================================================
             Container(
               color: Colors.white,
@@ -32,7 +926,6 @@ class EditProfileScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const SizedBox(width: 5),
-                  // Tombol panah kembali ukuran W: 51, H: 51
                   InkWell(
                     onTap: () => Navigator.pop(context),
                     borderRadius: BorderRadius.circular(25),
@@ -49,142 +942,181 @@ class EditProfileScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  // Teks "Profil Saya" SemiBold 20
                   Text(
                     'Profil Saya',
                     style: GoogleFonts.robotoSlab(
                       fontSize: 20,
-                      fontWeight: FontWeight.w600, // SemiBold
+                      fontWeight: FontWeight.w600,
                       color: Colors.black,
                     ),
                   ),
                 ],
               ),
             ),
-            // Garis hitam pemisah header
             const Divider(height: 1, thickness: 1, color: Colors.black),
 
             // =========================================================
             // 2. ROW 1: Edit Foto (Avatar Lingkaran w: 58, h: 58)
             // =========================================================
-            Container(
-              height: 80,
-              padding: const EdgeInsets.only(left: 21.0, right: 21.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'Edit Foto',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500, // Medium
-                      color: Colors.black,
+            InkWell(
+              onTap: _showChangePhotoModal,
+              child: Container(
+                height: 80,
+                padding: const EdgeInsets.symmetric(horizontal: 21.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Edit Foto',
+                      style: GoogleFonts.robotoSlab(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.black,
+                      ),
                     ),
-                  ),
-                  Image.asset(
-                    'assets/profile/edit_foto_avatar.png',
-                    width: 58,
-                    height: 58,
-                    fit: BoxFit.contain,
-                  ),
-                ],
+                    Stack(
+                      children: [
+                        _selectedAvatarIndex == 0
+                            ? Image.asset(
+                                'assets/profile/edit_foto_avatar.png',
+                                width: 58,
+                                height: 58,
+                                fit: BoxFit.contain,
+                              )
+                            : Container(
+                                width: 58,
+                                height: 58,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: [Color(0xFFCA31FF), Color(0xFF7B1FA2)],
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.person,
+                                  color: Colors.white,
+                                  size: 36,
+                                ),
+                              ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFCA31FF),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
 
             // =========================================================
-            // 3. ROW 2: Nama | Lisa Arunia
+            // 3. ROW 2: Nama (Dapat Diubah)
             // =========================================================
-            Container(
-              height: 60,
-              padding: const EdgeInsets.only(left: 21.0, right: 21.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'Nama',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500, // Medium
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'Lisa Arunia',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500, // Medium
-                      color: Colors.black,
-                    ),
-                  ),
-                ],
-              ),
+            _buildProfileRow(
+              label: 'Nama',
+              value: _name,
+              onTap: _showEditNameDialog,
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
 
             // =========================================================
-            // 4. ROW 3: No. Handphone | 0851 2343 5656
+            // 4. ROW 3: No. Handphone (TERKUNCI & TIDAK BISA DIEDIT)
             // =========================================================
-            Container(
-              height: 60,
-              padding: const EdgeInsets.only(left: 21.0, right: 21.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'No. Handphone',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500, // Medium
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    '0851 2343 5656',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500, // Medium
-                      color: Colors.black,
-                    ),
-                  ),
-                ],
-              ),
+            _buildProfileRow(
+              label: 'No. Handphone',
+              value: _phoneNumber,
+              isLocked: true,
+              onTap: null,
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
 
             // =========================================================
-            // 5. ROW 4: Email | Lisaarunia@gmail.com
+            // 5. ROW 4: Email (TERKUNCI & TIDAK BISA DIEDIT)
             // =========================================================
-            Container(
-              height: 60,
-              padding: const EdgeInsets.only(left: 21.0, right: 21.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'Email',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500, // Medium
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'Lisaarunia@gmail.com',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500, // Medium
-                      color: Colors.black,
-                    ),
-                  ),
-                ],
-              ),
+            _buildProfileRow(
+              label: 'Email',
+              value: _email,
+              isLocked: true,
+              onTap: null,
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
+
+            // =========================================================
+            // 6. ROW 5: Nomor KTP (NIK 16 Digit - Komponen Identitas Baru)
+            // =========================================================
+            _buildProfileRow(
+              label: 'Nomor KTP',
+              value: _ktpNumber,
+              onTap: _showEditKtpDialog,
+            ),
+            const Divider(height: 1, thickness: 1, color: Colors.black),
+
+            // =========================================================
+            // 7. ROW 6: Kata Sandi (Password - Komponen Identitas Baru)
+            // =========================================================
+            _buildProfileRow(
+              label: 'Kata Sandi',
+              value: _passwordMasked,
+              isPassword: true,
+              onTap: _showEditPasswordDialog,
+            ),
+            const Divider(height: 1, thickness: 1, color: Colors.black),
+
+            const SizedBox(height: 14),
+
+            // =========================================================
+            // 8. KOMPONEN UNGGAHAN FOTO KARTU IDENTITAS (KTP)
+            // =========================================================
+            _buildKtpCardPreview(),
+
+            const SizedBox(height: 20),
+
+            // =========================================================
+            // 9. TOMBOL SIMPAN PERUBAHAN
+            // =========================================================
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 21.0),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFCA31FF),
+                    elevation: 3,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    _showSuccessNotice('Seluruh perubahan data profil Anda berhasil disimpan!');
+                  },
+                  child: Text(
+                    'Simpan Perubahan',
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 40),
           ],
         ),
       ),
