@@ -1,62 +1,214 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'login_screen.dart';
 import 'signup_verify_otp_screen.dart';
 
+/// Menyimpan sementara data pendaftaran terakhir untuk kebutuhan simulasi alur auth.
+class RegisteredAccountData {
+  final String phone;
+  final String email;
+  final DateTime birthDate;
+  final String password;
+
+  const RegisteredAccountData({
+    required this.phone,
+    required this.email,
+    required this.birthDate,
+    required this.password,
+  });
+}
+
+class RegisteredAccountStore {
+  static RegisteredAccountData? latestAccount;
+}
+
+/// Kumpulan fungsi validasi dan normalisasi otomatis untuk form Sign Up.
+class SignUpValidator {
+  static final RegExp _emailRegex = RegExp(
+    r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+  );
+
+  /// Menormalisasi awalan nomor HP Indonesia (+62 / 62 -> 0) dan menghapus spasi/tanda hubung.
+  static String normalizePhone(String raw) {
+    var cleaned = raw.replaceAll(RegExp(r'[\s\-\(\)]'), '').trim();
+    if (cleaned.startsWith('+62')) {
+      cleaned = '0${cleaned.substring(3)}';
+    } else if (cleaned.startsWith('62') && cleaned.length >= 10) {
+      cleaned = '0${cleaned.substring(2)}';
+    }
+    return cleaned;
+  }
+
+  static String? validatePhone(String raw) {
+    final normalized = normalizePhone(raw);
+    if (normalized.isEmpty) {
+      return 'Nomor HP wajib diisi';
+    }
+    if (!RegExp(r'^08[0-9]{8,12}$').hasMatch(normalized)) {
+      return 'Gunakan nomor HP Indonesia yang valid (08xx, 10-14 digit)';
+    }
+    return null;
+  }
+
+  static String? validateEmail(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return 'Alamat email wajib diisi';
+    }
+    if (!_emailRegex.hasMatch(trimmed)) {
+      return 'Format email tidak valid (contoh: nama@email.com)';
+    }
+    return null;
+  }
+
+  static int calculateAge(DateTime birthDate, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    var age = today.year - birthDate.year;
+    if (today.month < birthDate.month ||
+        (today.month == birthDate.month && today.day < birthDate.day)) {
+      age--;
+    }
+    return age;
+  }
+
+  static String? validateBirthDate(DateTime? birthDate, {DateTime? now}) {
+    if (birthDate == null) {
+      return 'Tanggal lahir wajib dipilih';
+    }
+    final today = now ?? DateTime.now();
+    final birthDayOnly = DateTime(birthDate.year, birthDate.month, birthDate.day);
+    final todayOnly = DateTime(today.year, today.month, today.day);
+    if (birthDayOnly.isAfter(todayOnly)) {
+      return 'Tanggal lahir tidak boleh di masa depan';
+    }
+    if (calculateAge(birthDate, now: today) < 17) {
+      return 'Usia minimal pendaftaran adalah 17 tahun';
+    }
+    return null;
+  }
+
+  static String? validatePassword(String password) {
+    if (password.isEmpty) {
+      return 'Password wajib diisi';
+    }
+    if (password.length < 8) {
+      return 'Password minimal 8 karakter';
+    }
+    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(password);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(password);
+    if (!hasLetter || !hasDigit) {
+      return 'Password harus mengandung kombinasi huruf dan angka';
+    }
+    return null;
+  }
+
+  static String passwordStrengthLabel(String password) {
+    if (password.isEmpty) return '';
+    final hasUpper = RegExp(r'[A-Z]').hasMatch(password);
+    final hasLower = RegExp(r'[a-z]').hasMatch(password);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(password);
+    final hasSpecial = RegExp(r'[!@#\$%^&*(),.?":{}|<>_\-]').hasMatch(password);
+
+    var score = 0;
+    if (password.length >= 8) score++;
+    if (hasUpper && hasLower) score++;
+    if (hasDigit) score++;
+    if (hasSpecial || password.length >= 12) score++;
+
+    if (score <= 1) return 'Lemah';
+    if (score <= 2) return 'Sedang';
+    return 'Kuat';
+  }
+
+  static String? validateConfirmPassword(String password, String confirm) {
+    if (confirm.isEmpty) {
+      return 'Konfirmasi password wajib diisi';
+    }
+    if (confirm != password) {
+      return 'Password konfirmasi tidak cocok';
+    }
+    return null;
+  }
+}
+
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({super.key});
+  final WidgetBuilder? nextScreenBuilder;
+
+  const SignUpScreen({super.key, this.nextScreenBuilder});
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  // Controller input form
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _rePasswordController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _pobController = TextEditingController(); // Tempat Lahir
-  final TextEditingController _idNumberController = TextEditingController(); // Nomor KTP / Passport
 
-  // State Tanggal Lahir
+  final FocusNode _phoneFocus = FocusNode();
+  final FocusNode _emailFocus = FocusNode();
+  final FocusNode _passwordFocus = FocusNode();
+  final FocusNode _rePasswordFocus = FocusNode();
+
   DateTime? _selectedDate;
+  bool _isPasswordHidden = true;
+  bool _isRePasswordHidden = true;
+  bool _submitted = false;
+  bool _isSubmitting = false;
 
-  // Pilihan Jenis Identitas (KTP atau Pasport)
-  String _selectedIdType = 'KTP'; // 'KTP' atau 'Pasport'
+  bool _phoneTouched = false;
+  bool _emailTouched = false;
+  bool _dateTouched = false;
+  bool _passwordTouched = false;
+  bool _rePasswordTouched = false;
 
-  // State Status Upload Foto KTP & Pas Foto
-  bool _isKtpUploaded = false;
-  String _ktpFileName = '';
-  bool _isPhotoUploaded = false;
-  String _photoFileName = '';
-
-  // Toggle visibilitas sandi
-  bool isPasswordHidden = true;
-  bool isRePasswordHidden = true;
-
-  // Kode Warna Presisi Figma Desain User
-  final Color inputBgColor = const Color(0xFFF3D8FF); // Fill #F3D8FF
-  final Color strokeColor = const Color(0xFFCA31FF); // Border #CA31FF
-  final Color textPurple = const Color(0xFF570374); // Judul Sign up #570374
-  final Color hintPurple = const Color(0xFFC751EE); // Teks placeholder persis gambar
-  final Color iconColor = const Color(0xFF1E1E1E); // Ikon garis hitam tegas
-  final Color btnDaftarColor = const Color(0xFFCA31FF); // Warna tombol Daftar Sekarang
+  // Warna Presisi Sesuai Desain Figma Sign Up
+  static const Color _inputBgColor = Color(0xFFF3D8FF);
+  static const Color _strokeColor = Color(0xFFCA31FF);
+  static const Color _textPurple = Color(0xFF570374);
+  static const Color _hintPurple = Color(0xFFC751EE);
+  static const Color _iconColor = Color(0xFF1E1E1E);
+  static const Color _btnDaftarColor = Color(0xFFCA31FF);
+  static const Color _errorColor = Color(0xFFD32F2F);
+  static const Color _validColor = Color(0xFF2E7D32);
 
   @override
   void dispose() {
     _phoneController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     _rePasswordController.dispose();
-    _emailController.dispose();
-    _pobController.dispose();
-    _idNumberController.dispose();
+    _phoneFocus.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
+    _rePasswordFocus.dispose();
     super.dispose();
   }
 
-  // Dialog / DatePicker untuk Tanggal Lahir
+  String? get _phoneError =>
+      (_phoneTouched || _submitted) ? SignUpValidator.validatePhone(_phoneController.text) : null;
+
+  String? get _emailError =>
+      (_emailTouched || _submitted) ? SignUpValidator.validateEmail(_emailController.text) : null;
+
+  String? get _dateError =>
+      (_dateTouched || _submitted) ? SignUpValidator.validateBirthDate(_selectedDate) : null;
+
+  String? get _passwordError =>
+      (_passwordTouched || _submitted) ? SignUpValidator.validatePassword(_passwordController.text) : null;
+
+  String? get _rePasswordError => (_rePasswordTouched || _submitted)
+      ? SignUpValidator.validateConfirmPassword(
+          _passwordController.text,
+          _rePasswordController.text,
+        )
+      : null;
+
   Future<void> _selectDate(BuildContext context) async {
-    final DateTime initialDate = _selectedDate ?? DateTime(2000, 1, 1);
+    FocusScope.of(context).unfocus();
+    final DateTime initialDate = _selectedDate ?? DateTime(2002, 1, 1);
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
@@ -66,13 +218,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFFCA31FF),
+              primary: _strokeColor,
               onPrimary: Colors.white,
-              onSurface: Color(0xFF570374),
+              onSurface: _textPurple,
             ),
             textButtonTheme: TextButtonThemeData(
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFCA31FF),
+                foregroundColor: _strokeColor,
               ),
             ),
           ),
@@ -81,98 +233,91 @@ class _SignUpScreenState extends State<SignUpScreen> {
       },
     );
 
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
+    if (!mounted) return;
+    setState(() {
+      _dateTouched = true;
+      if (picked != null) {
         _selectedDate = picked;
-      });
-    }
-  }
-
-  // Upload Dokumen KTP / Pasport
-  void _pickKtpDocument() {
-    setState(() {
-      _isKtpUploaded = true;
-      _ktpFileName = '${_selectedIdType.toLowerCase()}_dokumen.jpg';
+      }
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white),
-            const SizedBox(width: 10),
-            Text(
-              'Dokumen $_selectedIdType berhasil dipilih!',
-              style: GoogleFonts.poppins(fontSize: 13),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFFCA31FF),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
   }
 
-  // Upload Pas Foto Wajah
-  void _pickUserPhoto() {
+  Future<void> _onSignUpSubmit() async {
+    if (_isSubmitting) return;
+
     setState(() {
-      _isPhotoUploaded = true;
-      _photoFileName = 'pas_foto_wajah.jpg';
+      _submitted = true;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white),
-            const SizedBox(width: 10),
-            Text(
-              'Pas foto wajah berhasil dipilih!',
-              style: GoogleFonts.poppins(fontSize: 13),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFFCA31FF),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
 
-  // Validasi dan Lanjut ke Verifikasi OTP
-  void _onSignUpSubmit() {
-    if (_phoneController.text.trim().isEmpty) {
-      _showWarning('Harap isi nomor telepon terlebih dahulu');
+    final phoneErr = SignUpValidator.validatePhone(_phoneController.text);
+    final emailErr = SignUpValidator.validateEmail(_emailController.text);
+    final dateErr = SignUpValidator.validateBirthDate(_selectedDate);
+    final passErr = SignUpValidator.validatePassword(_passwordController.text);
+    final rePassErr = SignUpValidator.validateConfirmPassword(
+      _passwordController.text,
+      _rePasswordController.text,
+    );
+
+    final firstError = phoneErr ?? emailErr ?? dateErr ?? passErr ?? rePassErr;
+    if (firstError != null) {
+      _showSnackBar(firstError, isError: true);
+      if (phoneErr != null) {
+        _phoneFocus.requestFocus();
+        SystemChannels.textInput.invokeMethod('TextInput.show');
+      } else if (emailErr != null) {
+        _emailFocus.requestFocus();
+        SystemChannels.textInput.invokeMethod('TextInput.show');
+      } else if (dateErr != null) {
+        FocusScope.of(context).unfocus();
+      } else if (passErr != null) {
+        _passwordFocus.requestFocus();
+        SystemChannels.textInput.invokeMethod('TextInput.show');
+      } else if (rePassErr != null) {
+        _rePasswordFocus.requestFocus();
+        SystemChannels.textInput.invokeMethod('TextInput.show');
+      }
       return;
     }
-    if (_emailController.text.trim().isEmpty) {
-      _showWarning('Harap isi email terlebih dahulu');
-      return;
-    }
-    if (_passwordController.text.isEmpty) {
-      _showWarning('Harap isi kata sandi');
-      return;
-    }
-    if (_rePasswordController.text != _passwordController.text) {
-      _showWarning('Kata sandi konfirmasi tidak cocok');
-      return;
-    }
+
+    FocusScope.of(context).unfocus();
+
+    setState(() => _isSubmitting = true);
+
+    final normalizedPhone = SignUpValidator.normalizePhone(_phoneController.text);
+    RegisteredAccountStore.latestAccount = RegisteredAccountData(
+      phone: normalizedPhone,
+      email: _emailController.text.trim(),
+      birthDate: _selectedDate!,
+      password: _passwordController.text,
+    );
+
+    _showSnackBar(
+      'Pendaftaran berhasil! Mengirim kode OTP ke $normalizedPhone',
+      isError: false,
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
 
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const SignupVerifyOtpScreen(),
+        builder: widget.nextScreenBuilder ?? (context) => const SignupVerifyOtpScreen(),
       ),
     );
   }
 
-  void _showWarning(String message) {
+  void _showSnackBar(String message, {required bool isError}) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.white),
+            Icon(
+              isError ? Icons.warning_amber_rounded : Icons.check_circle_rounded,
+              color: Colors.white,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -182,7 +327,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFFE91E63),
+        backgroundColor: isError ? const Color(0xFFE91E63) : _btnDaftarColor,
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -190,15 +335,37 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
+  Color _resolveBorderColor({required String? error, required bool isValid}) {
+    if (error != null) return _errorColor;
+    if (isValid) return _validColor;
+    return _strokeColor;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bool phoneValid =
+        _phoneController.text.isNotEmpty && SignUpValidator.validatePhone(_phoneController.text) == null;
+    final bool emailValid =
+        _emailController.text.isNotEmpty && SignUpValidator.validateEmail(_emailController.text) == null;
+    final bool dateValid =
+        _selectedDate != null && SignUpValidator.validateBirthDate(_selectedDate) == null;
+    final bool passValid =
+        _passwordController.text.isNotEmpty && SignUpValidator.validatePassword(_passwordController.text) == null;
+    final bool rePassValid = _rePasswordController.text.isNotEmpty &&
+        SignUpValidator.validateConfirmPassword(
+              _passwordController.text,
+              _rePasswordController.text,
+            ) ==
+            null;
+
+    final String passwordStrength = SignUpValidator.passwordStrengthLabel(_passwordController.text);
+
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          // =============================================================
-          // Latar Belakang Lengkungan Ungu Bawah (Fixed di Dasar Layar)
-          // =============================================================
+          // Lengkungan ungu kiri bawah (fixed di dasar layar)
           Positioned(
             bottom: 0,
             left: 0,
@@ -212,254 +379,270 @@ class _SignUpScreenState extends State<SignUpScreen> {
             ),
           ),
 
-          // =============================================================
-          // KONTEN UTAMA: BISA DI-SCROLL
-          // =============================================================
           SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // 1. KUBAH ATAS (Logo & Xema)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 203,
-                    child: Image.asset(
-                      'assets/images/figma_top_dome.png',
-                      fit: BoxFit.fill,
-                      alignment: Alignment.topCenter,
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 2. JUDUL: "Sign up"
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Sign up',
-                        style: GoogleFonts.pochaevsk(
-                          fontSize: 32,
-                          fontWeight: FontWeight.normal,
-                          color: textPurple,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // 3. KOTAK INPUT: Phone number (Ikon Gagang Telepon Outline)
-                  _buildTextFormField(
-                    icon: Icons.phone_outlined,
-                    hint: 'Phone number',
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 4. KOTAK INPUT: Email address (Ikon Amplop Surat Outline)
-                  _buildTextFormField(
-                    icon: Icons.mail_outline_rounded,
-                    hint: 'Email address',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 5. KOTAK INPUT: Tempat Lahir (Ikon Rumah Outline dengan Garis Bawah)
-                  _buildTextFormField(
-                    icon: Icons.roofing_rounded,
-                    hint: 'Tempat Lahir',
-                    controller: _pobController,
-                    keyboardType: TextInputType.text,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 6. KOTAK INPUT: Tanggal Lahir (Ikon Kalender & Panah Bawah Bulat Ungu)
-                  _buildDatePickerField(context),
-
-                  const SizedBox(height: 18),
-
-                  // 7. PILIH JENIS IDENTITAS (KTP / Pasport)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(
-                          'Pilih Jenis Identitas',
-                          style: GoogleFonts.pochaevsk(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: textPurple,
+                        // 1. Kubah Ungu Atas dengan Logo Xema
+                        SizedBox(
+                          width: double.infinity,
+                          height: 203,
+                          child: Image.asset(
+                            'assets/images/figma_top_dome.png',
+                            fit: BoxFit.fill,
+                            alignment: Alignment.topCenter,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            // Tombol KTP
-                            Expanded(
-                              child: _buildIdPill(
-                                label: 'KTP',
-                                isSelected: _selectedIdType == 'KTP',
-                                onTap: () => setState(() => _selectedIdType = 'KTP'),
-                              ),
+
+                        const SizedBox(height: 20),
+
+                        // Kontainer utama lebar konsisten 326 sesuai kanvas Figma
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 326),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // 2. Judul: "Sign up"
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 10),
+                                  child: Text(
+                                    'Sign up',
+                                    style: GoogleFonts.pochaevsk(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.normal,
+                                      color: _textPurple,
+                                    ),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 20),
+
+                                // 3. Phone number
+                                _buildTextFormField(
+                                  icon: Icons.phone_outlined,
+                                  hint: 'Phone number',
+                                  controller: _phoneController,
+                                  focusNode: _phoneFocus,
+                                  keyboardType: TextInputType.phone,
+                                  textInputAction: TextInputAction.next,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
+                                    LengthLimitingTextInputFormatter(15),
+                                  ],
+                                  borderColor: _resolveBorderColor(
+                                    error: _phoneError,
+                                    isValid: phoneValid,
+                                  ),
+                                  errorText: _phoneError,
+                                  showValidCheck: phoneValid,
+                                  onChanged: (_) => setState(() => _phoneTouched = true),
+                                  onSubmitted: (_) => _emailFocus.requestFocus(),
+                                ),
+
+                                const SizedBox(height: 18),
+
+                                // 4. Email address
+                                _buildTextFormField(
+                                  icon: Icons.mail_outline_rounded,
+                                  hint: 'Email address',
+                                  controller: _emailController,
+                                  focusNode: _emailFocus,
+                                  keyboardType: TextInputType.emailAddress,
+                                  textInputAction: TextInputAction.next,
+                                  borderColor: _resolveBorderColor(
+                                    error: _emailError,
+                                    isValid: emailValid,
+                                  ),
+                                  errorText: _emailError,
+                                  showValidCheck: emailValid,
+                                  onChanged: (_) => setState(() => _emailTouched = true),
+                                  onSubmitted: (_) => _selectDate(context),
+                                ),
+
+                                const SizedBox(height: 18),
+
+                                // 5. Tanggal Lahir
+                                _buildDatePickerField(
+                                  context,
+                                  borderColor: _resolveBorderColor(
+                                    error: _dateError,
+                                    isValid: dateValid,
+                                  ),
+                                  errorText: _dateError,
+                                ),
+
+                                const SizedBox(height: 18),
+
+                                // 6. Password
+                                _buildTextFormField(
+                                  icon: Icons.lock_outline_rounded,
+                                  hint: 'Password',
+                                  controller: _passwordController,
+                                  focusNode: _passwordFocus,
+                                  isPassword: true,
+                                  isObscured: _isPasswordHidden,
+                                  textInputAction: TextInputAction.next,
+                                  borderColor: _resolveBorderColor(
+                                    error: _passwordError,
+                                    isValid: passValid,
+                                  ),
+                                  errorText: _passwordError,
+                                  helperText: (_passwordError == null &&
+                                          _passwordController.text.isNotEmpty)
+                                      ? 'Kekuatan sandi: $passwordStrength'
+                                      : null,
+                                  helperColor: passwordStrength == 'Kuat'
+                                      ? _validColor
+                                      : (passwordStrength == 'Sedang'
+                                          ? const Color(0xFF772096)
+                                          : const Color(0xFFE65100)),
+                                  onToggleObscure: () {
+                                    setState(() {
+                                      _isPasswordHidden = !_isPasswordHidden;
+                                    });
+                                  },
+                                  onChanged: (_) => setState(() => _passwordTouched = true),
+                                  onSubmitted: (_) => _rePasswordFocus.requestFocus(),
+                                ),
+
+                                const SizedBox(height: 18),
+
+                                // 7. Re enter password
+                                _buildTextFormField(
+                                  icon: Icons.lock_outline_rounded,
+                                  hint: 'Re enter password',
+                                  controller: _rePasswordController,
+                                  focusNode: _rePasswordFocus,
+                                  isPassword: true,
+                                  isObscured: _isRePasswordHidden,
+                                  textInputAction: TextInputAction.done,
+                                  borderColor: _resolveBorderColor(
+                                    error: _rePasswordError,
+                                    isValid: rePassValid,
+                                  ),
+                                  errorText: _rePasswordError,
+                                  helperText: (_rePasswordError == null && rePassValid)
+                                      ? 'Password cocok'
+                                      : null,
+                                  helperColor: _validColor,
+                                  onToggleObscure: () {
+                                    setState(() {
+                                      _isRePasswordHidden = !_isRePasswordHidden;
+                                    });
+                                  },
+                                  onChanged: (_) => setState(() => _rePasswordTouched = true),
+                                  onSubmitted: (_) => _onSignUpSubmit(),
+                                ),
+
+                                const SizedBox(height: 28),
+
+                                // 8. Tombol Daftar Sekarang
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: _isSubmitting ? null : _onSignUpSubmit,
+                                      borderRadius: BorderRadius.circular(26),
+                                      child: Ink(
+                                        decoration: BoxDecoration(
+                                          color: _btnDaftarColor,
+                                          borderRadius: BorderRadius.circular(26),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: const Color(0xFF772096)
+                                                  .withValues(alpha: 0.35),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Center(
+                                          child: _isSubmitting
+                                              ? const SizedBox(
+                                                  width: 22,
+                                                  height: 22,
+                                                  child: CircularProgressIndicator(
+                                                    strokeWidth: 2.5,
+                                                    valueColor:
+                                                        AlwaysStoppedAnimation<Color>(
+                                                      Colors.white,
+                                                    ),
+                                                  ),
+                                                )
+                                              : Text(
+                                                  'Daftar Sekarang',
+                                                  style: GoogleFonts.robotoSlab(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Colors.white,
+                                                    letterSpacing: 0.3,
+                                                  ),
+                                                ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 26),
+
+                                // 9. Footer: "Already have an account? Log in"
+                                Center(
+                                  child: Wrap(
+                                    alignment: WrapAlignment.center,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        'Already have an account? ',
+                                        style: GoogleFonts.pochaevsk(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w500,
+                                          color: const Color(0xFF1E1E1E),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () {
+                                          Navigator.pushReplacement(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) => const LoginScreen(),
+                                            ),
+                                          );
+                                        },
+                                        child: Text(
+                                          'Log in',
+                                          style: GoogleFonts.pochaevsk(
+                                            fontSize: 15,
+                                            color: _strokeColor,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                const SizedBox(height: 36),
+                              ],
                             ),
-                            const SizedBox(width: 16),
-                            // Tombol Pasport
-                            Expanded(
-                              child: _buildIdPill(
-                                label: 'Pasport',
-                                isSelected: _selectedIdType == 'Pasport',
-                                onTap: () => setState(() => _selectedIdType = 'Pasport'),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 16),
-
-                  // 8. KOTAK INPUT: Nomor Induk Kependudukan / Pasport (Tanpa Ikon Depan)
-                  _buildPlainFormField(
-                    hint: _selectedIdType == 'KTP' ? 'Nomor Induk Kependuduka..' : 'Nomor Pasport..',
-                    controller: _idNumberController,
-                    keyboardType: _selectedIdType == 'KTP' ? TextInputType.number : TextInputType.text,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 9. KOTAK UPLOAD DOKUMEN KTP (Rounded Rectangle Ungu 2 Baris Tengah)
-                  _buildUploadDocumentBox(
-                    title: 'Upload Dokumen $_selectedIdType',
-                    subtitle: _isKtpUploaded ? _ktpFileName : 'Format JPG/PNG maks 5mb',
-                    onTap: _pickKtpDocument,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 10. KOTAK INPUT: Password (Gembok Outline + Ikon Mata Tidur)
-                  _buildTextFormField(
-                    icon: Icons.lock_outline_rounded,
-                    hint: 'Password',
-                    controller: _passwordController,
-                    isPassword: true,
-                    isObscured: isPasswordHidden,
-                    onToggleObscure: () {
-                      setState(() {
-                        isPasswordHidden = !isPasswordHidden;
-                      });
-                    },
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 11. KOTAK INPUT: Re enter password (Gembok Outline + Ikon Mata Tidur)
-                  _buildTextFormField(
-                    icon: Icons.lock_outline_rounded,
-                    hint: 'Re enter password',
-                    controller: _rePasswordController,
-                    isPassword: true,
-                    isObscured: isRePasswordHidden,
-                    onToggleObscure: () {
-                      setState(() {
-                        isRePasswordHidden = !isRePasswordHidden;
-                      });
-                    },
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 12. KOTAK UPLOAD PAS FOTO WAJAH (Ikon Kamera Kotak Outline + Teks 2 Baris Rata Kiri)
-                  _buildUploadPhotoBox(
-                    title: 'Upload Pas Foto Wajah',
-                    subtitle: _isPhotoUploaded ? _photoFileName : 'Ambil foto selfie/format diri anda',
-                    onTap: _pickUserPhoto,
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // 13. TOMBOL DAFTAR SEKARANG (Ungu Cerah #CA31FF, Teks Poppins Bold Putih)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: GestureDetector(
-                      onTap: _onSignUpSubmit,
-                      child: Container(
-                        width: double.infinity,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: btnDaftarColor,
-                          borderRadius: BorderRadius.circular(26),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF772096).withValues(alpha: 0.35),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Daftar Sekarang',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // 14. FOOTER: "Already have an account? Log in"
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Already have an account? ',
-                        style: GoogleFonts.pochaevsk(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: textPurple,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginScreen(),
-                            ),
-                          );
-                        },
-                        child: Text(
-                          'Log in',
-                          style: GoogleFonts.pochaevsk(
-                            fontSize: 16,
-                            color: const Color(0xFFCA31FF),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 50),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ],
@@ -467,408 +650,225 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // ============================================================================
-  // WIDGET KOTAK INPUT STANDARD DENGAN IKON (Fill #F3D8FF, Stroke #CA31FF, Radius 25)
-  // ============================================================================
   Widget _buildTextFormField({
     required IconData icon,
     required String hint,
     required TextEditingController controller,
+    required FocusNode focusNode,
+    required Color borderColor,
+    required ValueChanged<String> onChanged,
+    ValueChanged<String>? onSubmitted,
     TextInputType keyboardType = TextInputType.text,
+    TextInputAction textInputAction = TextInputAction.next,
+    List<TextInputFormatter>? inputFormatters,
     bool isPassword = false,
     bool isObscured = false,
     VoidCallback? onToggleObscure,
+    String? errorText,
+    String? helperText,
+    Color? helperColor,
+    bool showValidCheck = false,
   }) {
-    return Container(
-      width: 326,
-      height: 55,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: inputBgColor,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(
-          color: strokeColor,
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF772096).withValues(alpha: 0.35),
-            blurRadius: 8,
-            spreadRadius: 1,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 22,
-            color: iconColor,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              keyboardType: keyboardType,
-              obscureText: isPassword && isObscured,
-              style: GoogleFonts.rasa(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: textPurple,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            focusNode.requestFocus();
+            SystemChannels.textInput.invokeMethod('TextInput.show');
+          },
+          child: Container(
+            width: double.infinity,
+            height: 55,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: BoxDecoration(
+              color: _inputBgColor,
+              borderRadius: BorderRadius.circular(27.5),
+              border: Border.all(
+                color: borderColor,
+                width: 1.3,
               ),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: GoogleFonts.rasa(
-                  fontSize: 20,
-                  fontWeight: FontWeight.normal,
-                  color: hintPurple,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF772096).withValues(alpha: 0.35),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 4),
                 ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
+              ],
             ),
-          ),
-          if (isPassword)
-            GestureDetector(
-              onTap: onToggleObscure,
-              child: SizedBox(
-                width: 26,
-                height: 18,
-                child: isObscured
-                    ? CustomPaint(painter: _ClosedEyePainter())
-                    : const Icon(
-                        Icons.visibility_outlined,
-                        size: 20,
-                        color: Color(0xFF1E1E1E),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 22,
+                  color: _iconColor,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    keyboardType: keyboardType,
+                    textInputAction: textInputAction,
+                    inputFormatters: inputFormatters,
+                    obscureText: isPassword && isObscured,
+                    stylusHandwritingEnabled: false,
+                    onTap: () {
+                      SystemChannels.textInput.invokeMethod('TextInput.show');
+                    },
+                    onChanged: onChanged,
+                    onSubmitted: onSubmitted,
+                    style: GoogleFonts.rasa(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: _textPurple,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: hint,
+                      hintStyle: GoogleFonts.rasa(
+                        fontSize: 20,
+                        fontWeight: FontWeight.normal,
+                        color: _hintPurple,
                       ),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+                if (showValidCheck && !isPassword)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 20,
+                    color: _validColor,
+                  ),
+                if (isPassword && controller.text.isNotEmpty)
+                  GestureDetector(
+                    onTap: onToggleObscure,
+                    child: Icon(
+                      isObscured
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 20,
+                      color: _iconColor,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (errorText != null) ...[
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Text(
+              errorText,
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                color: _errorColor,
+                fontWeight: FontWeight.w500,
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================================
-  // WIDGET KOTAK INPUT TANPA IKON (Nomor Induk Kependudukan)
-  // ============================================================================
-  Widget _buildPlainFormField({
-    required String hint,
-    required TextEditingController controller,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return Container(
-      width: 326,
-      height: 55,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: inputBgColor,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(
-          color: strokeColor,
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF772096).withValues(alpha: 0.35),
-            blurRadius: 8,
-            spreadRadius: 1,
-            offset: const Offset(0, 4),
           ),
-        ],
-      ),
-      child: Center(
-        child: TextField(
-          controller: controller,
-          keyboardType: keyboardType,
-          style: GoogleFonts.rasa(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: textPurple,
-          ),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: GoogleFonts.rasa(
-              fontSize: 20,
-              fontWeight: FontWeight.normal,
-              color: hintPurple,
+        ] else if (helperText != null) ...[
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Text(
+              helperText,
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                color: helperColor ?? _textPurple,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-            border: InputBorder.none,
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 
-  // ============================================================================
-  // WIDGET DATE PICKER (Tanggal Lahir dengan Ikon Kalender & Chevron Dropdown)
-  // ============================================================================
-  Widget _buildDatePickerField(BuildContext context) {
+  Widget _buildDatePickerField(
+    BuildContext context, {
+    required Color borderColor,
+    required String? errorText,
+  }) {
     final String dateDisplay = _selectedDate == null
         ? 'Tanggal Lahir'
         : '${_selectedDate!.day.toString().padLeft(2, '0')}/${_selectedDate!.month.toString().padLeft(2, '0')}/${_selectedDate!.year}';
 
-    return GestureDetector(
-      onTap: () => _selectDate(context),
-      child: Container(
-        width: 326,
-        height: 55,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: inputBgColor,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(
-            color: strokeColor,
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF772096).withValues(alpha: 0.35),
-              blurRadius: 8,
-              spreadRadius: 1,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.calendar_today_outlined,
-              size: 20,
-              color: iconColor,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                dateDisplay,
-                style: GoogleFonts.rasa(
-                  fontSize: 20,
-                  fontWeight: _selectedDate == null ? FontWeight.normal : FontWeight.w600,
-                  color: _selectedDate == null ? hintPurple : textPurple,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onTap: () => _selectDate(context),
+          child: Container(
+            width: double.infinity,
+            height: 55,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: BoxDecoration(
+              color: _inputBgColor,
+              borderRadius: BorderRadius.circular(27.5),
+              border: Border.all(
+                color: borderColor,
+                width: 1.3,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF772096).withValues(alpha: 0.35),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 4),
                 ),
-              ),
+              ],
             ),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFFCA31FF),
-              size: 26,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============================================================================
-  // WIDGET KAPSUL PILIHAN IDENTITAS (KTP / Pasport) Sesuai Gambar
-  // ============================================================================
-  Widget _buildIdPill({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 50,
-        decoration: BoxDecoration(
-          color: inputBgColor,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(
-            color: strokeColor,
-            width: isSelected ? 2.0 : 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF772096).withValues(alpha: 0.35),
-              blurRadius: 8,
-              spreadRadius: 1,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: GoogleFonts.pochaevsk(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: textPurple,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================================
-  // WIDGET UPLOAD DOKUMEN KTP (Teks 2 Baris Rata Tengah)
-  // ============================================================================
-  Widget _buildUploadDocumentBox({
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 326,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-        decoration: BoxDecoration(
-          color: inputBgColor,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(
-            color: strokeColor,
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF772096).withValues(alpha: 0.35),
-              blurRadius: 8,
-              spreadRadius: 1,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: GoogleFonts.pochaevsk(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: textPurple,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              subtitle,
-              style: GoogleFonts.rasa(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: textPurple,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============================================================================
-  // WIDGET UPLOAD PAS FOTO WAJAH (Ikon Kamera Outline + Teks Rata Kiri)
-  // ============================================================================
-  Widget _buildUploadPhotoBox({
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 326,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-        decoration: BoxDecoration(
-          color: inputBgColor,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(
-            color: strokeColor,
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF772096).withValues(alpha: 0.35),
-              blurRadius: 8,
-              spreadRadius: 1,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.camera_alt_outlined,
-              size: 28,
-              color: iconColor,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.pochaevsk(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: textPurple,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 20,
+                  color: _iconColor,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    dateDisplay,
                     style: GoogleFonts.rasa(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: textPurple,
+                      fontSize: 20,
+                      fontWeight:
+                          _selectedDate == null ? FontWeight.normal : FontWeight.w600,
+                      color: _selectedDate == null ? _hintPurple : _textPurple,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: _strokeColor,
+                  size: 26,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (errorText != null) ...[
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Text(
+              errorText,
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                color: _errorColor,
+                fontWeight: FontWeight.w500,
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+        ],
+      ],
     );
   }
-}
-
-// ============================================================================
-// CUSTOM PAINTER: Ikon Mata Tidur (Vector Asli Figma #302:139)
-// ============================================================================
-class _ClosedEyePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF1E1E1E)
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final path = Path();
-    path.moveTo(0, size.height * 0.35);
-    path.quadraticBezierTo(
-      size.width / 2,
-      size.height * 0.85,
-      size.width,
-      size.height * 0.35,
-    );
-    canvas.drawPath(path, paint);
-
-    // 3 Bulu mata bawah
-    canvas.drawLine(
-      Offset(size.width * 0.25, size.height * 0.65),
-      Offset(size.width * 0.15, size.height * 1.05),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(size.width * 0.50, size.height * 0.80),
-      Offset(size.width * 0.50, size.height * 1.25),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(size.width * 0.75, size.height * 0.65),
-      Offset(size.width * 0.85, size.height * 1.05),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

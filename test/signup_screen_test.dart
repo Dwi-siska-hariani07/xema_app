@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:xema_app/signup_screen.dart';
+
+void main() {
+  group('SignUpValidator unit tests', () {
+    test('normalizes Indonesian phone prefixes and validates digits', () {
+      expect(SignUpValidator.normalizePhone('+62 812-3456-7890'), '081234567890');
+      expect(SignUpValidator.normalizePhone('628123456789'), '08123456789');
+      expect(SignUpValidator.validatePhone('081234567890'), isNull);
+      expect(SignUpValidator.validatePhone('+6281234567890'), isNull);
+      expect(SignUpValidator.validatePhone(''), 'Nomor HP wajib diisi');
+      expect(SignUpValidator.validatePhone('12345'), isNotNull);
+    });
+
+    test('validates email format', () {
+      expect(SignUpValidator.validateEmail('user@example.com'), isNull);
+      expect(SignUpValidator.validateEmail(''), 'Alamat email wajib diisi');
+      expect(SignUpValidator.validateEmail('salah-format'), isNotNull);
+    });
+
+    test('validates birth date and minimum age 17', () {
+      final now = DateTime(2026, 12, 2);
+      expect(SignUpValidator.validateBirthDate(null, now: now), isNotNull);
+      expect(
+        SignUpValidator.validateBirthDate(DateTime(2027, 1, 1), now: now),
+        'Tanggal lahir tidak boleh di masa depan',
+      );
+      expect(
+        SignUpValidator.validateBirthDate(DateTime(2012, 5, 10), now: now),
+        'Usia minimal pendaftaran adalah 17 tahun',
+      );
+      expect(
+        SignUpValidator.validateBirthDate(DateTime(2005, 1, 1), now: now),
+        isNull,
+      );
+    });
+
+    test('validates password strength and confirmation match', () {
+      expect(SignUpValidator.validatePassword('1234567'), 'Password minimal 8 karakter');
+      expect(
+        SignUpValidator.validatePassword('abcdefgh'),
+        'Password harus mengandung kombinasi huruf dan angka',
+      );
+      expect(SignUpValidator.validatePassword('Xema1234'), isNull);
+      expect(SignUpValidator.passwordStrengthLabel('Xema1234!'), 'Kuat');
+      expect(
+        SignUpValidator.validateConfirmPassword('Xema1234', 'Xema0000'),
+        'Password konfirmasi tidak cocok',
+      );
+      expect(
+        SignUpValidator.validateConfirmPassword('Xema1234', 'Xema1234'),
+        isNull,
+      );
+    });
+  });
+
+  group('SignUpScreen widget tests', () {
+    setUp(() {
+      RegisteredAccountStore.latestAccount = null;
+    });
+
+    testWidgets('renders 5 Figma fields without old UTS extra fields', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SignUpScreen(
+            nextScreenBuilder: (_) => const Scaffold(
+              body: Center(child: Text('OTP Verification Route')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sign up'), findsOneWidget);
+      expect(find.text('Phone number'), findsOneWidget);
+      expect(find.text('Email address'), findsOneWidget);
+      expect(find.text('Tanggal Lahir'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Re enter password'), findsOneWidget);
+      expect(find.text('Daftar Sekarang'), findsOneWidget);
+      expect(find.text('Log in'), findsOneWidget);
+
+      // Pastikan field lama UTS sudah tidak ada sesuai desain Figma baru
+      expect(find.text('Tempat Lahir'), findsNothing);
+      expect(find.text('KTP'), findsNothing);
+      expect(find.text('Pasport'), findsNothing);
+      expect(find.text('Upload Pas Foto Wajah'), findsNothing);
+    });
+
+    testWidgets('shows validation errors on empty submit and navigates when valid', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SignUpScreen(
+            nextScreenBuilder: (_) => const Scaffold(
+              body: Center(child: Text('OTP Verification Route')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Submit saat kosong -> muncul semua pesan validasi
+      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nomor HP wajib diisi'), findsWidgets);
+      expect(find.text('Alamat email wajib diisi'), findsOneWidget);
+      expect(find.text('Tanggal lahir wajib dipilih'), findsOneWidget);
+      expect(find.text('Password wajib diisi'), findsOneWidget);
+      expect(find.text('Konfirmasi password wajib diisi'), findsOneWidget);
+
+      // 2. Isi semua form dengan benar
+      final textFields = find.byType(TextField);
+      await tester.enterText(textFields.at(0), '+6281234567890');
+      await tester.enterText(textFields.at(1), 'siska@xema.id');
+      await tester.enterText(textFields.at(2), 'Xema2026');
+      await tester.enterText(textFields.at(3), 'Xema2026');
+      await tester.pumpAndSettle();
+
+      // Pilih Tanggal Lahir (default initialDate 2002-01-01 -> umur > 17)
+      await tester.tap(find.text('Tanggal Lahir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('01/01/2002'), findsOneWidget);
+      expect(find.text('Password cocok'), findsOneWidget);
+
+      // 3. Submit valid -> otomatis navigasi ke SignupVerifyOtpScreen
+      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+
+      expect(RegisteredAccountStore.latestAccount, isNotNull);
+      expect(RegisteredAccountStore.latestAccount!.phone, '081234567890');
+      expect(RegisteredAccountStore.latestAccount!.email, 'siska@xema.id');
+      expect(find.text('OTP Verification Route'), findsOneWidget);
+    });
+  });
+}
