@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'face_verification_screen.dart';
 import 'reset_password_screen.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
@@ -270,7 +271,17 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const ResetPasswordScreen(),
+                              builder: (context) => FaceVerificationScreen(
+                                isFromResetPassword: true,
+                                onSuccess: () {
+                                  Navigator.pushReplacement(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const ResetPasswordScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                           );
                         },
