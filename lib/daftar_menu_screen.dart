@@ -5,6 +5,7 @@ import 'ppob_screen.dart';
 import 'game_screen.dart';
 import 'gold_screen.dart';
 import 'ewallet_screen.dart';
+import 'tarik_tunai_screen.dart';
 import 'beranda_screen.dart';
 
 class DaftarMenuScreen extends StatelessWidget {
@@ -100,7 +101,7 @@ class DaftarMenuScreen extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final cardWidth = constraints.maxWidth;
-                      final cardHeight = cardWidth * (634.0 / 304.0);
+                      final cardHeight = cardWidth * (1492.0 / 710.0);
 
                       return SizedBox(
                         width: cardWidth,
@@ -110,7 +111,7 @@ class DaftarMenuScreen extends StatelessWidget {
                             // Visual Kartu Asli Figma
                             Positioned.fill(
                               child: Image.asset(
-                                'assets/images/figma_daftar_menu_card_rounded.png',
+                                'assets/images/figma_daftar_menu_card_tarik_tunai.png',
                                 fit: BoxFit.fill,
                               ),
                             ),
@@ -118,10 +119,10 @@ class DaftarMenuScreen extends StatelessWidget {
                             // ==================== TAP TARGETS FITUR ====================
                             // 1. TRANSFER BANK (Ikon Bank ungu)
                             _buildTapBox(
-                              left: cardWidth * (10 / 304),
-                              top: cardHeight * (35 / 634),
-                              width: cardWidth * (75 / 304),
-                              height: cardHeight * (75 / 634),
+                              left: cardWidth * (20 / 710),
+                              top: cardHeight * (70 / 1492),
+                              width: cardWidth * (170 / 710),
+                              height: cardHeight * (200 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TransferScreen()),
@@ -130,10 +131,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // SeaBank
                             _buildTapBox(
-                              left: cardWidth * (95 / 304),
-                              top: cardHeight * (32 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (42 / 634),
+                              left: cardWidth * (220 / 710),
+                              top: cardHeight * (70 / 1492),
+                              width: cardWidth * (220 / 710),
+                              height: cardHeight * (100 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TransferScreen()),
@@ -142,10 +143,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // Bank BRI
                             _buildTapBox(
-                              left: cardWidth * (195 / 304),
-                              top: cardHeight * (32 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (42 / 634),
+                              left: cardWidth * (450 / 710),
+                              top: cardHeight * (70 / 1492),
+                              width: cardWidth * (230 / 710),
+                              height: cardHeight * (100 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TransferScreen()),
@@ -154,10 +155,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // BCA
                             _buildTapBox(
-                              left: cardWidth * (95 / 304),
-                              top: cardHeight * (76 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (42 / 634),
+                              left: cardWidth * (220 / 710),
+                              top: cardHeight * (175 / 1492),
+                              width: cardWidth * (220 / 710),
+                              height: cardHeight * (100 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TransferScreen()),
@@ -166,10 +167,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // BSI
                             _buildTapBox(
-                              left: cardWidth * (195 / 304),
-                              top: cardHeight * (76 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (42 / 634),
+                              left: cardWidth * (450 / 710),
+                              top: cardHeight * (175 / 1492),
+                              width: cardWidth * (230 / 710),
+                              height: cardHeight * (100 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TransferScreen()),
@@ -178,10 +179,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // 2. TRANSFER E-WALLET (Ikon Wallet ungu)
                             _buildTapBox(
-                              left: cardWidth * (10 / 304),
-                              top: cardHeight * (120 / 634),
-                              width: cardWidth * (75 / 304),
-                              height: cardHeight * (80 / 634),
+                              left: cardWidth * (20 / 710),
+                              top: cardHeight * (280 / 1492),
+                              width: cardWidth * (170 / 710),
+                              height: cardHeight * (190 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const EwalletScreen()),
@@ -190,10 +191,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // DANA
                             _buildTapBox(
-                              left: cardWidth * (95 / 304),
-                              top: cardHeight * (122 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (40 / 634),
+                              left: cardWidth * (220 / 710),
+                              top: cardHeight * (285 / 1492),
+                              width: cardWidth * (220 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const EwalletScreen()),
@@ -202,10 +203,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // xema
                             _buildTapBox(
-                              left: cardWidth * (195 / 304),
-                              top: cardHeight * (122 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (40 / 634),
+                              left: cardWidth * (450 / 710),
+                              top: cardHeight * (285 / 1492),
+                              width: cardWidth * (230 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TransferScreen()),
@@ -214,10 +215,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // GoPay
                             _buildTapBox(
-                              left: cardWidth * (95 / 304),
-                              top: cardHeight * (164 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (40 / 634),
+                              left: cardWidth * (220 / 710),
+                              top: cardHeight * (385 / 1492),
+                              width: cardWidth * (220 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const EwalletScreen()),
@@ -226,10 +227,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // ShopeePay
                             _buildTapBox(
-                              left: cardWidth * (195 / 304),
-                              top: cardHeight * (164 / 634),
-                              width: cardWidth * (95 / 304),
-                              height: cardHeight * (40 / 634),
+                              left: cardWidth * (450 / 710),
+                              top: cardHeight * (385 / 1492),
+                              width: cardWidth * (230 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const EwalletScreen()),
@@ -239,10 +240,10 @@ class DaftarMenuScreen extends StatelessWidget {
                             // 3. ISI SALDO (Indomaret & Alfamart)
                             // Indomaret
                             _buildTapBox(
-                              left: cardWidth * (15 / 304),
-                              top: cardHeight * (300 / 634),
-                              width: cardWidth * (135 / 304),
-                              height: cardHeight * (50 / 634),
+                              left: cardWidth * (30 / 710),
+                              top: cardHeight * (550 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (110 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TopUpScreen()),
@@ -251,35 +252,47 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // Alfamart
                             _buildTapBox(
-                              left: cardWidth * (155 / 304),
-                              top: cardHeight * (300 / 634),
-                              width: cardWidth * (135 / 304),
-                              height: cardHeight * (50 / 634),
+                              left: cardWidth * (360 / 710),
+                              top: cardHeight * (550 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (110 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const TopUpScreen()),
                               ),
                             ),
 
-                            // 4. PULSA & KUOTA (Telkomsel)
+                            // 4. TARIK TUNAI
                             _buildTapBox(
-                              left: cardWidth * (15 / 304),
-                              top: cardHeight * (385 / 634),
-                              width: cardWidth * (135 / 304),
-                              height: cardHeight * (50 / 634),
+                              left: cardWidth * (20 / 710),
+                              top: cardHeight * (690 / 1492),
+                              width: cardWidth * (300 / 710),
+                              height: cardHeight * (145 / 1492),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const TarikTunaiScreen()),
+                              ),
+                            ),
+
+                            // 5. PULSA & KUOTA (Telkomsel)
+                            _buildTapBox(
+                              left: cardWidth * (30 / 710),
+                              top: cardHeight * (910 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (100 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const PpobScreen(initialTab: 0)),
                               ),
                             ),
 
-                            // 5. TOP UP GAME
+                            // 6. TOP UP GAME
                             // Mobile Legends Bang Bang
                             _buildTapBox(
-                              left: cardWidth * (15 / 304),
-                              top: cardHeight * (465 / 634),
-                              width: cardWidth * (135 / 304),
-                              height: cardHeight * (45 / 634),
+                              left: cardWidth * (30 / 710),
+                              top: cardHeight * (1090 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const GameScreen()),
@@ -288,10 +301,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // Free Fire
                             _buildTapBox(
-                              left: cardWidth * (155 / 304),
-                              top: cardHeight * (465 / 634),
-                              width: cardWidth * (135 / 304),
-                              height: cardHeight * (45 / 634),
+                              left: cardWidth * (360 / 710),
+                              top: cardHeight * (1090 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const GameScreen()),
@@ -300,10 +313,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // PUBG Mobile
                             _buildTapBox(
-                              left: cardWidth * (15 / 304),
-                              top: cardHeight * (510 / 634),
-                              width: cardWidth * (135 / 304),
-                              height: cardHeight * (45 / 634),
+                              left: cardWidth * (30 / 710),
+                              top: cardHeight * (1190 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const GameScreen()),
@@ -312,23 +325,23 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // Roblox
                             _buildTapBox(
-                              left: cardWidth * (155 / 304),
-                              top: cardHeight * (510 / 634),
-                              width: cardWidth * (135 / 304),
-                              height: cardHeight * (45 / 634),
+                              left: cardWidth * (360 / 710),
+                              top: cardHeight * (1190 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const GameScreen()),
                               ),
                             ),
 
-                            // 6. BELI EMAS & LISTRIK
+                            // 7. BELI EMAS & LISTRIK
                             // EMAS
                             _buildTapBox(
-                              left: cardWidth * (25 / 304),
-                              top: cardHeight * (575 / 634),
-                              width: cardWidth * (125 / 304),
-                              height: cardHeight * (50 / 634),
+                              left: cardWidth * (40 / 710),
+                              top: cardHeight * (1350 / 1492),
+                              width: cardWidth * (300 / 710),
+                              height: cardHeight * (130 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const GoldScreen()),
@@ -337,10 +350,10 @@ class DaftarMenuScreen extends StatelessWidget {
 
                             // LISTRIK
                             _buildTapBox(
-                              left: cardWidth * (155 / 304),
-                              top: cardHeight * (575 / 634),
-                              width: cardWidth * (125 / 304),
-                              height: cardHeight * (50 / 634),
+                              left: cardWidth * (360 / 710),
+                              top: cardHeight * (1350 / 1492),
+                              width: cardWidth * (310 / 710),
+                              height: cardHeight * (130 / 1492),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const PpobScreen(initialTab: 1)),

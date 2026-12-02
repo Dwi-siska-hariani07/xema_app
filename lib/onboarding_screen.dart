@@ -48,11 +48,11 @@ class OnboardingScreen extends StatelessWidget {
                   width: 380.87,
                   height: 424.63,
                   child: Image.asset(
-                    'assets/images/onboarding_hands.png',
+                    'assets/images/group_277.png',
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) {
                       return Image.asset(
-                        'assets/images/group_277.png',
+                        'assets/images/onboarding_hands.png',
                         fit: BoxFit.contain,
                       );
                     },

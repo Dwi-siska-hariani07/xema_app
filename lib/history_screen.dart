@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/app_colors.dart';
+import 'core/wallet_service.dart';
 
 /// Screen Riwayat Transaksi (Figma Node-ID: 105-110 Pending & 817-922 Selesai & 1495-1758 Header)
 class HistoryScreen extends StatefulWidget {
@@ -271,84 +272,42 @@ class _HistoryCompletedTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Data dummy transaksi presisi 100% sesuai Figma (Riwayat Transaksi 2)
-    final groups = [
-      {
-        'month': 'Oktober 2026',
-        'items': [
-          {
-            'status': 'Dana Keluar',
-            'title': 'Pembayaran e-Wallet\nBerhasil ke JENNY ROSA',
-            'date': '5 Okt 2026, 21:00',
-            'amount': '-Rp 50.000',
-            'isIncome': false,
-          },
-          {
-            'status': 'Dana Masuk',
-            'title': 'Menerima saldo dari BSI\nZAVELLA MEICA',
-            'date': '1 Okt 2026, 13:21',
-            'amount': '+Rp 100.000',
-            'isIncome': true,
-          },
-        ],
-      },
-      {
-        'month': 'Agustus 2026',
-        'items': [
-          {
-            'status': 'Dana Masuk',
-            'title': 'Menerima saldo dari BRI\nAISHA PUTRI',
-            'date': '23 Agu 2026, 18:06',
-            'amount': '+Rp 100.000',
-            'isIncome': true,
-          },
-        ],
-      },
-      {
-        'month': 'Mei 2026',
-        'items': [
-          {
-            'status': 'Dana Masuk',
-            'title': 'Menerima saldo dari\nSEABANK QUEEN VICTORY',
-            'date': '27 Mei 2026, 22:24',
-            'amount': '+Rp 100.000',
-            'isIncome': true,
-          },
-        ],
-      },
-    ];
+    return ValueListenableBuilder<List<Map<String, dynamic>>>(
+      valueListenable: WalletService.transactionsNotifier,
+      builder: (context, groups, _) {
+        return ListView.builder(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          itemCount: groups.length,
+          itemBuilder: (context, index) {
+            final group = groups[index];
+            final month = group['month'] as String;
+            final items = group['items'] as List<Map<String, dynamic>>;
 
-    return ListView.builder(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      itemCount: groups.length,
-      itemBuilder: (context, index) {
-        final group = groups[index];
-        final month = group['month'] as String;
-        final items = group['items'] as List<Map<String, dynamic>>;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Bulan Sesuai Figma: Roboto Slab Bold 16, #000000
-            Padding(
-              padding: const EdgeInsets.only(left: 2, bottom: 8, top: 4),
-              child: Text(
-                month,
-                style: GoogleFonts.robotoSlab(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                  letterSpacing: 0,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Bulan Sesuai Figma: Roboto Slab Bold 16, #000000
+                Padding(
+                  padding: const EdgeInsets.only(left: 2, bottom: 8, top: 4),
+                  child: Text(
+                    month,
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                      letterSpacing: 0,
+                    ),
+                  ),
                 ),
-              ),
-            ),
 
-            // Daftar Kartu Transaksi Sesuai Node 817-981
-            ...items.map((item) => _TransactionCard(item: item)),
+                // Daftar Kartu Transaksi Sesuai Node 817-981
+                ...items.map((item) => _TransactionCard(item: item)),
 
-            const SizedBox(height: 6),
-          ],
+                const SizedBox(height: 6),
+              ],
+            );
+          },
         );
       },
     );

@@ -11,6 +11,7 @@ import 'history_screen.dart';
 import 'user_profile_tab_screen.dart';
 import 'notification_screen.dart';
 import 'daftar_menu_screen.dart';
+import 'core/wallet_service.dart';
 
 class BerandaScreen extends StatefulWidget {
   const BerandaScreen({super.key});
@@ -210,14 +211,21 @@ class _BerandaScreenState extends State<BerandaScreen> {
                           color: Colors.white.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(16 * scale),
                         ),
-                        child: Text(
-                          _isBalanceVisible ? '76.565.000,00' : '••••••••',
-                          style: GoogleFonts.poppins(
-                            fontSize: 19 * scale,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: _isBalanceVisible ? 0.5 : 2.5,
-                          ),
+                        child: ValueListenableBuilder<double>(
+                          valueListenable: WalletService.saldoNotifier,
+                          builder: (context, saldoVal, _) {
+                            return Text(
+                              _isBalanceVisible
+                                  ? WalletService.formattedSaldo
+                                  : '••••••••',
+                              style: GoogleFonts.poppins(
+                                fontSize: 19 * scale,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: _isBalanceVisible ? 0.5 : 2.5,
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ],
