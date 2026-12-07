@@ -11,6 +11,7 @@ import 'history_screen.dart';
 import 'user_profile_tab_screen.dart';
 import 'notification_screen.dart';
 import 'daftar_menu_screen.dart';
+import 'ekspedisi_screen.dart';
 import 'core/wallet_service.dart';
 
 class BerandaScreen extends StatefulWidget {
@@ -128,22 +129,32 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'LISA ARUNIA',
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5 * scale,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 0.3,
-                              ),
+                            ValueListenableBuilder<String>(
+                              valueListenable: WalletService.userNameNotifier,
+                              builder: (context, userName, _) {
+                                return Text(
+                                  userName.toUpperCase(),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13.5 * scale,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    letterSpacing: 0.3,
+                                  ),
+                                );
+                              },
                             ),
-                            Text(
-                              '0851 2343 5656',
-                              style: GoogleFonts.robotoSlab(
-                                fontSize: 11.5 * scale,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withValues(alpha: 0.95),
-                              ),
+                            ValueListenableBuilder<String>(
+                              valueListenable: WalletService.userPhoneNotifier,
+                              builder: (context, _, __) {
+                                return Text(
+                                  WalletService.formattedUserPhone,
+                                  style: GoogleFonts.robotoSlab(
+                                    fontSize: 11.5 * scale,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white.withValues(alpha: 0.95),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
@@ -397,8 +408,108 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
           ),
 
-          // Jarak presisi dari Promo Banner ke Poin Card
-          SizedBox(height: 26 * scale),
+          // Jarak presisi dari Promo Banner ke Quick Third-Party Bar
+          SizedBox(height: 16 * scale),
+
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: cardPadding),
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const EkspedisiScreen()),
+                    ),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12 * scale,
+                        vertical: 11 * scale,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9F0FD),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFD373FC),
+                          width: 1.1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.local_shipping_rounded,
+                            color: Color(0xFF772096),
+                            size: 20,
+                          ),
+                          SizedBox(width: 8 * scale),
+                          Expanded(
+                            child: Text(
+                              'Ekspedisi & Maps',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12 * scale,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF52086B),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: 10 * scale),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const TopUpScreen()),
+                    ),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12 * scale,
+                        vertical: 11 * scale,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3E8FF),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFCA31FF),
+                          width: 1.1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.payment_rounded,
+                            color: Color(0xFF772096),
+                            size: 20,
+                          ),
+                          SizedBox(width: 8 * scale),
+                          Expanded(
+                            child: Text(
+                              'Midtrans Top Up',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12 * scale,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF52086B),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Jarak presisi ke Kartu Xema Poin
+          SizedBox(height: 16 * scale),
 
           // ==================== 4. KARTU XEMA POIN ASLI FIGMA ====================
           Padding(

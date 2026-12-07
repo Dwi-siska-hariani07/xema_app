@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'face_verification_screen.dart';
@@ -13,9 +14,33 @@ class VerifyOtpScreen extends StatefulWidget {
 class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
   // 6 Controller & FocusNode untuk kotak OTP 6 digit
   final List<TextEditingController> _otpControllers =
-      List.generate(6, (index) => TextEditingController(text: '1'));
+      List.generate(6, (index) => TextEditingController());
   final List<FocusNode> _otpFocusNodes =
       List.generate(6, (index) => FocusNode());
+  int _remainingSeconds = 60;
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _countdownTimer?.cancel();
+    setState(() => _remainingSeconds = 60);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds > 0) {
+        setState(() => _remainingSeconds--);
+      } else {
+        timer.cancel();
+      }
+    });
+  }
 
   // Warna Presisi Sesuai Figma
   final Color primaryPurple = const Color(0xFFB952DD); // Warna solid tombol Verify (#B952DD)
@@ -42,6 +67,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     for (var controller in _otpControllers) {
       controller.dispose();
     }
@@ -226,10 +252,22 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                       ),
                       GestureDetector(
                         onTap: () {
-                          // Aksi kirim ulang OTP
+                          for (final c in _otpControllers) {
+                            c.clear();
+                          }
+                          _otpFocusNodes.first.requestFocus();
+                          _startTimer();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Kode OTP baru dikirim!'),
+                              backgroundColor: Color(0xFF52086B),
+                            ),
+                          );
                         },
                         child: Text(
-                          'Resend',
+                          _remainingSeconds > 0
+                              ? 'Resend (00:${_remainingSeconds.toString().padLeft(2, '0')})'
+                              : 'Resend Sekarang',
                           style: pochaevskFont(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -267,6 +305,26 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
                         onTap: () {
+                          final otpCode = _otpControllers.map((c) => c.text.trim()).join();
+                          if (_remainingSeconds <= 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Waktu OTP habis, silakan tekan Resend.'),
+                                backgroundColor: Color(0xFFC62828),
+                              ),
+                            );
+                            return;
+                          }
+                          if (otpCode.length < 6) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Harap isi lengkap 6 digit kode OTP.'),
+                                backgroundColor: Color(0xFFC62828),
+                              ),
+                            );
+                            return;
+                          }
+                          _countdownTimer?.cancel();
                           // Menavigasi ke Halaman Reset Password
                           Navigator.push(
                             context,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/wallet_service.dart';
 
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
@@ -75,7 +76,7 @@ class HelpScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Hallo LISA,',
+                    'Hallo ${WalletService.displayUserName},',
                     style: GoogleFonts.robotoSlab(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,

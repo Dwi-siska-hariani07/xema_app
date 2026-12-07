@@ -51,3 +51,12 @@ app.*.map.json
 figma_renders/
 
 buka_pixel_8a.bat
+
+# Firebase Admin SDK & Env Secrets (Jangan pernah commit ke GitHub)
+*firebase-adminsdk*.json
+.env
+android/app/google-services.json
+
+# Postman workspace cache
+.postman/
+postman/

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/wallet_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -9,12 +10,14 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  // Data Profil Pengguna
-  String _name = 'Lisa Arunia';
+  // Data Profil Pengguna dari WalletService (hasil login/daftar)
+  late String _name = WalletService.userName;
 
   // No. Handphone & Email DIBATASI dan TIDAK DAPAT DIEDIT SAMA SEKALI
-  final String _phoneNumber = '0851 2343 5656';
-  final String _email = 'Lisaarunia@gmail.com';
+  late final String _phoneNumber = WalletService.formattedUserPhone;
+  late final String _email = WalletService.userEmail.isNotEmpty
+      ? WalletService.userEmail
+      : 'Lisaarunia@gmail.com';
 
   // Komponen Identitas Baru
   String _ktpNumber = '3201 2345 6789 0001';
@@ -159,6 +162,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 setState(() {
                   _name = nameController.text.trim();
                 });
+                WalletService.setUserProfile(name: _name);
                 Navigator.pop(ctx);
                 _showSuccessNotice('Nama berhasil diperbarui.');
               }

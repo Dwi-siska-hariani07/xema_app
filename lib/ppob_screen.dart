@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'beranda_screen.dart';
+import 'core/bank_payment_screen.dart';
+import 'core/wallet_service.dart';
+import 'core/xema_pin_view.dart';
 
 // ==========================================
 // ASSETS BASE64 (PARTY POPPER & SHARE)
@@ -757,56 +760,6 @@ class _EWalletFigmaPainter extends CustomPainter {
       ..color = Colors.white
       ..style = PaintingStyle.fill;
     canvas.drawCircle(const Offset(19.0, 11.2), 1.5, dotPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ==========================================
-// CUSTOM PAINTER: KUNCI HORIZONTAL EXACT FIGMA
-// ==========================================
-class _HorizontalKeyPainter extends CustomPainter {
-  const _HorizontalKeyPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFCA31FF)
-      ..style = PaintingStyle.fill;
-
-    final scaleX = size.width / 40.0;
-    final scaleY = size.height / 27.0;
-    canvas.scale(scaleX, scaleY);
-
-    // 1. Lingkaran kepala kunci (Bow ring) di sebelah kiri persis Foto 3
-    const bowCenter = Offset(11.5, 13.0);
-    final outerBow = Path()
-      ..addOval(Rect.fromCircle(center: bowCenter, radius: 11.5));
-    final innerHole = Path()
-      ..addOval(Rect.fromCircle(center: bowCenter, radius: 4.3));
-    final bowPath = Path.combine(PathOperation.difference, outerBow, innerHole);
-    canvas.drawPath(bowPath, paint);
-
-    // 2. Batang kunci horizontal (Shaft)
-    final shaftPath = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(11.5, 9.5, 28.0, 7.0),
-          const Radius.circular(1.0),
-        ),
-      );
-    canvas.drawPath(shaftPath, paint);
-
-    // 3. Satu gigi kunci di ujung kanan bawah persis Foto 3
-    final toothPath = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(32.5, 16.5, 5.5, 6.5),
-          const Radius.circular(0.8),
-        ),
-      );
-    canvas.drawPath(toothPath, paint);
   }
 
   @override
@@ -3177,7 +3130,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                               ),
                                               const SizedBox(height: 4),
                                               Text(
-                                                'Sisa Saldo: Rp 76.565.000,00',
+                                                'Sisa Saldo: Rp ${WalletService.formattedSaldo}',
                                                 style: GoogleFonts.robotoSlab(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.w500,
@@ -3570,20 +3523,64 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                   child: InkWell(
                                     onTap: () {
                                       HapticFeedback.mediumImpact();
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => PinPulsaScreen(
-                                            phoneNumber: phoneNumber,
-                                            isKuota: isKuota,
-                                            title: title,
-                                            badge: badge,
-                                            priceFormatted: priceFormatted,
-                                            totalFormatted: formattedTotal,
-                                            paymentMethod: paymentMethodDisplay,
+                                      if (_selectedPaymentMethod == 'wallet') {
+                                        if (WalletService.saldo < totalPrice) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Saldo Xema tidak mencukupi. Silakan Top Up atau pilih Transfer Bank.',
+                                                style: GoogleFonts.poppins(fontSize: 13),
+                                              ),
+                                              backgroundColor: const Color(0xFFC62828),
+                                            ),
+                                          );
+                                          return;
+                                        }
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => PinPulsaScreen(
+                                              phoneNumber: phoneNumber,
+                                              isKuota: isKuota,
+                                              title: title,
+                                              badge: badge,
+                                              priceFormatted: priceFormatted,
+                                              totalFormatted: formattedTotal,
+                                              paymentMethod: paymentMethodDisplay,
+                                            ),
                                           ),
-                                        ),
-                                      );
+                                        );
+                                      } else {
+                                        final channel = _selectedPaymentMethod == 'bank'
+                                            ? _selectedBank
+                                            : _selectedEwallet;
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => BankPaymentInstructionScreen(
+                                              transactionType: isKuota ? 'kuota' : 'pulsa',
+                                              title: title,
+                                              targetNumber: phoneNumber,
+                                              providerName: getOperatorName(
+                                                  getOperatorFromPhoneNumber(phoneNumber)),
+                                              paymentMethodLabel: paymentMethodDisplay,
+                                              channelCode: channel,
+                                              baseAmount: basePrice,
+                                              adminFee: adminFee,
+                                              successReceiptBuilder: (_) =>
+                                                  BuktiTransaksiPulsaScreen(
+                                                phoneNumber: phoneNumber,
+                                                isKuota: isKuota,
+                                                title: title,
+                                                badge: badge,
+                                                priceFormatted: priceFormatted,
+                                                totalFormatted: formattedTotal,
+                                                paymentMethod: paymentMethodDisplay,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }
                                     },
                                     borderRadius: BorderRadius.circular(23),
                                     child: Container(
@@ -3633,129 +3630,9 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
 }
 
 // ==========================================
-// SCREEN 4: PIN PULSA / PAKET DATA (Figma: Pin pulsa & PIN KUOTA)
+// SCREEN 4: PIN PULSA / PAKET DATA (Standard XemaPinView)
 // ==========================================
-
-// ==========================================
-// KEYPAD BUTTON DENGAN ANIMASI SENTUHAN KEYBOARD
-// ==========================================
-class _PinKeyButton extends StatefulWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _PinKeyButton({
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  State<_PinKeyButton> createState() => _PinKeyButtonState();
-}
-
-class _PinKeyButtonState extends State<_PinKeyButton> {
-  bool _isPressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Center(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) {
-            HapticFeedback.lightImpact();
-            setState(() => _isPressed = true);
-          },
-          onTapUp: (_) {
-            setState(() => _isPressed = false);
-            widget.onTap();
-          },
-          onTapCancel: () => setState(() => _isPressed = false),
-          child: AnimatedScale(
-            scale: _isPressed ? 0.88 : 1.0,
-            duration: const Duration(milliseconds: 80),
-            curve: Curves.easeInOut,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 80),
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color:
-                    _isPressed ? const Color(0x18000000) : Colors.transparent,
-              ),
-              child: Center(
-                child: Text(
-                  widget.label,
-                  style: GoogleFonts.robotoSlab(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF000000),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PinCheckButton extends StatefulWidget {
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
-
-  const _PinCheckButton({
-    required this.onTap,
-    required this.onLongPress,
-  });
-
-  @override
-  State<_PinCheckButton> createState() => _PinCheckButtonState();
-}
-
-class _PinCheckButtonState extends State<_PinCheckButton> {
-  bool _isPressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) {
-        HapticFeedback.lightImpact();
-        setState(() => _isPressed = true);
-      },
-      onTapUp: (_) {
-        setState(() => _isPressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _isPressed = false),
-      onLongPress: widget.onLongPress,
-      child: AnimatedScale(
-        scale: _isPressed ? 0.88 : 1.0,
-        duration: const Duration(milliseconds: 80),
-        curve: Curves.easeInOut,
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: Color(0xFFCA31FF),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.check,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class PinPulsaScreen extends StatefulWidget {
+class PinPulsaScreen extends StatelessWidget {
   final String phoneNumber;
   final bool isKuota;
   final String title;
@@ -3775,239 +3652,40 @@ class PinPulsaScreen extends StatefulWidget {
     this.paymentMethod = 'Saldo Xema Wallet',
   });
 
-  @override
-  State<PinPulsaScreen> createState() => _PinPulsaScreenState();
-}
-
-class _PinPulsaScreenState extends State<PinPulsaScreen> {
-  String _pin = '';
-
-  void _onKeyPress(String val) {
-    if (_pin.length < 6) {
-      HapticFeedback.lightImpact();
-      setState(() => _pin += val);
-      if (_pin.length == 6) {
-        _submitPin();
-      }
+  void _completePayment(BuildContext context) {
+    final totalAmount =
+        int.tryParse(totalFormatted.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    if (totalAmount > 0) {
+      WalletService.recordLocalAndSyncTransaction(
+        type: isKuota ? 'kuota' : 'pulsa',
+        title: title,
+        targetNumber: phoneNumber,
+        paymentMethod: paymentMethod,
+        totalAmount: totalAmount,
+        adminFee: 1500,
+      );
     }
-  }
-
-  void _onBackspace() {
-    if (_pin.isNotEmpty) {
-      HapticFeedback.lightImpact();
-      setState(() => _pin = _pin.substring(0, _pin.length - 1));
-    }
-  }
-
-  void _submitPin() {
-    HapticFeedback.mediumImpact();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (_) => BuktiTransaksiPulsaScreen(
-          phoneNumber: widget.phoneNumber,
-          isKuota: widget.isKuota,
-          title: widget.title,
-          badge: widget.badge,
-          priceFormatted: widget.priceFormatted,
-          totalFormatted: widget.totalFormatted,
-          paymentMethod: widget.paymentMethod,
+          phoneNumber: phoneNumber,
+          isKuota: isKuota,
+          title: title,
+          badge: badge,
+          priceFormatted: priceFormatted,
+          totalFormatted: totalFormatted,
+          paymentMethod: paymentMethod,
         ),
       ),
-    );
-  }
-
-  Widget _buildKeypadButton(String label, {VoidCallback? onTap}) {
-    return _PinKeyButton(
-      label: label,
-      onTap: onTap ?? () => _onKeyPress(label),
-    );
-  }
-
-  Widget _buildKeypadRow(List<String> values) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: values.map((val) => _buildKeypadButton(val)).toList(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    children: [
-                      // Top Bar dengan Tombol Back Melingkar Hitam Persis Figma
-                      Padding(
-                        padding:
-                            const EdgeInsets.only(left: 20, top: 12, bottom: 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: InkWell(
-                            onTap: () => Navigator.pop(context),
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: const Color(0xFF000000), width: 2.0),
-                              ),
-                              child: const Center(
-                                child: Icon(Icons.arrow_back,
-                                    color: Color(0xFF000000), size: 20),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      // Icon Kunci Ungu Kotak Membulat dengan Watermark Dompet Faint di Belakangnya (Persis Figma)
-                      Stack(
-                        clipBehavior: Clip.none,
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned(
-                            left: -20,
-                            top: -16,
-                            child: const CustomPaint(
-                              size: Size(110, 88),
-                              painter: _XemaWalletExactPainter(
-                                strokeColor: Color(0x30E0B0FF),
-                                fillColor: Colors.transparent,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1C0823),
-                              borderRadius: BorderRadius.circular(22),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x20000000),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Center(
-                              child: CustomPaint(
-                                size: Size(44, 30),
-                                painter: _HorizontalKeyPainter(),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // Judul "Konfirmasi PIN" (Font Poppins Bold Persis Figma)
-                      Text(
-                        'Konfirmasi PIN',
-                        style: GoogleFonts.poppins(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF000000),
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      // Subtitle (Font Poppins Persis Figma)
-                      Text(
-                        'Masukkan 6-digit PIN Trasaksi kamu',
-                        style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: const Color(0xFF555555),
-                        ),
-                      ),
-
-                      const SizedBox(height: 32),
-
-                      // Indikator 6 Bulatan PIN (Warna Hitam saat sudah disentuh/diisi persis instruksi)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(6, (index) {
-                          final isFilled = index < _pin.length;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            margin: const EdgeInsets.symmetric(horizontal: 6.5),
-                            width: 16,
-                            height: 16,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isFilled
-                                  ? const Color(0xFF000000)
-                                  : const Color(0xFFD9D9D9),
-                            ),
-                          );
-                        }),
-                      ),
-
-                      const Spacer(),
-
-                      // Custom Keypad (Font RobotoSlab Bold & Tombol Checkmark Persis Figma)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildKeypadRow(['1', '2', '3']),
-                            const SizedBox(height: 24),
-                            _buildKeypadRow(['4', '5', '6']),
-                            const SizedBox(height: 24),
-                            _buildKeypadRow(['7', '8', '9']),
-                            const SizedBox(height: 24),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                const Expanded(child: SizedBox(height: 52)),
-                                _buildKeypadButton('0'),
-                                Expanded(
-                                  child: Center(
-                                    child: _PinCheckButton(
-                                      onTap: () {
-                                        if (_pin.length == 6) {
-                                          _submitPin();
-                                        } else if (_pin.isNotEmpty) {
-                                          _onBackspace();
-                                        }
-                                      },
-                                      onLongPress: () {
-                                        HapticFeedback.lightImpact();
-                                        setState(() => _pin = '');
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+    return XemaPinView(
+      onBack: () => Navigator.pop(context),
+      onPinSuccess: (_) => _completePayment(context),
     );
   }
 }
@@ -4638,7 +4316,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
       MaterialPageRoute(
         builder: (_) => KonfirmasiPembayaranTagihanScreen(
           idPel: idPel,
-          namaPelanggan: 'LISA ARUNIAH',
+          namaPelanggan: WalletService.displayUserName,
           tarifDaya: 'R1 / 900 VA',
           totalLembar: '1',
           periode: 'SEP/26',
@@ -5955,7 +5633,7 @@ class PembayaranListrikScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Rp. 76.565.000,00',
+                        'Rp. ${WalletService.formattedSaldo}',
                         style: GoogleFonts.robotoSlab(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -6034,9 +5712,9 @@ class PembayaranListrikScreen extends StatelessWidget {
 }
 
 // ==========================================
-// SCREEN 3: PIN PLN (Node 1348-2015 / Foto 4)
+// SCREEN 3: PIN PLN (Standard XemaPinView)
 // ==========================================
-class PinPlnScreen extends StatefulWidget {
+class PinPlnScreen extends StatelessWidget {
   final String meterNumber;
   final String customerName;
   final String nominalFormatted;
@@ -6058,44 +5736,31 @@ class PinPlnScreen extends StatefulWidget {
     this.totalLembar = '1',
   });
 
-  @override
-  State<PinPlnScreen> createState() => _PinPlnScreenState();
-}
-
-class _PinPlnScreenState extends State<PinPlnScreen> {
-  String _pin = '';
-
-  void _onKeyPress(String val) {
-    if (_pin.length < 6) {
-      HapticFeedback.lightImpact();
-      setState(() => _pin += val);
-      if (_pin.length == 6) {
-        _submitPin();
-      }
+  void _completePayment(BuildContext context) {
+    final totalAmount =
+        int.tryParse(totalFormatted.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    if (totalAmount > 0) {
+      WalletService.recordLocalAndSyncTransaction(
+        type: 'pln',
+        title: isTagihan ? 'Tagihan Listrik PLN' : 'Token Listrik PLN',
+        targetNumber: meterNumber,
+        paymentMethod: 'Saldo Xema Wallet',
+        totalAmount: totalAmount,
+        adminFee: 2500,
+      );
     }
-  }
-
-  void _onBackspace() {
-    if (_pin.isNotEmpty) {
-      HapticFeedback.lightImpact();
-      setState(() => _pin = _pin.substring(0, _pin.length - 1));
-    }
-  }
-
-  void _submitPin() {
-    HapticFeedback.mediumImpact();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (_) => BuktiTransaksiScreen(
-          meterNumber: widget.meterNumber,
-          customerName: widget.customerName,
-          nominalFormatted: widget.nominalFormatted,
-          totalFormatted: widget.totalFormatted,
-          isTagihan: widget.isTagihan,
-          idPel: widget.idPel,
-          periode: widget.periode,
-          totalLembar: widget.totalLembar,
+          meterNumber: meterNumber,
+          customerName: customerName,
+          nominalFormatted: nominalFormatted,
+          totalFormatted: totalFormatted,
+          isTagihan: isTagihan,
+          idPel: idPel,
+          periode: periode,
+          totalLembar: totalLembar,
         ),
       ),
     );
@@ -6103,221 +5768,9 @@ class _PinPlnScreenState extends State<PinPlnScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top Bar dengan Tombol Back Melingkar Ungu Tua (Node 283:163 / 283:173 / Foto Figma)
-            Padding(
-              padding: const EdgeInsets.only(left: 20, top: 12, bottom: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InkWell(
-                  onTap: () => Navigator.pop(context),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: const Color(0xFF52086B), width: 2.2),
-                    ),
-                    child: const Center(
-                      child: Icon(Icons.arrow_back,
-                          color: Color(0xFF52086B), size: 24),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // Icon Kunci Ungu Kotak Membulat Besar (Node 283:174 / Foto Figma)
-            Container(
-              width: 82,
-              height: 82,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C0823),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x331C0823),
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: CustomPaint(
-                  size: Size(48, 32),
-                  painter: _HorizontalKeyPainter(),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Judul Konfirmasi PIN
-            Text(
-              'Konfirmasi PIN',
-              style: GoogleFonts.robotoSlab(
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF000000),
-                letterSpacing: 0.2,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Masukkan 6-digit PIN Trasaksi kamu',
-              style: GoogleFonts.robotoSlab(
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: const Color(0xFF000000),
-              ),
-            ),
-
-            const SizedBox(height: 48),
-
-            // Indikator 6 Bulatan PIN Besar Berjarak Lebar (Persis Figma)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(6, (index) {
-                final isFilled = index < _pin.length;
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 9),
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isFilled
-                        ? const Color(0xFFCA31FF)
-                        : const Color(0xFFD9D9D9),
-                  ),
-                );
-              }),
-            ),
-
-            const SizedBox(height: 48),
-
-            // Teks Lupa PIN?
-            InkWell(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text(
-                          'Fitur reset PIN telah dikirim ke nomor HP kamu.')),
-                );
-              },
-              child: Text(
-                'Lupa PIN?',
-                style: GoogleFonts.robotoSlab(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF772096),
-                ),
-              ),
-            ),
-
-            const Spacer(),
-
-            // Custom Numeric Keypad Persis Sesuai Figma & Foto User
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildKeypadRow(['1', '2', '3']),
-                  const SizedBox(height: 28),
-                  _buildKeypadRow(['4', '5', '6']),
-                  const SizedBox(height: 28),
-                  _buildKeypadRow(['7', '8', '9']),
-                  const SizedBox(height: 28),
-                  Row(
-                    children: [
-                      // Spacer kosong sebelah kiri (dapat di-tap untuk backspace / hapus PIN)
-                      Expanded(
-                        child: InkWell(
-                          onTap: _onBackspace,
-                          borderRadius: BorderRadius.circular(30),
-                          child: const SizedBox(height: 52),
-                        ),
-                      ),
-                      // Angka 0 tepat di tengah
-                      Expanded(
-                        child: _buildNumberKey('0'),
-                      ),
-                      // Tombol Submit / Checkmark Ungu Persis Figma
-                      Expanded(
-                        child: Center(
-                          child: InkWell(
-                            onTap: () {
-                              if (_pin.length == 6) {
-                                _submitPin();
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(30),
-                            child: Container(
-                              width: 42,
-                              height: 42,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFFCA31FF),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Color(0x60CA31FF),
-                                    blurRadius: 10,
-                                    offset: Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: const Center(
-                                child: Icon(Icons.check,
-                                    color: Colors.white, size: 24),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 36),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildKeypadRow(List<String> values) {
-    return Row(
-      children:
-          values.map((val) => Expanded(child: _buildNumberKey(val))).toList(),
-    );
-  }
-
-  Widget _buildNumberKey(String val) {
-    return InkWell(
-      onTap: () => _onKeyPress(val),
-      borderRadius: BorderRadius.circular(30),
-      child: SizedBox(
-        height: 52,
-        child: Center(
-          child: Text(
-            val,
-            style: GoogleFonts.poppins(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF000000),
-            ),
-          ),
-        ),
-      ),
+    return XemaPinView(
+      onBack: () => Navigator.pop(context),
+      onPinSuccess: (_) => _completePayment(context),
     );
   }
 }
@@ -6718,7 +6171,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                           Text(
                                             customerName.isNotEmpty
                                                 ? customerName
-                                                : 'LISA ARUNIA',
+                                                : WalletService.displayUserName,
                                             style: GoogleFonts.robotoSlab(
                                               fontSize: 13.5,
                                               fontWeight: FontWeight.bold,
@@ -6726,7 +6179,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                             ),
                                           ),
                                           Text(
-                                            '085123435656',
+                                            WalletService.userPhone,
                                             style: GoogleFonts.robotoSlab(
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.bold,

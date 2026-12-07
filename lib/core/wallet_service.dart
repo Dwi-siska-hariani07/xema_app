@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'api_service.dart';
 
 class WalletService {
   static final WalletService _instance = WalletService._internal();
@@ -8,6 +10,73 @@ class WalletService {
 
   // Saldo default Xema resmi Figma: Rp 76.565.000,00
   static final ValueNotifier<double> saldoNotifier = ValueNotifier<double>(76565000.0);
+
+  // Profil aktif pengguna (default awal menjaga kompatibilitas test, langsung terganti saat login/daftar)
+  static final ValueNotifier<String> userNameNotifier = ValueNotifier<String>('LISA ARUNIA');
+  static final ValueNotifier<String> userEmailNotifier = ValueNotifier<String>('');
+  static final ValueNotifier<String> userPhoneNotifier = ValueNotifier<String>('0851 2343 5656');
+  static final ValueNotifier<String> userAddressNotifier = ValueNotifier<String>('');
+  static String _userPin = '123456';
+
+  static String get userName => userNameNotifier.value;
+  static String get displayUserName =>
+      userNameNotifier.value.trim().isEmpty ? 'PENGGUNA XEMA' : userNameNotifier.value.toUpperCase();
+  static String get userEmail => userEmailNotifier.value;
+  static String get userPhone => userPhoneNotifier.value;
+  static String get userAddress => userAddressNotifier.value;
+  static String get userPin => _userPin;
+
+  static String get formattedUserPhone {
+    final digits = userPhoneNotifier.value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length >= 10) {
+      return '${digits.substring(0, 4)} ${digits.substring(4, 8)} ${digits.substring(8)}';
+    }
+    return userPhoneNotifier.value.isEmpty ? '0851 2343 5656' : userPhoneNotifier.value;
+  }
+
+  static String get maskedUserPhone {
+    final digits = userPhoneNotifier.value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length >= 7) {
+      final prefix = digits.substring(0, 3);
+      final suffix = digits.substring(digits.length - 3);
+      return '$prefix${'*' * (digits.length - 6)}$suffix';
+    }
+    return '085******656';
+  }
+
+  static void setUserProfile({
+    String? name,
+    String? email,
+    String? phone,
+    String? address,
+  }) {
+    if (name != null && name.trim().isNotEmpty) {
+      userNameNotifier.value = name.trim();
+    } else if (email != null &&
+        email.contains('@') &&
+        (userNameNotifier.value == 'LISA ARUNIA' || userNameNotifier.value.trim().isEmpty)) {
+      userNameNotifier.value = email.split('@').first;
+    }
+    if (email != null && email.trim().isNotEmpty) {
+      userEmailNotifier.value = email.trim();
+    }
+    if (phone != null && phone.trim().isNotEmpty) {
+      userPhoneNotifier.value = phone.trim();
+    }
+    if (address != null && address.trim().isNotEmpty) {
+      userAddressNotifier.value = address.trim();
+    }
+  }
+
+  static void setUserPin(String pin) {
+    if (pin.length == 6) {
+      _userPin = pin;
+    }
+  }
+
+  static bool verifyPin(String enteredPin) {
+    return enteredPin.length == 6 && enteredPin == _userPin;
+  }
 
   static double get saldo => saldoNotifier.value;
 
@@ -25,6 +94,11 @@ class WalletService {
 
   static void reset() {
     saldoNotifier.value = 76565000.0;
+    userNameNotifier.value = 'LISA ARUNIA';
+    userEmailNotifier.value = '';
+    userPhoneNotifier.value = '0851 2343 5656';
+    userAddressNotifier.value = '';
+    _userPin = '123456';
     transactionsNotifier.value = [
       {
         'month': 'Oktober 2026',
@@ -153,5 +227,83 @@ class WalletService {
     }
 
     transactionsNotifier.value = currentGroups;
+
+    unawaited(
+      ApiService.submitTransaction(
+        type: 'tarik_tunai',
+        title: 'Tarik Tunai $method',
+        provider: method,
+        paymentMethod: 'Saldo Xema Wallet',
+        amount: amount.toInt(),
+        adminFee: adminFee.toInt(),
+      ),
+    );
+  }
+
+  /// Mencatat riwayat transaksi lokal ke notifier (dipakai bersama untuk Wallet & Bank).
+  static void recordLocalTransactionOnly({
+    required String title,
+    required int totalAmount,
+    bool deductWallet = false,
+  }) {
+    if (deductWallet) {
+      saldoNotifier.value =
+          (saldoNotifier.value - totalAmount).clamp(0, double.infinity);
+    }
+
+    final newTx = {
+      'status': 'Dana Keluar',
+      'title': title,
+      'date': 'Baru saja',
+      'amount': '-Rp ${formatRupiah(totalAmount)}',
+      'isIncome': false,
+    };
+
+    final currentGroups = List<Map<String, dynamic>>.from(
+      transactionsNotifier.value.map((g) => {
+            'month': g['month'],
+            'items': List<Map<String, dynamic>>.from(g['items']),
+          }),
+    );
+
+    const String currentMonth = 'Desember 2026';
+    if (currentGroups.isNotEmpty && currentGroups.first['month'] == currentMonth) {
+      currentGroups.first['items'].insert(0, newTx);
+    } else {
+      currentGroups.insert(0, {
+        'month': currentMonth,
+        'items': [newTx],
+      });
+    }
+    transactionsNotifier.value = currentGroups;
+  }
+
+  /// Mencatat transaksi umum (Pulsa/Kuota/dll) secara lokal sekaligus sinkron ke REST API Laravel.
+  static void recordLocalAndSyncTransaction({
+    required String type,
+    required String title,
+    required String targetNumber,
+    required String paymentMethod,
+    required int totalAmount,
+    int adminFee = 0,
+  }) {
+    final isWallet = paymentMethod.toLowerCase().contains('saldo xema');
+    recordLocalTransactionOnly(
+      title: '$title\n$targetNumber',
+      totalAmount: totalAmount,
+      deductWallet: isWallet,
+    );
+
+    final baseAmount = (totalAmount - adminFee).clamp(1000, totalAmount);
+    unawaited(
+      ApiService.submitTransaction(
+        type: type,
+        title: title,
+        targetNumber: targetNumber,
+        paymentMethod: paymentMethod,
+        amount: baseAmount,
+        adminFee: adminFee,
+      ),
+    );
   }
 }

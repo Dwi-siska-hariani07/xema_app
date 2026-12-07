@@ -5,6 +5,7 @@ import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import 'security_screen.dart';
 import 'help_screen.dart';
+import 'core/wallet_service.dart';
 
 /// Screen Profil User (Figma Node-ID: 32:2, 529:170, 529:171, 38:162, 38:167, 38:171, 38:174, 38:177, 38:181)
 /// 100% Mengikuti spesifikasi nilai presisi dari SVG & Inspeksi Figma:
@@ -120,35 +121,41 @@ class UserProfileTabScreen extends StatelessWidget {
                           ),
                         ),
 
-                        // 3. Nama "LISA ARUNIA" (Poltawski Nowy Bold, White)
-                        // Posisi SVG: X: 64.86, Y: 16.6..31.04
                         Positioned(
                           left: 64.86,
                           top: 13,
-                          child: Text(
-                            'LISA ARUNIA',
-                            style: GoogleFonts.poltawskiNowy(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: 0.5,
-                            ),
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: WalletService.userNameNotifier,
+                            builder: (context, userName, _) {
+                              return Text(
+                                userName.toUpperCase(),
+                                style: GoogleFonts.poltawskiNowy(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  letterSpacing: 0.5,
+                                ),
+                              );
+                            },
                           ),
                         ),
 
-                        // 4. Nomor HP "0851 2343 5656" (#F3D8FF)
-                        // Posisi SVG: X: 61.68, Y: 38.8..51.2
                         Positioned(
                           left: 61.68,
                           top: 35,
-                          child: Text(
-                            '0851 2343 5656',
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: const Color(0xFFF3D8FF),
-                              letterSpacing: 0.3,
-                            ),
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: WalletService.userPhoneNotifier,
+                            builder: (context, _, __) {
+                              return Text(
+                                WalletService.formattedUserPhone,
+                                style: GoogleFonts.robotoSlab(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFFF3D8FF),
+                                  letterSpacing: 0.3,
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],

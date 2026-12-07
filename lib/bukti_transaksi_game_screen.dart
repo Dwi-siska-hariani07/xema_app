@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/wallet_service.dart';
 
 class BuktiTransaksiGameScreen extends StatelessWidget {
   final String totalAmount;
   final String transactionDate;
   final String transactionId;
   final String orderId;
-  final String userName;
-  final String userPhone;
+  final String? userName;
+  final String? userPhone;
 
   const BuktiTransaksiGameScreen({
     super.key,
@@ -15,8 +16,8 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
     this.transactionDate = '1 Okt 2026 09:18:67 WIB',
     this.transactionId = 'A220261002143010V',
     this.orderId = 'MLBEXIA0FD05C6C',
-    this.userName = 'LISA ARUNIA',
-    this.userPhone = '085*******656',
+    this.userName,
+    this.userPhone,
   });
 
   @override
@@ -175,7 +176,7 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
                                                   ),
                                                 ),
                                                 Text(
-                                                  '$userName\n$userPhone',
+                                                  '${userName ?? WalletService.displayUserName}\n${userPhone ?? WalletService.maskedUserPhone}',
                                                   textAlign: TextAlign.right,
                                                   style: GoogleFonts.robotoSlab(
                                                     fontSize: 15,

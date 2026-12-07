@@ -2,7 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'core/app_icons.dart';
+import 'core/midtrans_webview_screen.dart';
+import 'core/wallet_service.dart';
 
 enum TopUpStep {
   pilihMetode,
@@ -247,6 +250,117 @@ class _TopUpScreenState extends State<TopUpScreen> {
     );
   }
 
+  void _showMidtransTopUpDialog() {
+    int selectedAmount = 100000;
+    final options = [50000, 100000, 250000, 500000];
+    bool isSubmitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Nominal Top Up Midtrans Sandbox',
+                  style: GoogleFonts.robotoSlab(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF1C0823),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: options.map((val) {
+                    final active = selectedAmount == val;
+                    return ChoiceChip(
+                      label: Text('Rp ${WalletService.formatRupiah(val)}'),
+                      selected: active,
+                      selectedColor: const Color(0xFFE498FF),
+                      onSelected: (_) =>
+                          setSheetState(() => selectedAmount = val),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          setSheetState(() => isSubmitting = true);
+                          final res = await ApiService.submitTransaction(
+                            type: 'topup',
+                            title:
+                                'Top Up Midtrans Rp ${WalletService.formatRupiah(selectedAmount)}',
+                            paymentMethod: 'Midtrans Sandbox Gateway',
+                            amount: selectedAmount,
+                            adminFee: 0,
+                          );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          final tx =
+                              res?['transaction'] as Map<String, dynamic>?;
+                          final url = tx?['payment_gateway_url']?.toString();
+                          if (res == null) {
+                            WalletService.saldoNotifier.value += selectedAmount;
+                          }
+                          if (url != null && url.isNotEmpty && mounted) {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => MidtransWebViewScreen(
+                                  paymentUrl: url,
+                                  title: 'Top Up Midtrans Sandbox',
+                                ),
+                              ),
+                            );
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Top Up Rp ${WalletService.formatRupiah(selectedAmount)} tercatat!',
+                                ),
+                                backgroundColor: const Color(0xFF52086B),
+                              ),
+                            );
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFCA31FF),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  child: Text(
+                    isSubmitting
+                        ? 'Menghubungkan Midtrans...'
+                        : 'Bayar dengan Midtrans',
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   // =========================================================================
   // 1. LAYAR PILIHAN METODE (FRAME #144:1077 & #144:1490 & PAGE 2 CADANGAN)
   // =========================================================================
@@ -262,6 +376,72 @@ class _TopUpScreenState extends State<TopUpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Banner Top Up Otomatis Midtrans Sandbox
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF52086B), Color(0xFF9C27B0)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: Colors.white24,
+                      child: Icon(Icons.payment_rounded, color: Colors.white),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Top Up Otomatis (Midtrans)',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            'Bayar instan pakai QRIS, GoPay, BCA/BRI/Mandiri VA',
+                            style: GoogleFonts.poppins(
+                              fontSize: 11.5,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: _showMidtransTopUpDialog,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF52086B),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: Text(
+                        'Isi Saldo',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               // Header Accordion: Transfer Bank
               InkWell(
                 onTap: () {

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'profile_screen.dart';
 
@@ -10,36 +12,110 @@ class SignupVerifyOtpScreen extends StatefulWidget {
 }
 
 class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
-  // 6 digit OTP input state
   String _otpCode = '';
+  int _remainingSeconds = 60;
+  Timer? _countdownTimer;
+  final FocusNode _keyboardFocusNode = FocusNode();
 
-  // Warna Presisi Sesuai Figma
-  final Color textDarkPurple = const Color(0xFF52086B); // #52086B Judul Verify OTP
-  final Color textDescription = const Color(0xFF570374); // #570374 Teks deskripsi
-  final Color boxBorderColor = const Color(0xFFD9D9D9); // Garis kotak OTP
-  final Color linkPurple = const Color(0xFFCA31FF); // Link Resend ungu
-  final Color keyBgColor = const Color(0xFFD9D9D9); // Warna tombol keyboard numerik Figma
-  final Color keyTextColor = const Color(0xFF000000); // Warna teks tombol keyboard
+  final Color textDarkPurple = const Color(0xFF52086B);
+  final Color textDescription = const Color(0xFF570374);
+  final Color boxBorderColor = const Color(0xFFD9D9D9);
+  final Color linkPurple = const Color(0xFFCA31FF);
+  final Color keyBgColor = const Color(0xFFD9D9D9);
+  final Color keyTextColor = const Color(0xFF000000);
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _keyboardFocusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    _keyboardFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _countdownTimer?.cancel();
+    setState(() => _remainingSeconds = 60);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds > 0) {
+        setState(() => _remainingSeconds--);
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  String _formatTimer(int seconds) {
+    final mins = (seconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (seconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  void _showNotice(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.poppins(fontSize: 13)),
+        backgroundColor: isError ? const Color(0xFFC62828) : textDarkPurple,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   void _onKeyPress(String val) {
+    if (_remainingSeconds <= 0) {
+      _showNotice(
+        'Batas waktu OTP habis. Klik Resend untuk kirim ulang.',
+        isError: true,
+      );
+      return;
+    }
     if (_otpCode.length < 6) {
-      setState(() {
-        _otpCode += val;
-      });
-      // Jika sudah 6 digit terisi otomatis dapat dilanjutkan
+      HapticFeedback.lightImpact();
+      setState(() => _otpCode += val);
     }
   }
 
   void _onDelete() {
     if (_otpCode.isNotEmpty) {
-      setState(() {
-        _otpCode = _otpCode.substring(0, _otpCode.length - 1);
-      });
+      HapticFeedback.lightImpact();
+      setState(() => _otpCode = _otpCode.substring(0, _otpCode.length - 1));
     }
   }
 
+  void _onResend() {
+    setState(() => _otpCode = '');
+    _startTimer();
+    _showNotice('Kode OTP baru dikirim! Gunakan 6 digit angka (contoh: 123456).');
+  }
+
   void _onSubmit() {
-    // Selesai verifikasi OTP dari pendaftaran -> lanjut ke ProfileScreen (Personal Details)
+    if (_remainingSeconds <= 0) {
+      _showNotice(
+        'Waktu OTP sudah habis. Tekan Resend untuk mendapatkan kode baru.',
+        isError: true,
+      );
+      return;
+    }
+    if (_otpCode.length < 6) {
+      _showNotice('Harap isi lengkap 6 digit kode OTP.', isError: true);
+      return;
+    }
+
+    _countdownTimer?.cancel();
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (context) => const ProfileScreen()),
@@ -47,238 +123,294 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
     );
   }
 
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    final key = event.logicalKey;
+    final digitMap = <LogicalKeyboardKey, String>{
+      LogicalKeyboardKey.digit0: '0',
+      LogicalKeyboardKey.numpad0: '0',
+      LogicalKeyboardKey.digit1: '1',
+      LogicalKeyboardKey.numpad1: '1',
+      LogicalKeyboardKey.digit2: '2',
+      LogicalKeyboardKey.numpad2: '2',
+      LogicalKeyboardKey.digit3: '3',
+      LogicalKeyboardKey.numpad3: '3',
+      LogicalKeyboardKey.digit4: '4',
+      LogicalKeyboardKey.numpad4: '4',
+      LogicalKeyboardKey.digit5: '5',
+      LogicalKeyboardKey.numpad5: '5',
+      LogicalKeyboardKey.digit6: '6',
+      LogicalKeyboardKey.numpad6: '6',
+      LogicalKeyboardKey.digit7: '7',
+      LogicalKeyboardKey.numpad7: '7',
+      LogicalKeyboardKey.digit8: '8',
+      LogicalKeyboardKey.numpad8: '8',
+      LogicalKeyboardKey.digit9: '9',
+      LogicalKeyboardKey.numpad9: '9',
+    };
+
+    if (digitMap.containsKey(key)) {
+      _onKeyPress(digitMap[key]!);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+      _onDelete();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+      _onSubmit();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final bool isExpired = _remainingSeconds <= 0;
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SizedBox(
-        width: size.width,
-        height: size.height,
-        child: FittedBox(
-          fit: BoxFit.fill,
-          alignment: Alignment.center,
+      body: Focus(
+        focusNode: _keyboardFocusNode,
+        autofocus: true,
+        onKeyEvent: _handleKeyEvent,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => _keyboardFocusNode.requestFocus(),
           child: SizedBox(
-            // Kanvas presisi 1:1 Figma (393 x 852)
-            width: 393,
-            height: 852,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // =============================================================
-                // 1. HEADER: TOMBOL KEMBALI (<) DAN JUDUL "Verify OTP"
-                // =============================================================
-                Positioned(
-                  top: 57,
-                  left: 10,
-                  right: 16,
-                  child: Row(
-                    children: [
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          color: Colors.transparent,
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: 22,
-                            color: textDarkPurple,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Verify OTP',
-                        style: GoogleFonts.pochaevsk(
-                          fontSize: 32,
-                          fontWeight: FontWeight.normal,
-                          color: textDarkPurple,
-                          shadows: const [
-                            BoxShadow(
-                              color: Color(0x40000000),
-                              offset: Offset(0, 4),
-                              blurRadius: 4,
+            width: size.width,
+            height: size.height,
+            child: FittedBox(
+              fit: BoxFit.fill,
+              alignment: Alignment.center,
+              child: SizedBox(
+                width: 393,
+                height: 852,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      top: 57,
+                      left: 10,
+                      right: 16,
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              color: Colors.transparent,
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 22,
+                                color: textDarkPurple,
+                              ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // =============================================================
-                // 2. ILUSTRASI OTP FIGMA ASLI (Tangan, HP, Balon OTP, Lingkaran Ungu)
-                // =============================================================
-                Positioned(
-                  top: 110,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Image.asset(
-                      'assets/images/figma_verify_otp_illustration_exact.png',
-                      width: 360,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-
-                // =============================================================
-                // 3. TEKS DESKRIPSI
-                // "We have just sent a 6 digit code to your entered number. Enter the code below."
-                // =============================================================
-                Positioned(
-                  top: 365,
-                  left: 24,
-                  right: 24,
-                  child: Text(
-                    'We have just sent a 6 digit code to your entered number. Enter the code below.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.rasa(
-                      fontSize: 18,
-                      height: 1.25,
-                      fontWeight: FontWeight.normal,
-                      color: textDescription,
-                    ),
-                  ),
-                ),
-
-                // =============================================================
-                // 4. ENAM KOTAK INPUT DIGIT OTP (KOSONG DENGAN TEKS DIGIT INPUT)
-                // Kotak Figma: width ~46, height ~58, radius 10
-                // =============================================================
-                Positioned(
-                  top: 425,
-                  left: 20,
-                  right: 20,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(6, (index) {
-                      final bool hasChar = index < _otpCode.length;
-                      final String char = hasChar ? _otpCode[index] : '';
-
-                      return Container(
-                        width: 48,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: hasChar
-                                ? const Color(0xFFCA31FF)
-                                : boxBorderColor,
-                            width: hasChar ? 1.8 : 1.2,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Verify OTP',
+                            style: GoogleFonts.pochaevsk(
+                              fontSize: 32,
+                              fontWeight: FontWeight.normal,
+                              color: textDarkPurple,
+                              shadows: const [
+                                BoxShadow(
+                                  color: Color(0x40000000),
+                                  offset: Offset(0, 4),
+                                  blurRadius: 4,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          char,
-                          style: GoogleFonts.pochaevsk(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF222222),
                           ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-
-                // =============================================================
-                // 5. TEKS "Didn't receive any code? Resend"
-                // =============================================================
-                Positioned(
-                  top: 510,
-                  left: 0,
-                  right: 0,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        "Didn't receive any code? ",
-                        style: GoogleFonts.pochaevsk(
-                          fontSize: 15,
-                          color: textDescription,
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      top: 105,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Image.asset(
+                          'assets/images/figma_verify_otp_illustration_exact.png',
+                          width: 340,
+                          fit: BoxFit.contain,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          // Aksi kirim ulang OTP
-                        },
-                        child: Text(
-                          'Resend',
-                          style: GoogleFonts.pochaevsk(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: linkPurple,
+                    ),
+                    Positioned(
+                      top: 350,
+                      left: 24,
+                      right: 24,
+                      child: Column(
+                        children: [
+                          Text(
+                            'Ketik 6 digit kode OTP lewat keyboard atau tombol angka di bawah (demo: 123456).',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.rasa(
+                              fontSize: 16.5,
+                              height: 1.25,
+                              color: textDescription,
+                            ),
                           ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isExpired
+                                  ? const Color(0xFFFFEBEE)
+                                  : const Color(0xFFF6E7FF),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              isExpired
+                                  ? 'Waktu OTP habis — silakan tekan Resend'
+                                  : 'Batas waktu aktif: ${_formatTimer(_remainingSeconds)}',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isExpired
+                                    ? const Color(0xFFC62828)
+                                    : textDarkPurple,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      top: 432,
+                      left: 20,
+                      right: 20,
+                      child: GestureDetector(
+                        onTap: () => _keyboardFocusNode.requestFocus(),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: List.generate(6, (index) {
+                            final bool hasChar = index < _otpCode.length;
+                            final bool isCurrent = index == _otpCode.length;
+                            final String char = hasChar ? _otpCode[index] : '';
+
+                            return Container(
+                              width: 48,
+                              height: 58,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: hasChar || isCurrent
+                                      ? const Color(0xFFCA31FF)
+                                      : boxBorderColor,
+                                  width: hasChar || isCurrent ? 1.8 : 1.2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.04),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                char,
+                                style: GoogleFonts.pochaevsk(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF222222),
+                                ),
+                              ),
+                            );
+                          }),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    Positioned(
+                      top: 508,
+                      left: 0,
+                      right: 0,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "Didn't receive any code? ",
+                            style: GoogleFonts.pochaevsk(
+                              fontSize: 15,
+                              color: textDescription,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: _onResend,
+                            child: Text(
+                              isExpired
+                                  ? 'Resend Sekarang'
+                                  : 'Resend (${_formatTimer(_remainingSeconds)})',
+                              style: GoogleFonts.pochaevsk(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: linkPurple,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 24,
+                      left: 18,
+                      right: 18,
+                      child: Column(
+                        children: [
+                          _buildKeyboardRow([
+                            _KeyData(label: '1', onTap: () => _onKeyPress('1')),
+                            _KeyData(label: '2', onTap: () => _onKeyPress('2')),
+                            _KeyData(label: '3', onTap: () => _onKeyPress('3')),
+                            _KeyData(label: '—', onTap: () {}),
+                          ]),
+                          const SizedBox(height: 12),
+                          _buildKeyboardRow([
+                            _KeyData(label: '4', onTap: () => _onKeyPress('4')),
+                            _KeyData(label: '5', onTap: () => _onKeyPress('5')),
+                            _KeyData(label: '6', onTap: () => _onKeyPress('6')),
+                            _KeyData(
+                                icon: Icons.space_bar_rounded, onTap: () {}),
+                          ]),
+                          const SizedBox(height: 12),
+                          _buildKeyboardRow([
+                            _KeyData(label: '7', onTap: () => _onKeyPress('7')),
+                            _KeyData(label: '8', onTap: () => _onKeyPress('8')),
+                            _KeyData(label: '9', onTap: () => _onKeyPress('9')),
+                            _KeyData(
+                              icon: Icons.backspace_outlined,
+                              onTap: _onDelete,
+                            ),
+                          ]),
+                          const SizedBox(height: 12),
+                          _buildKeyboardRow([
+                            _KeyData(label: ',', onTap: () {}),
+                            _KeyData(label: '0', onTap: () => _onKeyPress('0')),
+                            _KeyData(label: '.', onTap: () {}),
+                            _KeyData(
+                              icon: Icons.check_rounded,
+                              onTap: _onSubmit,
+                              isAction: true,
+                              isHighlighted:
+                                  _otpCode.length == 6 && !isExpired,
+                            ),
+                          ]),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-
-                // =============================================================
-                // 6. KEYBOARD NUMERIK FIGMA PERSIS 1:1 DI BAGIAN BAWAH
-                // Grid 4 Kolom x 4 Baris (1-3 -, 4-6 space, 7-9 del, , 0 . check)
-                // =============================================================
-                Positioned(
-                  bottom: 24,
-                  left: 18,
-                  right: 18,
-                  child: Column(
-                    children: [
-                      // Baris 1: 1, 2, 3, -
-                      _buildKeyboardRow([
-                        _KeyData(label: '1', onTap: () => _onKeyPress('1')),
-                        _KeyData(label: '2', onTap: () => _onKeyPress('2')),
-                        _KeyData(label: '3', onTap: () => _onKeyPress('3')),
-                        _KeyData(label: '—', onTap: () {}),
-                      ]),
-                      const SizedBox(height: 12),
-
-                      // Baris 2: 4, 5, 6, ␣
-                      _buildKeyboardRow([
-                        _KeyData(label: '4', onTap: () => _onKeyPress('4')),
-                        _KeyData(label: '5', onTap: () => _onKeyPress('5')),
-                        _KeyData(label: '6', onTap: () => _onKeyPress('6')),
-                        _KeyData(icon: Icons.space_bar_rounded, onTap: () {}),
-                      ]),
-                      const SizedBox(height: 12),
-
-                      // Baris 3: 7, 8, 9, backspace
-                      _buildKeyboardRow([
-                        _KeyData(label: '7', onTap: () => _onKeyPress('7')),
-                        _KeyData(label: '8', onTap: () => _onKeyPress('8')),
-                        _KeyData(label: '9', onTap: () => _onKeyPress('9')),
-                        _KeyData(icon: Icons.backspace_outlined, onTap: _onDelete),
-                      ]),
-                      const SizedBox(height: 12),
-
-                      // Baris 4: , , 0, . , ✓
-                      _buildKeyboardRow([
-                        _KeyData(label: ',', onTap: () {}),
-                        _KeyData(label: '0', onTap: () => _onKeyPress('0')),
-                        _KeyData(label: '.', onTap: () {}),
-                        _KeyData(
-                          icon: Icons.check_rounded,
-                          onTap: _onSubmit,
-                          isAction: true,
-                        ),
-                      ]),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -296,7 +428,9 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
             width: 78,
             height: 48,
             decoration: BoxDecoration(
-              color: k.isAction ? const Color(0xFFD0D0D0) : keyBgColor,
+              color: k.isHighlighted
+                  ? const Color(0xFFCA31FF)
+                  : (k.isAction ? const Color(0xFFD0D0D0) : keyBgColor),
               borderRadius: BorderRadius.circular(14),
               boxShadow: [
                 BoxShadow(
@@ -311,7 +445,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                 ? Icon(
                     k.icon,
                     size: 22,
-                    color: keyTextColor,
+                    color: k.isHighlighted ? Colors.white : keyTextColor,
                   )
                 : Text(
                     k.label ?? '',
@@ -333,12 +467,13 @@ class _KeyData {
   final IconData? icon;
   final VoidCallback onTap;
   final bool isAction;
+  final bool isHighlighted;
 
   _KeyData({
     this.label,
     this.icon,
     required this.onTap,
     this.isAction = false,
+    this.isHighlighted = false,
   });
 }
-

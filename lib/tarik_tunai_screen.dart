@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_pin_view.dart';
 import 'beranda_screen.dart';
 
 class TarikTunaiScreen extends StatefulWidget {
@@ -27,8 +28,6 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   double _adminFee = 5000;
   int? _hoveredNominalIndex;
   int? _pressedNominalIndex;
-
-  String _pin = '';
 
   // Transaksi Data
   late String _txDate;
@@ -67,43 +66,10 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
         'MLBEXIA${random.nextInt(899) + 100}FD${random.nextInt(899) + 100}C';
   }
 
-  void _handlePinDigit(String digit) {
-    if (_pin.length < 6) {
-      setState(() {
-        _pin += digit;
-      });
-      if (_pin.length == 6) {
-        Future.delayed(const Duration(milliseconds: 300), () {
-          // Proses penarikan saldo di WalletService
-          WalletService.withdrawCash(
-            method: _selectedMethod,
-            amount: _selectedAmount,
-            adminFee: _adminFee,
-            date: _txDate,
-          );
-          setState(() {
-            _currentStep = 4; // Bukti Transaksi
-          });
-        });
-      }
-    }
-  }
-
-  void _handlePinBackspace() {
-    if (_pin.isNotEmpty) {
-      setState(() {
-        _pin = _pin.substring(0, _pin.length - 1);
-      });
-    }
-  }
-
   void _handleBack() {
     if (_currentStep > 0 && _currentStep < 4) {
       setState(() {
         _currentStep--;
-        if (_currentStep == 2) {
-          _pin = '';
-        }
       });
     } else {
       Navigator.pop(context);
@@ -817,191 +783,25 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     );
   }
 
-  // ===========================================================================
-  // STEP 3: KONFIRMASI PIN (Figma 1770:2223)
-  // ===========================================================================
   Widget _buildPinScreen() {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final scale = screenWidth / 393.0;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top Bar: Tombol Kembali bulat
-            Padding(
-              padding: EdgeInsets.fromLTRB(16 * scale, 12 * scale, 16 * scale, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _pin = '';
-                      _currentStep = 2; // Kembali ke konfirmasi
-                    });
-                  },
-                  child: Container(
-                    width: 36 * scale,
-                    height: 36 * scale,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.black, width: 1.8),
-                    ),
-                    child: Icon(Icons.arrow_back, color: Colors.black, size: 20 * scale),
-                  ),
-                ),
-              ),
-            ),
-
-            SizedBox(height: 20 * scale),
-
-            // Icon Gembok/Kunci Squircle Otentik Figma
-            Container(
-              width: 72 * scale,
-              height: 72 * scale,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E0A24), // Gelap Figma
-                borderRadius: BorderRadius.circular(18 * scale),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.vpn_key_rounded,
-                  color: const Color(0xFFCA31FF),
-                  size: 38 * scale,
-                ),
-              ),
-            ),
-
-            SizedBox(height: 24 * scale),
-
-            Text(
-              'Konfirmasi PIN',
-              style: GoogleFonts.robotoSlab(
-                fontSize: 22 * scale,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
-            SizedBox(height: 8 * scale),
-            Text(
-              'Masukkan 6-digit PIN Transaksi kamu',
-              style: GoogleFonts.poppins(
-                fontSize: 13 * scale,
-                color: const Color(0xFF666666),
-              ),
-            ),
-
-            SizedBox(height: 28 * scale),
-
-            // 6 Indicator Dots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(6, (index) {
-                final isFilled = index < _pin.length;
-                return Container(
-                  margin: EdgeInsets.symmetric(horizontal: 6 * scale),
-                  width: 14 * scale,
-                  height: 14 * scale,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isFilled ? const Color(0xFFCA31FF) : const Color(0xFFD9D9D9),
-                  ),
-                );
-              }),
-            ),
-
-            const Spacer(),
-
-            // Keypad 3-kolom Otentik Figma
-            _buildPinKeypad(scale),
-
-            SizedBox(height: 24 * scale),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPinKeypad(double scale) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 40 * scale),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildPinKey('1', scale),
-              _buildPinKey('2', scale),
-              _buildPinKey('3', scale),
-            ],
-          ),
-          SizedBox(height: 20 * scale),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildPinKey('4', scale),
-              _buildPinKey('5', scale),
-              _buildPinKey('6', scale),
-            ],
-          ),
-          SizedBox(height: 20 * scale),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildPinKey('7', scale),
-              _buildPinKey('8', scale),
-              _buildPinKey('9', scale),
-            ],
-          ),
-          SizedBox(height: 20 * scale),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              SizedBox(width: 60 * scale),
-              _buildPinKey('0', scale),
-              // Tombol Ceklis / Hapus
-              GestureDetector(
-                onTap: _handlePinBackspace,
-                child: Container(
-                  width: 60 * scale,
-                  height: 60 * scale,
-                  alignment: Alignment.center,
-                  child: Container(
-                    width: 32 * scale,
-                    height: 32 * scale,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFCA31FF),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.check, color: Colors.white, size: 20 * scale),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPinKey(String digit, double scale) {
-    return GestureDetector(
-      onTap: () => _handlePinDigit(digit),
-      child: Container(
-        width: 60 * scale,
-        height: 60 * scale,
-        color: Colors.transparent,
-        alignment: Alignment.center,
-        child: Text(
-          digit,
-          style: GoogleFonts.robotoSlab(
-            fontSize: 26 * scale,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-          ),
-        ),
-      ),
+    return XemaPinView(
+      showDigitsInDots: false,
+      onBack: () {
+        setState(() {
+          _currentStep = 2;
+        });
+      },
+      onPinSuccess: (_) {
+        WalletService.withdrawCash(
+          method: _selectedMethod,
+          amount: _selectedAmount,
+          adminFee: _adminFee,
+          date: _txDate,
+        );
+        setState(() {
+          _currentStep = 4;
+        });
+      },
     );
   }
 
@@ -1186,7 +986,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerRight,
                                         child: Text(
-                                          'LISA ARUNIAH\n085*******656',
+                                          '${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
                                           textAlign: TextAlign.right,
                                           style: GoogleFonts.poppins(
                                             fontSize: 14 * scale,

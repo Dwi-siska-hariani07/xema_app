@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'core/app_icons.dart';
-import 'forget_password_screen.dart';
+import 'core/wallet_service.dart';
+import 'core/xema_pin_view.dart';
 
 class TransferScreen extends StatefulWidget {
   final bool isEwallet;
@@ -15,8 +16,6 @@ class TransferScreen extends StatefulWidget {
 
 class _TransferScreenState extends State<TransferScreen> {
   // Support Input Keyboard Fisik Laptop / PC & Mobile
-  String _pin = '';
-  final FocusNode _pinMobileFocusNode = FocusNode();
   bool _isKonfirmasiOpen = false;
   VoidCallback? _konfirmasiOnSubmit;
 
@@ -30,11 +29,13 @@ class _TransferScreenState extends State<TransferScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
-    _pinMobileFocusNode.dispose();
     super.dispose();
   }
 
   bool _handleHardwareKey(KeyEvent event) {
+    if (_currentStep == 4) {
+      return false;
+    }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return false;
     }
@@ -147,8 +148,6 @@ class _TransferScreenState extends State<TransferScreen> {
           _amount += digit;
         });
       }
-    } else if (_currentStep == 4) {
-      _onPinDigit(digit);
     }
   }
 
@@ -166,8 +165,6 @@ class _TransferScreenState extends State<TransferScreen> {
       if (_amount.isNotEmpty) {
         setState(() => _amount = _amount.substring(0, _amount.length - 1));
       }
-    } else if (_currentStep == 4) {
-      _onPinDelete();
     }
   }
 
@@ -197,8 +194,6 @@ class _TransferScreenState extends State<TransferScreen> {
         return;
       }
       _showKonfirmasiTransferSheet();
-    } else if (_currentStep == 4) {
-      _submitPin();
     } else if (_currentStep == 5) {
       setState(() => _currentStep = 1);
     }
@@ -222,9 +217,9 @@ class _TransferScreenState extends State<TransferScreen> {
   String _amount = '';
   bool _isNominalKeypadOpen = false;
 
-  final String _userSenderName = 'LISA ARUNIA';
-  final String _userSenderPhone = '0851 2343 5656';
-  final String _userBalance = '300.000,00';
+  String get _userSenderName => WalletService.displayUserName;
+  String get _userSenderPhone => WalletService.formattedUserPhone;
+  String get _userBalance => WalletService.formattedSaldo;
 
   // Bank Populer 8 Grid Sesuai Urutan Posisi Node Figma #103:296
   // Baris 1: BAS, BRI, BSI, BNI
@@ -423,7 +418,6 @@ class _TransferScreenState extends State<TransferScreen> {
         if (didPop) return;
         if (_currentStep == 4) {
           setState(() {
-            _pin = '';
             _currentStep = 3;
           });
         } else if (_currentStep == 5) {
@@ -1486,7 +1480,6 @@ class _TransferScreenState extends State<TransferScreen> {
     _konfirmasiOnSubmit = () {
       Navigator.pop(context);
       setState(() {
-        _pin = '';
         _currentStep = 4;
       });
     };
@@ -1620,7 +1613,6 @@ class _TransferScreenState extends State<TransferScreen> {
                     onPressed: () {
                       Navigator.pop(context); // Tutup konfirmasi modal sheet
                       setState(() {
-                        _pin = '';
                         _currentStep = 4; // Transisi full screen ke Frame Konfirmasi PIN (#180:1255)
                       });
                     },
@@ -1683,312 +1675,18 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 
-  // =========================================================================
-  // FRAME 4: KONFIRMASI PIN FULL SCREEN (FIGMA FRAME #180:1255)
-  // - Full Frame View: Transisi mulus dari konfirmasi transfer sheet
-  // - Top Left: Tombol Kembali Bulat (AppIcons.icBackCircle)
-  // - Center Icon: Logo Kunci Squircle Asli Figma (AppIcons.icPinKey)
-  // - Header: 'Konfirmasi PIN' [Font: Rasa, Bold 32sp]
-  // - Subtitle: 'Masukkan 6-digit PIN Trasaksi kamu' [Font: Roboto Slab 16sp]
-  // - 6 Dots PIN Indicator: Bulat 20x20 pt, jarak 17 pt, warna aktif #1C0823, inaktif #D9D9D9
-  // - Link 'Lupa PIN?': Terhubung ke ForgetPasswordScreen [Font: Roboto Slab 18sp]
-  // - Keypad 3-Kolom Font Poppins untuk Angka (1-9, 0)
-  // - Dynamic Action Key: Ikon Backspace saat digit < 6, berubah jadi Ikon Centang saat 6 digit lengkap
-  // - Tapping Centang / Enter langsung menuju ke Bukti Transaksi Sukses (_currentStep = 5)
-  // - Dual Keyboard: Mengetik via keyboard fisik laptop/PC & keyboard HP / on-screen
-  // =========================================================================
-  void _onPinDigit(String digit) {
-    if (_pin.length < 6) {
-      setState(() {
-        _pin += digit;
-      });
-    }
-  }
-
-  void _onPinDelete() {
-    if (_pin.isNotEmpty) {
-      setState(() {
-        _pin = _pin.substring(0, _pin.length - 1);
-      });
-    }
-  }
-
-  void _submitPin() {
-    if (_pin.length == 6) {
-      setState(() {
-        _currentStep = 5; // Masuk ke Bukti Transaksi Sukses (Figma #403:1048)
-      });
-    }
-  }
-
   Widget _buildKonfirmasiPinView() {
-    return Container(
-      color: Colors.white,
-      width: double.infinity,
-      height: double.infinity,
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 8),
-                        // Tombol Kembali Bulat Otentik Figma di pojok kiri atas
-                        Row(
-                          children: [
-                            GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _pin = '';
-                                  _currentStep = 3;
-                                });
-                              },
-                              child: AppIcons.buildImageOrIcon(
-                                AppIcons.icBackCircle,
-                                width: 48,
-                                height: 48,
-                                fallbackIcon: Icons.arrow_circle_left_outlined,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Logo Kunci Squircle Otentik Figma Frame #180:1255 (BUKAN Gembok)
-                        Center(
-                          child: AppIcons.buildImageOrIcon(
-                            AppIcons.icPinKey,
-                            width: 104,
-                            height: 102,
-                            fallbackIcon: Icons.key_rounded,
-                          ),
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        // Header: Konfirmasi PIN [Font: Rasa, Bold 36sp]
-                        Text(
-                          'Konfirmasi PIN',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.rasa(
-                            fontSize: 36,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
-                          ),
-                        ),
-
-                        const SizedBox(height: 4),
-
-                        // Subtitle: Masukkan 6-digit PIN Trasaksi kamu [Font: Roboto Slab 16sp]
-                        Text(
-                          'Masukkan 6-digit PIN Trasaksi kamu',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.robotoSlab(
-                            fontSize: 16,
-                            color: Colors.black,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-
-                        const SizedBox(height: 44),
-
-                        // Indikator 6 Digit PIN (Muncul Angka Font Poppins saat diisi, Titik Abu saat kosong)
-                        // Ketuk titik untuk fokus keyboard HP jika diinginkan
-                        GestureDetector(
-                          onTap: () => _pinMobileFocusNode.requestFocus(),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(6, (idx) {
-                              final isFilled = idx < _pin.length;
-                              return Container(
-                                margin: EdgeInsets.only(right: idx < 5 ? 16 : 0),
-                                width: 28,
-                                height: 38,
-                                alignment: Alignment.center,
-                                child: isFilled
-                                    ? Text(
-                                        _pin[idx],
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF1C0823),
-                                        ),
-                                      )
-                                    : Container(
-                                        width: 18,
-                                        height: 18,
-                                        decoration: const BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Color(0xFFD9D9D9),
-                                        ),
-                                      ),
-                              );
-                            }),
-                          ),
-                        ),
-
-                        const SizedBox(height: 52),
-
-                        // Lupa PIN - Sambungan Navigasi ke ForgetPasswordScreen [Font: Roboto Slab 22sp Bold]
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ForgetPasswordScreen(),
-                              ),
-                            );
-                          },
-                          child: Text(
-                            'Lupa PIN?',
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF772096),
-                            ),
-                          ),
-                        ),
-
-                        const Spacer(),
-
-                        // Keypad PIN 3-Kolom Font Poppins untuk Angka Sesuai Figma Frame #180:1255
-                        // Baris 1: 1, 2, 3
-                        // Baris 2: 4, 5, 6
-                        // Baris 3: 7, 8, 9
-                        // Baris 4: kosong, 0, tombol aksi dinamis (hapus -> centang saat 6 digit)
-                        _buildPinKeypad(),
-
-                        const SizedBox(height: 28),
-
-                        // Input tersembunyi untuk mendukung input keyboard HP
-                        SizedBox(
-                          width: 1,
-                          height: 1,
-                          child: Opacity(
-                            opacity: 0,
-                            child: TextField(
-                              focusNode: _pinMobileFocusNode,
-                              keyboardType: TextInputType.number,
-                              onChanged: (val) {
-                                if (val.isNotEmpty) {
-                                  for (int i = 0; i < val.length; i++) {
-                                    if (RegExp(r'^[0-9]$').hasMatch(val[i])) {
-                                      _onPinDigit(val[i]);
-                                    }
-                                  }
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPinKeypad() {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _buildPinNumberKey('1'),
-            _buildPinNumberKey('2'),
-            _buildPinNumberKey('3'),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _buildPinNumberKey('4'),
-            _buildPinNumberKey('5'),
-            _buildPinNumberKey('6'),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _buildPinNumberKey('7'),
-            _buildPinNumberKey('8'),
-            _buildPinNumberKey('9'),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            const SizedBox(width: 80, height: 60),
-            _buildPinNumberKey('0'),
-            _buildPinActionKey(),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPinNumberKey(String num) {
-    return InkResponse(
-      onTap: () => _onPinDigit(num),
-      radius: 36,
-      child: SizedBox(
-        width: 80,
-        height: 60,
-        child: Center(
-          child: Text(
-            num,
-            style: GoogleFonts.poppins(
-              fontSize: 30,
-              fontWeight: FontWeight.w600,
-              color: Colors.black,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPinActionKey() {
-    final isComplete = _pin.length == 6;
-    return InkResponse(
-      onTap: isComplete ? _submitPin : _onPinDelete,
-      radius: 36,
-      child: SizedBox(
-        width: 80,
-        height: 60,
-        child: Center(
-          child: isComplete
-              ? AppIcons.buildImageOrIcon(
-                  AppIcons.icKeypadCheck,
-                  width: 36,
-                  height: 32,
-                  fallbackIcon: Icons.check,
-                  fallbackColor: Colors.black,
-                )
-              : AppIcons.buildImageOrIcon(
-                  AppIcons.icKeypadDelete,
-                  width: 36,
-                  height: 30,
-                  fallbackIcon: Icons.backspace_outlined,
-                  fallbackColor: Colors.black,
-                ),
-        ),
-      ),
+    return XemaPinView(
+      onBack: () {
+        setState(() {
+          _currentStep = 3;
+        });
+      },
+      onPinSuccess: (_) {
+        setState(() {
+          _currentStep = 5;
+        });
+      },
     );
   }
   

@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import 'core/app_icons.dart';
+import 'core/wallet_service.dart';
+import 'core/xema_pin_view.dart';
 
 /// Layar Alur Penjualan Emas (JUAL EMAS)
 /// Mengimplementasikan 5 Frame Figma secara Pixel-Perfect:
@@ -50,7 +52,6 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
   // 2 = Layar Masukkan PIN (PIN jual emas)
   // 3 = Layar Bukti Transaksi Resi Sukses (transaksi jual emas)
   int _currentStep = 0;
-  String _pin = '';
 
   @override
   void initState() {
@@ -72,19 +73,6 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
 
     final key = event.logicalKey;
     final char = event.character;
-
-    // Handle saat di Layar PIN (Step 2)
-    if (_currentStep == 2) {
-      if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
-        _handlePinDelete();
-        return true;
-      }
-      if (char != null && RegExp(r'^[0-9]$').hasMatch(char)) {
-        _handlePinDigit(char);
-        return true;
-      }
-      return false;
-    }
 
     // Handle saat di Layar Input Jual Emas (Step 0)
     if (_currentStep == 0) {
@@ -626,7 +614,6 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                   ),
                   onPressed: () {
                     setState(() {
-                      _pin = '';
                       _currentStep = 2; // Masuk ke Layar PIN (PIN jual emas)
                     });
                   },
@@ -647,287 +634,18 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
     );
   }
 
-  // ==========================================
-  // STAGE 2: LAYAR MASUKKAN PIN TRANSAKSI
-  // (Figma Frame PIN jual emas)
-  // ==========================================
-  void _handlePinDigit(String digit) {
-    if (_pin.length < 6) {
-      setState(() {
-        _pin += digit;
-      });
-      if (_pin.length == 6) {
-        Future.delayed(const Duration(milliseconds: 300), () {
-          if (mounted) {
-            setState(() {
-              _currentStep = 3; // Menuju Bukti Transaksi Sukses
-            });
-          }
-        });
-      }
-    }
-  }
-
-  void _handlePinDelete() {
-    if (_pin.isNotEmpty) {
-      setState(() {
-        _pin = _pin.substring(0, _pin.length - 1);
-      });
-    }
-  }
-
   Widget _buildPinScreen() {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Tombol Back di pojok kiri atas (Persis Frame PIN jual emas)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _pin = '';
-                        _currentStep = 1; // Kembali ke layar konfirmasi
-                      });
-                    },
-                    child: AppIcons.buildImageOrIcon(
-                      AppIcons.icBackCircle,
-                      width: 38,
-                      height: 38,
-                      fallbackIcon: Icons.arrow_circle_left_outlined,
-                      fallbackColor: Colors.black,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // Icon Kunci Ungu di dalam Kotak Hitam Ungu (#1C0823 & #CA31FF)
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C0823),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(
-                Icons.vpn_key_rounded,
-                color: Color(0xFFCA31FF),
-                size: 38,
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Judul: Konfirmasi PIN (Font Rasa bold 32sp)
-            Text(
-              'Konfirmasi PIN',
-              style: GoogleFonts.rasa(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
-            // Subtitle
-            Text(
-              'Masukkan 6-digit PIN Transaksi kamu',
-              style: GoogleFonts.robotoSlab(
-                fontSize: 13,
-                color: Colors.black54,
-              ),
-            ),
-
-            const SizedBox(height: 36),
-
-            // Indikator 6 Digit PIN: Muncul Angka Font Poppins saat diisi, Titik Abu 18x18 saat kosong (Persis Figma Frame PIN jual emas)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(6, (idx) {
-                final bool isFilled = idx < _pin.length;
-                return Container(
-                  margin: EdgeInsets.only(right: idx < 5 ? 16 : 0),
-                  width: 28,
-                  height: 38,
-                  alignment: Alignment.center,
-                  child: isFilled
-                      ? Text(
-                          _pin[idx],
-                          style: GoogleFonts.poppins(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1C0823),
-                          ),
-                        )
-                      : Container(
-                          width: 18,
-                          height: 18,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFFD9D9D9),
-                          ),
-                        ),
-                );
-              }),
-            ),
-
-            const SizedBox(height: 28),
-
-            // Link: Lupa PIN?
-            GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Fitur reset PIN dipilih', style: GoogleFonts.robotoSlab()),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-              child: Text(
-                'Lupa PIN?',
-                style: GoogleFonts.robotoSlab(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFFCA31FF),
-                ),
-              ),
-            ),
-
-            const Spacer(),
-
-            // Keypad Angka Custom 3x4 Otentik Figma
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildPinKeyCell('1'),
-                      _buildPinKeyCell('2'),
-                      _buildPinKeyCell('3'),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildPinKeyCell('4'),
-                      _buildPinKeyCell('5'),
-                      _buildPinKeyCell('6'),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildPinKeyCell('7'),
-                      _buildPinKeyCell('8'),
-                      _buildPinKeyCell('9'),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      const SizedBox(width: 64, height: 64), // Empty space kiri bawah
-                      _buildPinKeyCell('0'),
-                      // Tombol Aksi Kanan Bawah:
-                      // Jika < 6 angka: ikon hapus/backspace
-                      // Begitu 6 angka terpenuhi: diganti menjadi centang ungu (#CA31FF)
-                      _buildPinActionKey(),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Tombol aksi di pojok kanan bawah keypad:
-  // - Belum mencapai 6 angka: menampilkan tanda hapus/backspace
-  // - Begitu angka ke-6 terpenuhi: tanda hapus diganti centang ungu (#CA31FF)
-  Widget _buildPinActionKey() {
-    final bool isComplete = _pin.length == 6;
-    return SizedBox(
-      key: const ValueKey('pin_action_button'),
-      width: 64,
-      height: 64,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(32),
-          onTap: () {
-            if (isComplete) {
-              setState(() {
-                _currentStep = 3;
-              });
-            } else {
-              _handlePinDelete();
-            }
-          },
-          child: Center(
-            child: isComplete
-                ? Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFCA31FF),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  )
-                : AppIcons.buildImageOrIcon(
-                    AppIcons.icKeypadDelete,
-                    width: 32,
-                    height: 32,
-                    fallbackIcon: Icons.backspace_outlined,
-                    fallbackColor: Colors.black,
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPinKeyCell(String digit) {
-    return SizedBox(
-      width: 64,
-      height: 64,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(32),
-          onTap: () => _handlePinDigit(digit),
-          child: Center(
-            child: Text(
-              digit,
-              style: GoogleFonts.poppins(
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
-          ),
-        ),
-      ),
+    return XemaPinView(
+      onBack: () {
+        setState(() {
+          _currentStep = 1;
+        });
+      },
+      onPinSuccess: (_) {
+        setState(() {
+          _currentStep = 3;
+        });
+      },
     );
   }
 
@@ -1079,7 +797,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                       const SizedBox(height: 8),
                                       _buildReceiptRow(
                                         'Tujuan Dana (XEMA):',
-                                        'LISA ARUNIA\n085******656',
+                                        '${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
                                         isSender: true,
                                       ),
                                     ],

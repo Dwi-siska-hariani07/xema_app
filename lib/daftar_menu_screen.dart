@@ -7,6 +7,7 @@ import 'gold_screen.dart';
 import 'ewallet_screen.dart';
 import 'tarik_tunai_screen.dart';
 import 'beranda_screen.dart';
+import 'ekspedisi_screen.dart';
 
 class DaftarMenuScreen extends StatelessWidget {
   const DaftarMenuScreen({super.key});
@@ -363,6 +364,77 @@ class DaftarMenuScreen extends StatelessWidget {
                         ),
                       );
                     },
+                  ),
+                ),
+              ),
+            ),
+
+            // ==================== 3. KARTU EKSPEDISI, MAPS & MIDTRANS ====================
+            Padding(
+              padding: EdgeInsets.fromLTRB(20 * scale, 16 * scale, 20 * scale, 0),
+              child: Material(
+                color: const Color(0xFFF9F0FD),
+                borderRadius: BorderRadius.circular(18 * scale),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18 * scale),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const EkspedisiScreen()),
+                  ),
+                  child: Container(
+                    padding: EdgeInsets.all(16 * scale),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18 * scale),
+                      border: Border.all(
+                        color: const Color(0xFFD373FC),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44 * scale,
+                          height: 44 * scale,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCA31FF),
+                            borderRadius: BorderRadius.circular(12 * scale),
+                          ),
+                          child: const Icon(
+                            Icons.local_shipping_rounded,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(width: 14 * scale),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ekspedisi & Peta Lokasi',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF52086B),
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Cek ongkir JNE/TIKI/POS & pin titik alamat di Maps',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF666666),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 16,
+                          color: Color(0xFF52086B),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'beranda_screen.dart';
+import 'core/api_service.dart';
+import 'core/firebase_service.dart';
+import 'core/wallet_service.dart';
 import 'login_screen.dart';
 import 'signup_verify_otp_screen.dart';
 
@@ -284,13 +288,43 @@ class _SignUpScreenState extends State<SignUpScreen> {
     setState(() => _isSubmitting = true);
 
     final normalizedPhone = SignUpValidator.normalizePhone(_phoneController.text);
+
+    if (FirebaseService.isReady) {
+      try {
+        final credential = await FirebaseService.registerWithEmail(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+        final user = credential.user;
+        if (user != null) {
+          await ApiService.syncFirebaseUser(
+            firebaseUid: user.uid,
+            email: user.email ?? _emailController.text.trim(),
+            phone: normalizedPhone,
+            authProvider: 'email',
+            birthDate: _selectedDate,
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        _showSnackBar(FirebaseService.mapAuthError(e), isError: true);
+        return;
+      }
+    }
+
     RegisteredAccountStore.latestAccount = RegisteredAccountData(
       phone: normalizedPhone,
       email: _emailController.text.trim(),
       birthDate: _selectedDate!,
       password: _passwordController.text,
     );
+    WalletService.setUserProfile(
+      email: _emailController.text.trim(),
+      phone: normalizedPhone,
+    );
 
+    if (!mounted) return;
     _showSnackBar(
       'Pendaftaran berhasil! Mengirim kode OTP ke $normalizedPhone',
       isError: false,
@@ -306,6 +340,37 @@ class _SignUpScreenState extends State<SignUpScreen> {
         builder: widget.nextScreenBuilder ?? (context) => const SignupVerifyOtpScreen(),
       ),
     );
+  }
+
+  Future<void> _onGoogleSignUp() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      final credential = await FirebaseService.signInWithGoogle();
+      if (credential == null || !mounted) return;
+      final user = credential.user;
+      if (user != null) {
+        await ApiService.syncFirebaseUser(
+          firebaseUid: user.uid,
+          email: user.email ?? '',
+          name: user.displayName,
+          authProvider: 'google',
+        );
+      }
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const BerandaScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar(FirebaseService.mapAuthError(e), isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   void _showSnackBar(String message, {required bool isError}) {
@@ -595,7 +660,54 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   ),
                                 ),
 
-                                const SizedBox(height: 26),
+                                const SizedBox(height: 14),
+
+                                // 8B. Tombol Daftar dengan Google
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 48,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: _isSubmitting ? null : _onGoogleSignUp,
+                                      borderRadius: BorderRadius.circular(24),
+                                      child: Ink(
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(24),
+                                          border: Border.all(
+                                            color: _strokeColor,
+                                            width: 1.2,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              'G',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w800,
+                                                color: const Color(0xFFDB4437),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              'Daftar dengan Google',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: _textPurple,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 22),
 
                                 // 9. Footer: "Already have an account? Log in"
                                 Center(

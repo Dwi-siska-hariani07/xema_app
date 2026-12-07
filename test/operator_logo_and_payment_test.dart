@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xema_app/core/bank_payment_screen.dart';
 import 'package:xema_app/ppob_screen.dart';
 
 void main() {
@@ -273,7 +274,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Transfers chosen bank method to PinPulsaScreen and BuktiTransaksiPulsaScreen', (WidgetTester tester) async {
+    testWidgets('Transfers chosen bank method to BankPaymentInstructionScreen VA and BuktiTransaksiPulsaScreen', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: PulsaKonfirmasiScreen(
@@ -300,18 +301,20 @@ void main() {
       // Click "Konfirmasi"
       await tester.ensureVisible(find.text('Konfirmasi'));
       await tester.tap(find.text('Konfirmasi'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-      // Navigated to PinPulsaScreen with Mandiri method
-      expect(find.byType(PinPulsaScreen), findsOneWidget);
-      final pinState = tester.widget<PinPulsaScreen>(find.byType(PinPulsaScreen));
-      expect(pinState.paymentMethod, 'Transfer Bank Mandiri');
+      // Navigated to BankPaymentInstructionScreen with Mandiri VA code
+      expect(find.byType(BankPaymentInstructionScreen), findsOneWidget);
+      final bankScreen = tester.widget<BankPaymentInstructionScreen>(
+        find.byType(BankPaymentInstructionScreen),
+      );
+      expect(bankScreen.paymentMethodLabel, 'Transfer Bank Mandiri');
+      expect(find.text('Nomor Virtual Account / Kode Bayar'), findsOneWidget);
 
-      // Complete PIN to navigate to BuktiTransaksiPulsaScreen
-      for (int i = 0; i < 6; i++) {
-        await tester.tap(find.text('1'));
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      // Confirm transfer to navigate to BuktiTransaksiPulsaScreen
+      await tester.ensureVisible(find.text('Saya Sudah Transfer / Konfirmasi'));
+      await tester.tap(find.text('Saya Sudah Transfer / Konfirmasi'));
       await tester.pumpAndSettle();
 
       // On BuktiTransaksiPulsaScreen, verify receipt shows "Transfer Bank Mandiri"
@@ -320,7 +323,7 @@ void main() {
       expect(find.text('Pulsa Telkomsel 10.000'), findsOneWidget);
     });
 
-    testWidgets('Transfers chosen e-wallet method to PinPulsaScreen and BuktiTransaksiPulsaScreen', (WidgetTester tester) async {
+    testWidgets('Transfers chosen e-wallet method to BankPaymentInstructionScreen and BuktiTransaksiPulsaScreen', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: PulsaKonfirmasiScreen(
@@ -348,18 +351,19 @@ void main() {
       // Click "Konfirmasi"
       await tester.ensureVisible(find.text('Konfirmasi'));
       await tester.tap(find.text('Konfirmasi'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-      // Navigated to PinPulsaScreen with GoPay
-      expect(find.byType(PinPulsaScreen), findsOneWidget);
-      final pinState = tester.widget<PinPulsaScreen>(find.byType(PinPulsaScreen));
-      expect(pinState.paymentMethod, 'E-Wallet GoPay');
+      // Navigated to BankPaymentInstructionScreen with GoPay
+      expect(find.byType(BankPaymentInstructionScreen), findsOneWidget);
+      final bankScreen = tester.widget<BankPaymentInstructionScreen>(
+        find.byType(BankPaymentInstructionScreen),
+      );
+      expect(bankScreen.paymentMethodLabel, 'E-Wallet GoPay');
 
-      // Complete PIN to navigate to BuktiTransaksiPulsaScreen
-      for (int i = 0; i < 6; i++) {
-        await tester.tap(find.text('1'));
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      // Confirm payment to navigate to BuktiTransaksiPulsaScreen
+      await tester.ensureVisible(find.text('Saya Sudah Transfer / Konfirmasi'));
+      await tester.tap(find.text('Saya Sudah Transfer / Konfirmasi'));
       await tester.pumpAndSettle();
 
       // Verify BuktiTransaksiPulsaScreen

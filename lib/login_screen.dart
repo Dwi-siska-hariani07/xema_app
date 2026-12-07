@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'beranda_screen.dart';
+import 'core/api_service.dart';
+import 'core/firebase_service.dart';
 import 'forget_password_screen.dart';
 import 'signup_screen.dart';
 
@@ -12,17 +14,14 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Controller input
-  final TextEditingController _phoneController = TextEditingController();
+  // Controller input Email & Password Firebase Auth
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  // State keyboard numerik in-app
-  bool isKeyboardOpen = false;
-  String activeField = '';
-
-  // Toggle visibilitas sandi (default tertutup sesuai Figma)
+  // Toggle visibilitas sandi & loading state
   bool isPasswordHidden = true;
   bool rememberMe = false;
+  bool _isLoading = false;
 
   // Kode Warna Presisi Figma Xema
   final Color inputBgColor = const Color(0xFFF3D8FF); // Fill kotak #F3D8FF
@@ -31,40 +30,92 @@ class _LoginScreenState extends State<LoginScreen> {
   final Color hintPurple = const Color(0xFFCA31FF); // Teks placeholder #CA31FF
   final Color darkText = const Color(0xFF570374); // Remember Me & teks utama #570374
 
-  void _onKeyPress(String val) {
-    setState(() {
-      if (activeField == 'phone') {
-        _phoneController.text += val;
-      } else if (activeField == 'password') {
-        _passwordController.text += val;
-      }
-    });
-  }
-
-  void _onDelete() {
-    setState(() {
-      if (activeField == 'phone' && _phoneController.text.isNotEmpty) {
-        _phoneController.text =
-            _phoneController.text.substring(0, _phoneController.text.length - 1);
-      } else if (activeField == 'password' && _passwordController.text.isNotEmpty) {
-        _passwordController.text =
-            _passwordController.text.substring(0, _passwordController.text.length - 1);
-      }
-    });
-  }
-
-  void _onCloseKeyboard() {
-    setState(() {
-      isKeyboardOpen = false;
-      activeField = '';
-    });
-  }
-
   @override
   void dispose() {
-    _phoneController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.poppins(fontSize: 13)),
+        backgroundColor: const Color(0xFFE91E63),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  Future<void> _onEmailLogin() async {
+    if (_isLoading) return;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      _showError('Harap isi email dan kata sandi terlebih dahulu.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final credential = await FirebaseService.signInWithEmail(
+        email: email,
+        password: password,
+      );
+      final user = credential.user;
+      if (user != null) {
+        await ApiService.syncFirebaseUser(
+          firebaseUid: user.uid,
+          email: user.email ?? email,
+          name: user.displayName,
+          authProvider: 'email',
+        );
+      }
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const BerandaScreen()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showError(FirebaseService.mapAuthError(e));
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _onGoogleLogin() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      final credential = await FirebaseService.signInWithGoogle();
+      if (credential == null || !mounted) return;
+      final user = credential.user;
+      if (user != null) {
+        await ApiService.syncFirebaseUser(
+          firebaseUid: user.uid,
+          email: user.email ?? '',
+          name: user.displayName,
+          authProvider: 'google',
+        );
+      }
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const BerandaScreen()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showError(FirebaseService.mapAuthError(e));
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -73,6 +124,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       body: SizedBox(
         width: size.width,
         height: size.height,
@@ -134,32 +186,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
 
                 // =============================================================
-                // 3. KOTAK 1: Phone number (Figma Rectangle 20, node #30:31)
-                // Posisi presisi Figma: top: 340, width: 326, height: 55, radius: 25
+                // 3. KOTAK 1: Email address (Figma Rectangle 20, node #30:31)
                 // =============================================================
                 Positioned(
-                  top: 340,
+                  top: 332,
                   left: (393 - 326) / 2,
                   child: _buildInputField(
-                    icon: Icons.phone_outlined,
-                    hint: 'Phone number',
-                    controller: _phoneController,
-                    fieldKey: 'phone',
+                    icon: Icons.email_outlined,
+                    hint: 'Email address',
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
                   ),
                 ),
 
                 // =============================================================
                 // 4. KOTAK 2: Password (Figma Rectangle 21, node #30:33)
-                // Posisi presisi Figma: top: 436, width: 326, height: 55, radius: 25
                 // =============================================================
                 Positioned(
-                  top: 436,
+                  top: 418,
                   left: (393 - 326) / 2,
                   child: _buildInputField(
                     icon: Icons.lock_outline,
                     hint: 'Password',
                     controller: _passwordController,
-                    fieldKey: 'password',
                     isPassword: true,
                     isObscured: isPasswordHidden,
                     onToggleObscure: () {
@@ -172,10 +221,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // =============================================================
                 // 5. ROW: Remember Me & Forgot Password? (Figma nodes #30:35..38)
-                // Posisi presisi Figma: top: 523
                 // =============================================================
                 Positioned(
-                  top: 523,
+                  top: 496,
                   left: (393 - 326) / 2 + 5,
                   right: (393 - 326) / 2 + 5,
                   child: Row(
@@ -247,20 +295,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // =============================================================
                 // 6. TOMBOL: Log In (Figma Rectangle 23 + Text, node #30:43)
-                // Posisi presisi Figma: top: 592, width: 326, height: 55, radius: 25
                 // =============================================================
                 Positioned(
-                  top: 592,
+                  top: 554,
                   left: (393 - 326) / 2,
                   child: GestureDetector(
-                    onTap: () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const BerandaScreen(),
-                        ),
-                      );
-                    },
+                    onTap: _onEmailLogin,
                     child: Container(
                       width: 326,
                       height: 55,
@@ -281,14 +321,75 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       child: Center(
-                        child: Text(
-                          'Log In',
-                          style: GoogleFonts.poppins(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: darkText,
-                          ),
+                        child: _isLoading
+                            ? SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: darkText,
+                                ),
+                              )
+                            : Text(
+                                'Log In',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: darkText,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // =============================================================
+                // 6B. TOMBOL: Masuk dengan Google (Firebase OAuth)
+                // =============================================================
+                Positioned(
+                  top: 622,
+                  left: (393 - 326) / 2,
+                  child: GestureDetector(
+                    onTap: _onGoogleLogin,
+                    child: Container(
+                      width: 326,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: strokeColor,
+                          width: 1.2,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF772096).withValues(alpha: 0.15),
+                            blurRadius: 6,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'G',
+                            style: GoogleFonts.poppins(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFFDB4437),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Masuk dengan Google',
+                            style: GoogleFonts.poppins(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: darkText,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -296,10 +397,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // =============================================================
                 // 7. FOOTER: "Don’t have an account? Sign up" (Figma nodes #30:53, #40:112)
-                // Posisi presisi Figma: top: 679
                 // =============================================================
                 Positioned(
-                  top: 679,
+                  top: 688,
                   left: 0,
                   right: 0,
                   child: Center(
@@ -337,75 +437,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
 
-                // =============================================================
-                // 8. KEYBOARD NUMERIK IN-APP
-                // =============================================================
-                if (isKeyboardOpen)
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF8F5FA),
-                        borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(24)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x29000000),
-                            blurRadius: 12,
-                            offset: Offset(0, -3),
-                          ),
-                        ],
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 14),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                activeField == 'phone'
-                                    ? 'Masukkan Nomor Telepon'
-                                    : 'Masukkan Kata Sandi',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: darkText,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: _onCloseKeyboard,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFCA31FF),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    'Selesai',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          _buildKeyboardGrid(),
-                          const SizedBox(height: 8),
-                        ],
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -422,155 +453,81 @@ class _LoginScreenState extends State<LoginScreen> {
     required IconData icon,
     required String hint,
     required TextEditingController controller,
-    required String fieldKey,
+    TextInputType keyboardType = TextInputType.text,
     bool isPassword = false,
     bool isObscured = true,
     VoidCallback? onToggleObscure,
   }) {
-    final bool isActive = activeField == fieldKey;
-
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          isKeyboardOpen = true;
-          activeField = fieldKey;
-        });
-      },
-      child: Container(
-        width: 326,
-        height: 55,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: inputBgColor,
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(
-            color: strokeColor,
-            width: isActive ? 2.0 : 1.0,
+    return Container(
+      width: 326,
+      height: 55,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: inputBgColor,
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(
+          color: strokeColor,
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF772096).withValues(alpha: 0.35),
+            blurRadius: 8,
+            spreadRadius: 1,
+            offset: const Offset(0, 4),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF772096).withValues(alpha: 0.35),
-              blurRadius: 8,
-              spreadRadius: 1,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: const Color(0xFF1E1E1E),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                controller.text.isEmpty
-                    ? hint
-                    : (isPassword && isObscured
-                        ? '●' * controller.text.length
-                        : controller.text),
-                style: GoogleFonts.rasa(
-                  fontSize: 22,
-                  color: controller.text.isEmpty ? hintPurple : darkText,
-                  fontWeight: FontWeight.normal,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (isPassword && onToggleObscure != null)
-              GestureDetector(
-                onTap: onToggleObscure,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 8.0),
-                  child: SizedBox(
-                    width: 24,
-                    height: 14,
-                    child: isObscured
-                        ? CustomPaint(painter: _ClosedEyePainter())
-                        : const Icon(
-                            Icons.visibility_outlined,
-                            size: 20,
-                            color: Color(0xFF1E1E1E),
-                          ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
-    );
-  }
-
-  // ============================================================================
-  // GRID TOMBOL KEYBOARD NUMERIK (1 - 9, 0, Backspace)
-  // ============================================================================
-  Widget _buildKeyboardGrid() {
-    final List<String> keys = [
-      '1', '2', '3',
-      '4', '5', '6',
-      '7', '8', '9',
-      '', '0', 'delete',
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 2.1,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 8,
-      ),
-      itemCount: keys.length,
-      itemBuilder: (context, index) {
-        final keyVal = keys[index];
-        if (keyVal.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        if (keyVal == 'delete') {
-          return Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            elevation: 2,
-            shadowColor: const Color(0x1A000000),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _onDelete,
-              child: const Center(
-                child: Icon(
-                  Icons.backspace_outlined,
-                  size: 20,
-                  color: Color(0xFF1E1E1E),
-                ),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            size: 22,
+            color: const Color(0xFF1E1E1E),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              keyboardType: keyboardType,
+              obscureText: isPassword && isObscured,
+              style: GoogleFonts.rasa(
+                fontSize: 21,
+                color: darkText,
+                fontWeight: FontWeight.normal,
               ),
-            ),
-          );
-        }
-
-        return Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          elevation: 2,
-          shadowColor: const Color(0x1A000000),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _onKeyPress(keyVal),
-            child: Center(
-              child: Text(
-                keyVal,
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF1E1E1E),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: GoogleFonts.rasa(
+                  fontSize: 21,
+                  color: hintPurple,
                 ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
               ),
             ),
           ),
-        );
-      },
+          if (isPassword && onToggleObscure != null)
+            GestureDetector(
+              onTap: onToggleObscure,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8.0),
+                child: SizedBox(
+                  width: 24,
+                  height: 14,
+                  child: isObscured
+                      ? CustomPaint(painter: _ClosedEyePainter())
+                      : const Icon(
+                          Icons.visibility_outlined,
+                          size: 20,
+                          color: Color(0xFF1E1E1E),
+                        ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

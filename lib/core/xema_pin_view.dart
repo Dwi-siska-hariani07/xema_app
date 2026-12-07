@@ -1,0 +1,451 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../forget_password_screen.dart';
+import 'app_icons.dart';
+import 'wallet_service.dart';
+
+/// Komponen Konfirmasi PIN terpusat agar bentuk keypad, ukuran tombol,
+/// dukungan keyboard laptop, serta logika validasi PIN seragam di seluruh aplikasi.
+class XemaPinView extends StatefulWidget {
+  final String title;
+  final String subtitle;
+  final bool isSetupPin;
+  final bool showDigitsInDots;
+  final VoidCallback onBack;
+  final ValueChanged<String> onPinSuccess;
+  final VoidCallback? onForgotPin;
+
+  const XemaPinView({
+    super.key,
+    this.title = 'Konfirmasi PIN',
+    this.subtitle = 'Masukkan 6-digit PIN Transaksi kamu',
+    this.isSetupPin = false,
+    this.showDigitsInDots = true,
+    required this.onBack,
+    required this.onPinSuccess,
+    this.onForgotPin,
+  });
+
+  @override
+  State<XemaPinView> createState() => _XemaPinViewState();
+}
+
+class _XemaPinViewState extends State<XemaPinView> {
+  final FocusNode _keyboardFocusNode = FocusNode();
+  String _pin = '';
+  String? _errorMessage;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _keyboardFocusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _keyboardFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _addDigit(String digit) {
+    if (_isSubmitting || _pin.length >= 6) return;
+    HapticFeedback.lightImpact();
+    setState(() {
+      _errorMessage = null;
+      _pin += digit;
+    });
+
+    if (_pin.length == 6 && !widget.isSetupPin) {
+      Future.delayed(const Duration(milliseconds: 280), () {
+        if (mounted && _pin.length == 6 && !_isSubmitting) {
+          _submitPin();
+        }
+      });
+    }
+  }
+
+  void _deleteDigit() {
+    if (_isSubmitting || _pin.isEmpty) return;
+    HapticFeedback.lightImpact();
+    setState(() {
+      _errorMessage = null;
+      _pin = _pin.substring(0, _pin.length - 1);
+    });
+  }
+
+  void _submitPin() {
+    if (_isSubmitting) return;
+    if (_pin.length < 6) {
+      setState(() {
+        _errorMessage = 'Masukkan lengkap 6 digit PIN.';
+      });
+      return;
+    }
+
+    if (widget.isSetupPin) {
+      _isSubmitting = true;
+      WalletService.setUserPin(_pin);
+      widget.onPinSuccess(_pin);
+      return;
+    }
+
+    if (!WalletService.verifyPin(_pin)) {
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _errorMessage =
+            'PIN salah. Gunakan PIN yang dibuat saat daftar (default: 123456).';
+        _pin = '';
+      });
+      return;
+    }
+
+    _isSubmitting = true;
+    HapticFeedback.mediumImpact();
+    widget.onPinSuccess(_pin);
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    final key = event.logicalKey;
+    final digitMap = <LogicalKeyboardKey, String>{
+      LogicalKeyboardKey.digit0: '0',
+      LogicalKeyboardKey.numpad0: '0',
+      LogicalKeyboardKey.digit1: '1',
+      LogicalKeyboardKey.numpad1: '1',
+      LogicalKeyboardKey.digit2: '2',
+      LogicalKeyboardKey.numpad2: '2',
+      LogicalKeyboardKey.digit3: '3',
+      LogicalKeyboardKey.numpad3: '3',
+      LogicalKeyboardKey.digit4: '4',
+      LogicalKeyboardKey.numpad4: '4',
+      LogicalKeyboardKey.digit5: '5',
+      LogicalKeyboardKey.numpad5: '5',
+      LogicalKeyboardKey.digit6: '6',
+      LogicalKeyboardKey.numpad6: '6',
+      LogicalKeyboardKey.digit7: '7',
+      LogicalKeyboardKey.numpad7: '7',
+      LogicalKeyboardKey.digit8: '8',
+      LogicalKeyboardKey.numpad8: '8',
+      LogicalKeyboardKey.digit9: '9',
+      LogicalKeyboardKey.numpad9: '9',
+    };
+
+    if (digitMap.containsKey(key)) {
+      _addDigit(digitMap[key]!);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+      _deleteDigit();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+      _submitPin();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Focus(
+        focusNode: _keyboardFocusNode,
+        autofocus: true,
+        onKeyEvent: _handleKeyEvent,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => _keyboardFocusNode.requestFocus(),
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: IntrinsicHeight(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: InkWell(
+                                onTap: widget.onBack,
+                                borderRadius: BorderRadius.circular(24),
+                                child: AppIcons.buildImageOrIcon(
+                                  AppIcons.icBackCircle,
+                                  width: 44,
+                                  height: 44,
+                                  fallbackIcon:
+                                      Icons.arrow_circle_left_outlined,
+                                  fallbackColor: const Color(0xFF1C0823),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Container(
+                              width: 78,
+                              height: 78,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1C0823),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x22000000),
+                                    blurRadius: 10,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.vpn_key_rounded,
+                                  color: Color(0xFFCA31FF),
+                                  size: 40,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              widget.title,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.rasa(
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF1C0823),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              widget.subtitle,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.robotoSlab(
+                                fontSize: 14,
+                                color: const Color(0xFF555555),
+                              ),
+                            ),
+                            const SizedBox(height: 30),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(6, (idx) {
+                                final isFilled = idx < _pin.length;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 120),
+                                  margin:
+                                      EdgeInsets.only(right: idx < 5 ? 16 : 0),
+                                  width: 28,
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  child: isFilled
+                                      ? (widget.showDigitsInDots
+                                          ? Text(
+                                              _pin[idx],
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 28,
+                                                fontWeight: FontWeight.bold,
+                                                color:
+                                                    const Color(0xFF1C0823),
+                                              ),
+                                            )
+                                          : Container(
+                                              width: 18,
+                                              height: 18,
+                                              decoration: const BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: Color(0xFFCA31FF),
+                                              ),
+                                            ))
+                                      : Container(
+                                          width: 18,
+                                          height: 18,
+                                          decoration: const BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Color(0xFFD9D9D9),
+                                          ),
+                                        ),
+                                );
+                              }),
+                            ),
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFEBEE),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  _errorMessage!,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFFC62828),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 22),
+                            GestureDetector(
+                              onTap: widget.onForgotPin ??
+                                  () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const ForgetPasswordScreen(),
+                                      ),
+                                    );
+                                  },
+                              child: Text(
+                                'Lupa PIN?',
+                                style: GoogleFonts.robotoSlab(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF772096),
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            _buildStandardKeypad(),
+                            const SizedBox(height: 20),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStandardKeypad() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildKeyRow(['1', '2', '3']),
+          const SizedBox(height: 18),
+          _buildKeyRow(['4', '5', '6']),
+          const SizedBox(height: 18),
+          _buildKeyRow(['7', '8', '9']),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              SizedBox(
+                width: 68,
+                height: 58,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(29),
+                  onTap: _deleteDigit,
+                  child: const Center(
+                    child: Icon(
+                      Icons.backspace_outlined,
+                      size: 24,
+                      color: Color(0xFF555555),
+                    ),
+                  ),
+                ),
+              ),
+              _buildDigitKey('0'),
+              _buildActionKey(),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKeyRow(List<String> digits) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: digits.map(_buildDigitKey).toList(),
+    );
+  }
+
+  Widget _buildDigitKey(String digit) {
+    return SizedBox(
+      width: 68,
+      height: 58,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(29),
+          onTap: () => _addDigit(digit),
+          child: Center(
+            child: Text(
+              digit,
+              style: GoogleFonts.robotoSlab(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF1C0823),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionKey() {
+    final bool isComplete = _pin.length == 6;
+    return SizedBox(
+      key: const ValueKey('pin_action_button'),
+      width: 68,
+      height: 58,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(29),
+          onTap: isComplete ? _submitPin : _deleteDigit,
+          child: Center(
+            child: isComplete
+                ? Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFCA31FF),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x50CA31FF),
+                          blurRadius: 8,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  )
+                : const Icon(
+                    Icons.backspace_outlined,
+                    size: 26,
+                    color: Color(0xFF1C0823),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
