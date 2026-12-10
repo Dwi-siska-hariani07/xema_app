@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'bukti_transaksi_game_screen.dart';
+import 'core/wallet_service.dart';
+import 'core/xema_pin_view.dart';
 
 class TopUpGameUserScreen extends StatefulWidget {
   final String gameName;
@@ -195,12 +197,49 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                       height: 40,
                       child: ElevatedButton(
                         onPressed: () {
+                          final priceAmt = int.tryParse(
+                                  widget.selectedPrice.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                              0;
+                          if (priceAmt > 0 && WalletService.saldo < priceAmt) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Saldo Xema Wallet tidak mencukupi.'),
+                                backgroundColor: Color(0xFFC62828),
+                              ),
+                            );
+                            return;
+                          }
                           Navigator.pop(context); // Tutup modal sheet
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => BuktiTransaksiGameScreen(
-                                totalAmount: widget.selectedPrice,
+                              builder: (pinCtx) => XemaPinView(
+                                onBack: () => Navigator.pop(pinCtx),
+                                onPinSuccess: (_) {
+                                  if (priceAmt > 0) {
+                                    WalletService.recordLocalAndSyncTransaction(
+                                      type: 'game',
+                                      title:
+                                          '${widget.gameName} ${widget.selectedPackage}',
+                                      targetNumber:
+                                          '$_userId${_zoneId.isNotEmpty ? ' ($_zoneId)' : ''}',
+                                      provider: widget.gameName,
+                                      paymentMethod: 'Saldo Xema Wallet',
+                                      totalAmount: priceAmt,
+                                      adminFee: 0,
+                                    );
+                                  }
+                                  Navigator.pushReplacement(
+                                    pinCtx,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          BuktiTransaksiGameScreen(
+                                        totalAmount: widget.selectedPrice,
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           );

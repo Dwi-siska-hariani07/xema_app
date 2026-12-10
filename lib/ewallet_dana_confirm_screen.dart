@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/wallet_service.dart';
+import 'core/xema_pin_view.dart';
 import 'ewallet_dana_success_screen.dart';
 
 class EwalletDanaConfirmScreen extends StatelessWidget {
@@ -297,7 +299,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                         const SizedBox(height: 8),
                         _buildRow(
                           'Total',
-                          'Rp 200.500',
+                          'Rp ${WalletService.formatRupiah((int.tryParse(displayNominal.replaceAll(RegExp(r'[^0-9]'), '')) ?? 200000) + 500)}',
                           isBold: true,
                         ),
 
@@ -309,12 +311,45 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                           height: 50,
                           child: ElevatedButton(
                             onPressed: () {
+                              final baseAmt = int.tryParse(
+                                      displayNominal.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                                  200000;
+                              final totalAmt = baseAmt + 500;
+                              if (WalletService.saldo < totalAmt) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Saldo Xema Wallet tidak mencukupi.'),
+                                    backgroundColor: Color(0xFFC62828),
+                                  ),
+                                );
+                                return;
+                              }
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => EwalletDanaSuccessScreen(
-                                    phoneNumber: displayPhone,
-                                    nominal: displayNominal,
+                                  builder: (pinCtx) => XemaPinView(
+                                    onBack: () => Navigator.pop(pinCtx),
+                                    onPinSuccess: (_) {
+                                      WalletService.recordLocalAndSyncTransaction(
+                                        type: 'ewallet',
+                                        title: 'Top Up E-Wallet DANA',
+                                        targetNumber: displayPhone,
+                                        provider: 'DANA',
+                                        paymentMethod: 'Saldo Xema Wallet',
+                                        totalAmount: totalAmt,
+                                        adminFee: 500,
+                                      );
+                                      Navigator.pushReplacement(
+                                        pinCtx,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              EwalletDanaSuccessScreen(
+                                            phoneNumber: displayPhone,
+                                            nominal: displayNominal,
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                               );

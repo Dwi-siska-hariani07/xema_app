@@ -1611,6 +1611,25 @@ class _TransferScreenState extends State<TransferScreen> {
                   height: 50,
                   child: ElevatedButton(
                     onPressed: () {
+                      final amountInt = int.tryParse(_amount) ?? 0;
+                      if (amountInt <= 0) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Masukkan nominal transfer terlebih dahulu.'),
+                            backgroundColor: Color(0xFFC62828),
+                          ),
+                        );
+                        return;
+                      }
+                      if (WalletService.saldo < amountInt) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Saldo Xema Wallet tidak mencukupi untuk transfer ini.'),
+                            backgroundColor: Color(0xFFC62828),
+                          ),
+                        );
+                        return;
+                      }
                       Navigator.pop(context); // Tutup konfirmasi modal sheet
                       setState(() {
                         _currentStep = 4; // Transisi full screen ke Frame Konfirmasi PIN (#180:1255)
@@ -1683,6 +1702,20 @@ class _TransferScreenState extends State<TransferScreen> {
         });
       },
       onPinSuccess: (_) {
+        final amountInt = int.tryParse(_amount) ?? 0;
+        final displayAccount =
+            _inputAccountNumber.isEmpty ? _selectedBankCode : _inputAccountNumber;
+        if (amountInt > 0) {
+          WalletService.recordLocalAndSyncTransaction(
+            type: 'transfer',
+            title: 'Transfer $_selectedBankName ke $_recipientName',
+            targetNumber: displayAccount,
+            provider: _selectedBankName,
+            paymentMethod: 'Saldo Xema Wallet',
+            totalAmount: amountInt,
+            adminFee: 0,
+          );
+        }
         setState(() {
           _currentStep = 5;
         });

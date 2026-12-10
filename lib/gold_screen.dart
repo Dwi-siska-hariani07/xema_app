@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'beranda_screen.dart';
 import 'buy_gold_screen.dart';
 import 'sell_gold_screen.dart';
+import 'core/wallet_service.dart';
 
 class GoldScreen extends StatefulWidget {
   const GoldScreen({super.key});
@@ -13,7 +14,7 @@ class GoldScreen extends StatefulWidget {
 
 class _GoldScreenState extends State<GoldScreen> {
   // Saldo emas saat ini (dapat bertambah/berkurang sesuai transaksi)
-  double _goldGrams = 5.2400;
+  late double _goldGrams = WalletService.goldGramsNotifier.value;
   final double _pricePerGramSell = 2250000; // Harga Jual ke Aplikasi
   final double _pricePerGramBuy = 2300000;  // Harga Beli dari Aplikasi
 

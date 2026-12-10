@@ -743,6 +743,15 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                         height: 44.5 * scale,
                         child: ElevatedButton(
                           onPressed: () {
+                            if (WalletService.saldo < totalPayment) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Saldo Xema Wallet tidak mencukupi untuk penarikan ini.'),
+                                  backgroundColor: Color(0xFFC62828),
+                                ),
+                              );
+                              return;
+                            }
                             setState(() {
                               _currentStep = 3; // Ke PIN
                             });

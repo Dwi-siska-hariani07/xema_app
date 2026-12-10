@@ -323,7 +323,9 @@ class UserProfileTabScreen extends StatelessWidget {
                             child: const Text('Batal'),
                           ),
                           TextButton(
-                            onPressed: () {
+                            onPressed: () async {
+                              await WalletService.signOutSession();
+                              if (!context.mounted) return;
                               Navigator.pop(context);
                               Navigator.pushAndRemoveUntil(
                                 context,

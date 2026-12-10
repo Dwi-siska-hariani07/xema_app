@@ -76,11 +76,11 @@ class ApiService {
           );
         }
         final wallet = user?['wallet'] as Map<String, dynamic>?;
-        if (wallet != null && wallet['balance'] != null) {
-          WalletService.saldoNotifier.value =
-              (wallet['balance'] as num).toDouble();
+        if (wallet != null) {
+          _applyWalletSnapshot(wallet);
         }
         await fetchTransactions();
+        await fetchNotifications();
         return true;
       }
     } catch (e) {
@@ -167,11 +167,11 @@ class ApiService {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final wallet = data['wallet'] as Map<String, dynamic>?;
-        if (wallet != null && wallet['balance'] != null) {
-          WalletService.saldoNotifier.value =
-              (wallet['balance'] as num).toDouble();
+        if (wallet != null) {
+          _applyWalletSnapshot(wallet);
         }
         await fetchTransactions();
+        await fetchNotifications();
         return data;
       }
     } catch (e) {
@@ -273,5 +273,52 @@ class ApiService {
       debugPrint('ApiService createShipment error: $e');
     }
     return null;
+  }
+
+  static void _applyWalletSnapshot(Map<String, dynamic> wallet) {
+    if (wallet['balance'] != null) {
+      WalletService.saldoNotifier.value =
+          (wallet['balance'] as num).toDouble();
+    }
+    if (wallet['xema_points'] != null) {
+      WalletService.pointsNotifier.value =
+          (wallet['xema_points'] as num).toInt();
+    }
+    final gold = (wallet['gold_grams'] as num?)?.toDouble() ?? 0.0;
+    if (gold > 0) {
+      WalletService.goldGramsNotifier.value = gold;
+    }
+  }
+
+  /// Mengambil daftar notifikasi push dari Laravel (`push_notifications`) ke Inbox HP.
+  static Future<void> fetchNotifications() async {
+    if (authToken == null) return;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/notifications'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        final rows = decoded['data'] as List<dynamic>? ?? [];
+        if (rows.isEmpty) return;
+
+        final list = rows.map<Map<String, dynamic>>((row) {
+          final map = row as Map<String, dynamic>;
+          return {
+            'title': (map['title'] ?? 'Notifikasi Xema').toString(),
+            'body': (map['body'] ?? '').toString(),
+            'date': (map['created_at'] ?? '').toString().split('T').first,
+            'type': (map['type'] ?? 'info').toString(),
+            'is_read': map['is_read'] ?? true,
+          };
+        }).toList();
+        WalletService.notificationsNotifier.value = list;
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchNotifications error: $e');
+    }
   }
 }

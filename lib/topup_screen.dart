@@ -919,8 +919,25 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ),
         ),
 
-        // 4. Tombol OK
+        // 4. Tombol Konfirmasi / Selesai (Tambah Saldo & Sinkron db_xema)
         _buildBottomOkButton(onTap: () {
+          final method = _selectedMethodName ?? 'Transfer Bank';
+          WalletService.recordLocalAndSyncTransaction(
+            type: 'topup',
+            title: 'Top Up via $method',
+            targetNumber: _selectedVaNumber.replaceAll(' ', ''),
+            provider: method,
+            paymentMethod: method,
+            totalAmount: 100000,
+            adminFee: 0,
+            isIncome: true,
+          );
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Simulasi Top Up Rp 100.000 via $method berhasil ditambahkan!'),
+              backgroundColor: const Color(0xFF300742),
+            ),
+          );
           setState(() {
             _currentStep = TopUpStep.pilihMetode;
             _selectedMethodName = null;
@@ -938,7 +955,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
       (m) => m['name'] == _selectedMethodName,
       orElse: () => _retailMethods[1],
     );
-    final phone = methodData['phone'] ?? '0851 2343 5656';
+    final phone = WalletService.formattedUserPhone;
     final instruction = methodData['instruction'] ??
         'Kunjungi gerai Alfamart atau Alfamidi terdekat. Berikan nomor handphone di atas kepada kasir untuk memproses pembayaran. Saldo Anda akan otomatis bertambah';
 
@@ -1118,8 +1135,25 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ),
         ),
 
-        // 4. Tombol OK
+        // 4. Tombol Konfirmasi / Selesai (Tambah Saldo & Sinkron db_xema)
         _buildBottomOkButton(onTap: () {
+          final method = _selectedMethodName ?? 'Transfer Bank';
+          WalletService.recordLocalAndSyncTransaction(
+            type: 'topup',
+            title: 'Top Up via $method',
+            targetNumber: _selectedVaNumber.replaceAll(' ', ''),
+            provider: method,
+            paymentMethod: method,
+            totalAmount: 100000,
+            adminFee: 0,
+            isIncome: true,
+          );
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Simulasi Top Up Rp 100.000 via $method berhasil ditambahkan!'),
+              backgroundColor: const Color(0xFF300742),
+            ),
+          );
           setState(() {
             _currentStep = TopUpStep.pilihMetode;
             _selectedMethodName = null;
@@ -1911,8 +1945,27 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ),
         ),
 
-        // 4. Tombol OK di Bawah
+        // 4. Tombol OK di Bawah (Simulasi Top Up Indomaret masuk saldo & db_xema)
         _buildBottomOkButton(onTap: () {
+          final topUpAmt = _indomaretAmount >= 10000 ? _indomaretAmount : 50000;
+          WalletService.recordLocalAndSyncTransaction(
+            type: 'topup',
+            title: 'Top Up via Indomaret',
+            targetNumber: indomaretCode,
+            provider: 'Indomaret',
+            paymentMethod: 'Indomaret Retail',
+            totalAmount: topUpAmt,
+            adminFee: 0,
+            isIncome: true,
+          );
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Top Up Indomaret Rp ${WalletService.formatRupiah(topUpAmt)} ditambahkan ke saldo!',
+              ),
+              backgroundColor: const Color(0xFF300742),
+            ),
+          );
           setState(() {
             _currentStep = TopUpStep.pilihMetode;
             _selectedMethodName = null;

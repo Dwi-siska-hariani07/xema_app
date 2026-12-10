@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
+import 'core/wallet_service.dart';
 
 /// Screen Notifikasi (Figma Node-ID: 76-49 Notifikasi 1 & 146-259 Notifikasi 2)
 class NotificationScreen extends StatefulWidget {
@@ -17,6 +19,7 @@ class _NotificationScreenState extends State<NotificationScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    ApiService.fetchNotifications();
   }
 
   @override
@@ -209,37 +212,38 @@ class _AllNotificationsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      children: const [
-        // Kartu 1: Tagihan Kartu Kredit
-        _FigmaNotifItemCard(
-          icon: Icons.receipt_long_rounded,
-          title: 'Waktunya Bayar Tagihan?',
-          description:
-              'Daripada telat, langsung bayar tagihan\nKartu Kredit kamu di Xema. Simpel\ndan gak pakai lama~',
-          dateTime: '5 Okt 2026, 15:07',
-        ),
-
-        // Kartu 2: Setor & Tarik di Indomaret & Alfamart
-        _FigmaNotifItemCard(
-          icon: Icons.local_offer_rounded,
-          title: 'Simpel Ajaaa~',
-          description:
-              'Setor & Tarik pakai Xema bisa langsung\ndi Indomaret & Alfamart terdekatmu,\ngratis 7x biaya admin!\nS&K berlaku',
-          dateTime: '30 Sep 2026, 12:04',
-        ),
-
-        // Kartu 3: Email Belum Terverifikasi
-        _FigmaNotifItemCard(
-          icon: Icons.verified_user_rounded,
-          title: 'Email Kamu Belum Terverifikasi !',
-          description:
-              'Saat ini, kamu tidak bisa menerima\ninformasi Xema melalui email. Segera\nlakukan verifikasi email untuk bisa\nmenerima informasi penting seperti e-\nstatement bulanan, transaksi & promosi',
-          dateTime: '8 Agu 2026, 12:04',
-        ),
-      ],
+    return ValueListenableBuilder<List<Map<String, dynamic>>>(
+      valueListenable: WalletService.notificationsNotifier,
+      builder: (context, items, _) {
+        if (items.isEmpty) {
+          return const _UnreadEmptyTab();
+        }
+        return RefreshIndicator(
+          onRefresh: ApiService.fetchNotifications,
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final notif = items[index];
+              final type = (notif['type'] ?? '').toString();
+              final icon = type == 'transaction'
+                  ? Icons.receipt_long_rounded
+                  : (type == 'promo'
+                      ? Icons.local_offer_rounded
+                      : Icons.notifications_active_rounded);
+              return _FigmaNotifItemCard(
+                icon: icon,
+                title: (notif['title'] ?? 'Notifikasi Xema').toString(),
+                description: (notif['body'] ?? '').toString(),
+                dateTime: (notif['date'] ?? 'Baru saja').toString(),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

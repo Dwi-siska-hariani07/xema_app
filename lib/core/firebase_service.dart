@@ -173,10 +173,37 @@ class FirebaseService {
 
   /// Keluar dari sesi Firebase dan Google Sign-In.
   static Future<void> signOut() async {
+    if (!isReady) return;
     await FirebaseAuth.instance.signOut();
     if (_googleInitialized) {
       await GoogleSignIn.instance.signOut();
     }
+  }
+
+  /// Mengirim email reset kata sandi melalui Firebase Authentication.
+  static Future<void> sendPasswordResetEmail(String email) async {
+    if (!isReady) return;
+    await FirebaseAuth.instance.sendPasswordResetEmail(email: email.trim());
+  }
+
+  /// Mengubah kata sandi pengguna aktif di Firebase Authentication.
+  static Future<void> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = currentUser;
+    if (user == null || user.email == null) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'Silakan login dengan Email/Password terlebih dahulu.',
+      );
+    }
+    final cred = EmailAuthProvider.credential(
+      email: user.email!,
+      password: currentPassword,
+    );
+    await user.reauthenticateWithCredential(cred);
+    await user.updatePassword(newPassword);
   }
 
   /// Menerjemahkan kode error FirebaseAuth menjadi pesan Bahasa Indonesia yang jelas.

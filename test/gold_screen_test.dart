@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xema_app/core/wallet_service.dart';
 import 'package:xema_app/gold_screen.dart';
 
 void main() {
+  setUp(() => WalletService.reset());
   testWidgets('GoldScreen & Buy Gold complete flow matches Figma nodes', (WidgetTester tester) async {
     // Set screen size to 393 x 852 (Figma dimensions)
     tester.view.physicalSize = const Size(393, 852);

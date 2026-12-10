@@ -41,7 +41,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
   bool _isDraggingQuickChoice = false;
 
   double _nominalRupiah = 0;
-  final double _saldoXema = 76465000; // Rp 76.465.000,00 sesuai Frame investasi jual emas 3
+  double get _saldoXema => WalletService.saldo;
 
   // State Responsif Keypad Figma (muncul/sembunyi saat kotak abu-abu diklik)
   bool _isKeypadOpen = false;
@@ -642,6 +642,20 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
         });
       },
       onPinSuccess: (_) {
+        final double gramsSold = _nominalRupiah / widget.pricePerGramSell;
+        WalletService.goldGramsNotifier.value =
+            (WalletService.goldGramsNotifier.value - gramsSold)
+                .clamp(0.0, double.infinity);
+        WalletService.recordLocalAndSyncTransaction(
+          type: 'jual_emas',
+          title: 'Jual Tabungan Emas (${gramsSold.toStringAsFixed(4)} gr)',
+          targetNumber: 'Tabungan Emas Xema',
+          provider: 'Xema Gold',
+          paymentMethod: 'Saldo Xema Wallet',
+          totalAmount: _nominalRupiah.round(),
+          adminFee: 0,
+          isIncome: true,
+        );
         setState(() {
           _currentStep = 3;
         });

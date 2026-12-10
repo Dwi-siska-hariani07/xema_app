@@ -27,7 +27,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
 
   // State Nominal & Data
   double _nominalRupiah = 0;
-  final double _saldoXema = 76565000; // Rp 76.565.000,00 sesuai Figma Node 296:928
+  double get _saldoXema => WalletService.saldo;
 
   // State Responsif Keypad Figma (seperti di Transfer)
   bool _isKeypadOpen = false;
@@ -593,6 +593,15 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                     elevation: 0,
                   ),
                   onPressed: () {
+                    if (WalletService.saldo < _nominalRupiah) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Saldo Xema Wallet tidak mencukupi untuk pembelian emas ini.'),
+                          backgroundColor: Color(0xFFC62828),
+                        ),
+                      );
+                      return;
+                    }
                     setState(() {
                       _currentStep = 2; // Ke Layar Masukkan PIN (Node 270:258)
                     });
@@ -660,6 +669,17 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
         });
       },
       onPinSuccess: (_) {
+        final double gramsBought = _nominalRupiah / widget.pricePerGram;
+        WalletService.goldGramsNotifier.value += gramsBought;
+        WalletService.recordLocalAndSyncTransaction(
+          type: 'beli_emas',
+          title: 'Beli Tabungan Emas (${gramsBought.toStringAsFixed(4)} gr)',
+          targetNumber: 'Tabungan Emas Xema',
+          provider: 'Xema Gold',
+          paymentMethod: 'Saldo Xema Wallet',
+          totalAmount: _nominalRupiah.round(),
+          adminFee: 0,
+        );
         setState(() {
           _currentStep = 3;
         });

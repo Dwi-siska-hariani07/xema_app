@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/firebase_service.dart';
+import 'core/wallet_service.dart';
 import 'verify_otp_screen.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
@@ -43,6 +45,107 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     setState(() {
       isKeyboardOpen = false;
     });
+  }
+
+  Future<void> _showEmailResetDialog() async {
+    final emailCtrl = TextEditingController(text: WalletService.userEmail);
+    String? errorMsg;
+    bool sending = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            'Reset Password via Email',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+              color: const Color(0xFF52086B),
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Masukkan email akun Firebase kamu untuk menerima link reset kata sandi:',
+                style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  hintText: 'nama@gmail.com',
+                  errorText: errorMsg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending ? null : () => Navigator.pop(ctx),
+              child: Text('Batal', style: GoogleFonts.poppins(color: Colors.grey[700])),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryPurple,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      final email = emailCtrl.text.trim();
+                      if (email.isEmpty || !email.contains('@')) {
+                        setDialogState(() => errorMsg = 'Masukkan alamat email yang valid.');
+                        return;
+                      }
+                      setDialogState(() {
+                        sending = true;
+                        errorMsg = null;
+                      });
+                      try {
+                        await FirebaseService.sendPasswordResetEmail(email);
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Link reset password telah dikirim ke $email',
+                              style: GoogleFonts.poppins(),
+                            ),
+                            backgroundColor: const Color(0xFF28A745),
+                          ),
+                        );
+                      } catch (e) {
+                        if (!ctx.mounted) return;
+                        setDialogState(() {
+                          sending = false;
+                          errorMsg = FirebaseService.mapAuthError(e);
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Mengirim...' : 'Kirim Link',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailCtrl.dispose();
   }
 
   @override
@@ -295,6 +398,25 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                             color: Colors.white,
                           ),
                         ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                Positioned(
+                  top: 682,
+                  left: 36,
+                  width: 326,
+                  height: 36,
+                  child: TextButton(
+                    onPressed: _showEmailResetDialog,
+                    child: Text(
+                      'Reset Password via Email Firebase',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: textDarkPurple,
+                        decoration: TextDecoration.underline,
                       ),
                     ),
                   ),

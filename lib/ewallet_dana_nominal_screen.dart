@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/wallet_service.dart';
 import 'ewallet_dana_confirm_screen.dart';
 
 class EwalletDanaNominalScreen extends StatefulWidget {
@@ -336,13 +337,18 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                                         ),
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        'Rp  300.000,00',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF1E1E1E),
-                                        ),
+                                      ValueListenableBuilder<double>(
+                                        valueListenable: WalletService.saldoNotifier,
+                                        builder: (context, _, __) {
+                                          return Text(
+                                            'Rp ${WalletService.formattedSaldo}',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF1E1E1E),
+                                            ),
+                                          );
+                                        },
                                       ),
                                     ],
                                   ),

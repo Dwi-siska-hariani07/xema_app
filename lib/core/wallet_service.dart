@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'api_service.dart';
+import 'firebase_service.dart';
 
 class WalletService {
   static final WalletService _instance = WalletService._internal();
@@ -10,6 +11,10 @@ class WalletService {
 
   // Saldo default Xema resmi Figma: Rp 76.565.000,00
   static final ValueNotifier<double> saldoNotifier = ValueNotifier<double>(76565000.0);
+  static final ValueNotifier<int> pointsNotifier = ValueNotifier<int>(2500);
+  static final ValueNotifier<double> goldGramsNotifier = ValueNotifier<double>(5.2400);
+  static final ValueNotifier<List<Map<String, dynamic>>> notificationsNotifier =
+      ValueNotifier<List<Map<String, dynamic>>>(_defaultNotifications());
 
   // Profil aktif pengguna (default awal menjaga kompatibilitas test, langsung terganti saat login/daftar)
   static final ValueNotifier<String> userNameNotifier = ValueNotifier<String>('LISA ARUNIA');
@@ -17,6 +22,25 @@ class WalletService {
   static final ValueNotifier<String> userPhoneNotifier = ValueNotifier<String>('0851 2343 5656');
   static final ValueNotifier<String> userAddressNotifier = ValueNotifier<String>('');
   static String _userPin = '123456';
+
+  static List<Map<String, dynamic>> _defaultNotifications() => [
+        {
+          'title': 'Waktunya Bayar Tagihan?',
+          'body':
+              'Daripada telat, langsung bayar tagihan Kartu Kredit kamu di Xema. Simpel dan gak pakai lama~',
+          'date': '5 Okt 2026, 15:07',
+          'type': 'promo',
+          'is_read': true,
+        },
+        {
+          'title': 'Simpel Ajaaa~',
+          'body':
+              'Setor & Tarik pakai Xema bisa langsung di Indomaret & Alfamart terdekatmu, gratis 7x biaya admin! S&K berlaku',
+          'date': '30 Sep 2026, 12:04',
+          'type': 'promo',
+          'is_read': true,
+        },
+      ];
 
   static String get userName => userNameNotifier.value;
   static String get displayUserName =>
@@ -94,6 +118,9 @@ class WalletService {
 
   static void reset() {
     saldoNotifier.value = 76565000.0;
+    pointsNotifier.value = 2500;
+    goldGramsNotifier.value = 5.2400;
+    notificationsNotifier.value = _defaultNotifications();
     userNameNotifier.value = 'LISA ARUNIA';
     userEmailNotifier.value = '';
     userPhoneNotifier.value = '0851 2343 5656';
@@ -245,18 +272,21 @@ class WalletService {
     required String title,
     required int totalAmount,
     bool deductWallet = false,
+    bool isIncome = false,
   }) {
-    if (deductWallet) {
+    if (isIncome) {
+      saldoNotifier.value += totalAmount;
+    } else if (deductWallet) {
       saldoNotifier.value =
           (saldoNotifier.value - totalAmount).clamp(0, double.infinity);
     }
 
     final newTx = {
-      'status': 'Dana Keluar',
+      'status': isIncome ? 'Dana Masuk' : 'Dana Keluar',
       'title': title,
       'date': 'Baru saja',
-      'amount': '-Rp ${formatRupiah(totalAmount)}',
-      'isIncome': false,
+      'amount': '${isIncome ? '+' : '-'}Rp ${formatRupiah(totalAmount)}',
+      'isIncome': isIncome,
     };
 
     final currentGroups = List<Map<String, dynamic>>.from(
@@ -278,7 +308,7 @@ class WalletService {
     transactionsNotifier.value = currentGroups;
   }
 
-  /// Mencatat transaksi umum (Pulsa/Kuota/dll) secara lokal sekaligus sinkron ke REST API Laravel.
+  /// Mencatat transaksi umum (Pulsa/Kuota/Transfer/Game/Emas/dll) secara lokal sekaligus sinkron ke REST API Laravel.
   static void recordLocalAndSyncTransaction({
     required String type,
     required String title,
@@ -286,12 +316,16 @@ class WalletService {
     required String paymentMethod,
     required int totalAmount,
     int adminFee = 0,
+    String? provider,
+    bool isIncome = false,
   }) {
-    final isWallet = paymentMethod.toLowerCase().contains('saldo xema');
+    final lowerMethod = paymentMethod.toLowerCase();
+    final isWallet = lowerMethod.contains('saldo xema') || lowerMethod == 'xema';
     recordLocalTransactionOnly(
-      title: '$title\n$targetNumber',
+      title: targetNumber.isEmpty ? title : '$title\n$targetNumber',
       totalAmount: totalAmount,
-      deductWallet: isWallet,
+      deductWallet: isWallet && !isIncome,
+      isIncome: isIncome,
     );
 
     final baseAmount = (totalAmount - adminFee).clamp(1000, totalAmount);
@@ -299,11 +333,40 @@ class WalletService {
       ApiService.submitTransaction(
         type: type,
         title: title,
-        targetNumber: targetNumber,
+        targetNumber: targetNumber.isEmpty ? null : targetNumber,
+        provider: provider,
         paymentMethod: paymentMethod,
         amount: baseAmount,
         adminFee: adminFee,
       ),
     );
+  }
+
+  /// Menukar Xema Poin menjadi saldo wallet secara lokal dan sinkron ke API.
+  static bool redeemPoints({
+    required int pointsCost,
+    required int cashReward,
+  }) {
+    if (pointsNotifier.value < pointsCost) {
+      return false;
+    }
+    pointsNotifier.value -= pointsCost;
+    recordLocalAndSyncTransaction(
+      type: 'topup',
+      title: 'Tukar ${formatRupiah(pointsCost)} Xema Poin',
+      targetNumber: 'Xema Reward',
+      paymentMethod: 'Xema Poin',
+      totalAmount: cashReward,
+      adminFee: 0,
+      isIncome: true,
+    );
+    return true;
+  }
+
+  /// Membersihkan seluruh sesi pengguna lokal & Firebase saat Log Out.
+  static Future<void> signOutSession() async {
+    ApiService.authToken = null;
+    reset();
+    await FirebaseService.signOut();
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/wallet_service.dart';
 
 class KoinScreen extends StatefulWidget {
   const KoinScreen({super.key});
@@ -89,6 +90,41 @@ class _KoinScreenState extends State<KoinScreen> {
                       'assets/images/koin_total_card.png',
                       width: double.infinity,
                       fit: BoxFit.contain,
+                    ),
+                    const SizedBox(height: 8),
+                    ValueListenableBuilder<int>(
+                      valueListenable: WalletService.pointsNotifier,
+                      builder: (context, pts, _) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF6E7FF),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Poin Aktif Kamu:',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF52086B),
+                                ),
+                              ),
+                              Text(
+                                '${WalletService.formatRupiah(pts)} POIN',
+                                style: GoogleFonts.robotoSlab(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFFCA31FF),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
 
                     const SizedBox(height: 16),
@@ -234,6 +270,27 @@ class _KoinScreenState extends State<KoinScreen> {
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(20),
                                   onTap: () {
+                                    final costPts = int.tryParse(
+                                            _selectedPoin.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                                        100000;
+                                    final rewardRp = int.tryParse(
+                                            _cashReward.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                                        10000;
+                                    final ok = WalletService.redeemPoints(
+                                      pointsCost: costPts,
+                                      cashReward: rewardRp,
+                                    );
+                                    if (!ok) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Poin kamu belum mencukupi (${WalletService.formatRupiah(WalletService.pointsNotifier.value)} POIN, butuh $_selectedPoin POIN).',
+                                          ),
+                                          backgroundColor: const Color(0xFFC62828),
+                                        ),
+                                      );
+                                      return;
+                                    }
                                     showDialog(
                                       context: context,
                                       builder: (context) {
@@ -249,7 +306,7 @@ class _KoinScreenState extends State<KoinScreen> {
                                             ),
                                           ),
                                           content: Text(
-                                            'Selamat! Penukaran $_selectedPoin POIN ke saldo $_cashReward berhasil diajukan.',
+                                            'Penukaran $_selectedPoin POIN berhasil! Saldo $_cashReward sudah ditambahkan ke Xema Wallet.',
                                             style: GoogleFonts.poppins(fontSize: 14),
                                           ),
                                           actions: [

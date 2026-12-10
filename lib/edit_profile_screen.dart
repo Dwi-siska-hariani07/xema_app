@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
+import 'core/firebase_service.dart';
 import 'core/wallet_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -163,6 +166,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _name = nameController.text.trim();
                 });
                 WalletService.setUserProfile(name: _name);
+                final firebaseUser = FirebaseService.currentUser;
+                if (firebaseUser != null) {
+                  unawaited(ApiService.syncFirebaseUser(
+                    firebaseUid: firebaseUser.uid,
+                    email: firebaseUser.email ?? _email,
+                    name: _name,
+                    phone: WalletService.userPhone,
+                  ));
+                }
                 Navigator.pop(ctx);
                 _showSuccessNotice('Nama berhasil diperbarui.');
               }
@@ -394,13 +406,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 backgroundColor: const Color(0xFFCA31FF),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              onPressed: () {
+              onPressed: () async {
                 if (oldPassCtrl.text.isEmpty) {
                   setDialogState(() => errorText = 'Masukkan kata sandi saat ini.');
-                  return;
-                }
-                if (oldPassCtrl.text != _actualPassword) {
-                  setDialogState(() => errorText = 'Kata sandi saat ini tidak cocok.');
                   return;
                 }
                 if (newPassCtrl.text.length < 6) {
@@ -411,6 +419,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   setDialogState(() => errorText = 'Konfirmasi kata sandi tidak cocok.');
                   return;
                 }
+                final firebaseUser = FirebaseService.currentUser;
+                if (firebaseUser != null) {
+                  try {
+                    await FirebaseService.updatePassword(
+                      currentPassword: oldPassCtrl.text,
+                      newPassword: newPassCtrl.text,
+                    );
+                  } catch (e) {
+                    if (!ctx.mounted) return;
+                    setDialogState(
+                      () => errorText = FirebaseService.mapAuthError(e),
+                    );
+                    return;
+                  }
+                } else if (oldPassCtrl.text != _actualPassword) {
+                  setDialogState(() => errorText = 'Kata sandi saat ini tidak cocok.');
+                  return;
+                }
+                if (!mounted || !ctx.mounted) return;
                 setState(() {
                   _actualPassword = newPassCtrl.text;
                 });

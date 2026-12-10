@@ -5230,6 +5230,18 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
                 ),
                 child: ElevatedButton(
                   onPressed: () {
+                    final totalVal = int.tryParse(
+                            jumlahTagihanFormatted.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                        0;
+                    if (totalVal > 0 && WalletService.saldo < totalVal) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Saldo Xema Wallet tidak mencukupi.'),
+                          backgroundColor: Color(0xFFC62828),
+                        ),
+                      );
+                      return;
+                    }
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -5646,6 +5658,18 @@ class PembayaranListrikScreen extends StatelessWidget {
                   // Row 3: Button Bayar Sesuai Desain Figma
                   InkWell(
                     onTap: () {
+                      final totalVal = int.tryParse(
+                              formattedTotal.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                          0;
+                      if (totalVal > 0 && WalletService.saldo < totalVal) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Saldo Xema Wallet tidak mencukupi.'),
+                            backgroundColor: Color(0xFFC62828),
+                          ),
+                        );
+                        return;
+                      }
                       Navigator.push(
                         context,
                         MaterialPageRoute(
