@@ -22,6 +22,11 @@ class WalletService {
   static final ValueNotifier<String> userPhoneNotifier = ValueNotifier<String>('0851 2343 5656');
   static final ValueNotifier<String> userAddressNotifier = ValueNotifier<String>('');
   static String _userPin = '123456';
+  static const int maxPinAttempts = 3;
+  static const int freeAdminQuotaLimit = 10;
+  static final ValueNotifier<int> failedPinAttemptsNotifier = ValueNotifier<int>(0);
+  static final ValueNotifier<bool> isPinBlockedNotifier = ValueNotifier<bool>(false);
+  static final ValueNotifier<int> usedFreeAdminCountNotifier = ValueNotifier<int>(0);
 
   static List<Map<String, dynamic>> _defaultNotifications() => [
         {
@@ -95,11 +100,100 @@ class WalletService {
   static void setUserPin(String pin) {
     if (pin.length == 6) {
       _userPin = pin;
+      unblockPin();
     }
+  }
+
+  static void unblockPin() {
+    failedPinAttemptsNotifier.value = 0;
+    isPinBlockedNotifier.value = false;
   }
 
   static bool verifyPin(String enteredPin) {
     return enteredPin.length == 6 && enteredPin == _userPin;
+  }
+
+  /// Validasi PIN terpusat dengan batas maksimal 3x percobaan salah.
+  /// Jika salah >= 3 kali, akun otomatis diblokir sampai verifikasi ulang.
+  static bool verifyPinWithLimit(String enteredPin) {
+    if (isPinBlockedNotifier.value) return false;
+    if (verifyPin(enteredPin)) {
+      failedPinAttemptsNotifier.value = 0;
+      return true;
+    }
+    failedPinAttemptsNotifier.value += 1;
+    if (failedPinAttemptsNotifier.value >= maxPinAttempts) {
+      isPinBlockedNotifier.value = true;
+    }
+    return false;
+  }
+
+  static int get remainingFreeAdminQuota =>
+      (freeAdminQuotaLimit - usedFreeAdminCountNotifier.value)
+          .clamp(0, freeAdminQuotaLimit);
+
+  static int calculateEwalletAdminFee() => remainingFreeAdminQuota > 0 ? 0 : 500;
+
+  static int calculateBankTransferAdminFee() =>
+      remainingFreeAdminQuota > 0 ? 0 : 2000;
+
+  static String normalizePhoneDigits(String raw) {
+    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('62')) {
+      digits = '0${digits.substring(2)}';
+    }
+    return digits;
+  }
+
+  /// Menyamarkan nama menggunakan 'x' sesuai pola contoh: "annisa" -> "annxxx".
+  static String maskNameWithX(String rawName) {
+    final words = rawName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return 'Penxxxxx';
+    return words.map((word) {
+      if (word.length <= 1) return '${word}xx';
+      if (word.length <= 3) {
+        return '${word[0]}${'x' * (word.length - 1)}';
+      }
+      if (word.length == 4) {
+        return '${word.substring(0, 2)}xx';
+      }
+      return '${word.substring(0, 3)}${'x' * (word.length - 3)}';
+    }).join(' ');
+  }
+
+  /// Mengenali nama pemilik nomor tujuan dari profil lokal / direktori pengguna DANA & Xema.
+  static String lookupLocalRecipientName(String rawPhone) {
+    final normalized = normalizePhoneDigits(rawPhone);
+    final myNormalized = normalizePhoneDigits(userPhoneNotifier.value);
+    if (normalized.isNotEmpty && normalized == myNormalized) {
+      return userNameNotifier.value;
+    }
+    const knownDirectory = <String, String>{
+      '085189898989': 'Annisa Liandes',
+      '081234567890': 'Rina Putri',
+      '085711223344': 'Budi Santoso',
+      '085123435656': 'Lisa Arunia',
+      '082198765432': 'Siska Hariani',
+    };
+    if (knownDirectory.containsKey(normalized)) {
+      return knownDirectory[normalized]!;
+    }
+    const fallbackNames = <String>[
+      'Annisa Rahma',
+      'Dewi Lestari',
+      'Nadia Pratama',
+      'Bagas Saputra',
+      'Fajar Nugroho',
+      'Tasya Amanda',
+      'Rizky Maulana',
+      'Putri Wulandari',
+    ];
+    final hash = normalized.codeUnits.fold<int>(0, (acc, c) => acc + c);
+    return fallbackNames[hash % fallbackNames.length];
   }
 
   static double get saldo => saldoNotifier.value;
@@ -126,6 +220,9 @@ class WalletService {
     userPhoneNotifier.value = '0851 2343 5656';
     userAddressNotifier.value = '';
     _userPin = '123456';
+    failedPinAttemptsNotifier.value = 0;
+    isPinBlockedNotifier.value = false;
+    usedFreeAdminCountNotifier.value = 0;
     transactionsNotifier.value = [
       {
         'month': 'Oktober 2026',
@@ -321,6 +418,9 @@ class WalletService {
   }) {
     final lowerMethod = paymentMethod.toLowerCase();
     final isWallet = lowerMethod.contains('saldo xema') || lowerMethod == 'xema';
+    if (type == 'ewallet' || type == 'transfer') {
+      usedFreeAdminCountNotifier.value += 1;
+    }
     recordLocalTransactionOnly(
       title: targetNumber.isEmpty ? title : '$title\n$targetNumber',
       totalAmount: totalAmount,

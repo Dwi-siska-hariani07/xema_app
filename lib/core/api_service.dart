@@ -104,6 +104,12 @@ class ApiService {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final rows = decoded['data'] as List<dynamic>? ?? [];
+        final adminTxCount = rows.where((row) {
+          final map = row as Map<String, dynamic>;
+          final type = (map['type'] ?? '').toString();
+          return type == 'ewallet' || type == 'transfer';
+        }).length;
+        WalletService.usedFreeAdminCountNotifier.value = adminTxCount;
         if (rows.isEmpty) return;
 
         final items = rows.map<Map<String, dynamic>>((row) {
@@ -290,6 +296,32 @@ class ApiService {
     }
   }
 
+  /// Mencari nama pemilik nomor tujuan dari Laravel `db_xema` lalu menyamarkannya dengan 'xxx'.
+  static Future<String> lookupRecipientMaskedName(String rawPhone) async {
+    final normalized = WalletService.normalizePhoneDigits(rawPhone);
+    if (authToken != null && normalized.length >= 10) {
+      try {
+        final uri = Uri.parse(
+          '$baseUrl/wallet/lookup?phone=${Uri.encodeQueryComponent(normalized)}',
+        );
+        final response = await http
+            .get(uri, headers: _headers(authenticated: true))
+            .timeout(const Duration(seconds: 4));
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body) as Map<String, dynamic>;
+          final foundName = (data['name'] ?? '').toString().trim();
+          if (data['found'] == true && foundName.isNotEmpty) {
+            return WalletService.maskNameWithX(foundName);
+          }
+        }
+      } catch (e) {
+        debugPrint('ApiService lookupRecipientMaskedName fallback: $e');
+      }
+    }
+    final localName = WalletService.lookupLocalRecipientName(rawPhone);
+    return WalletService.maskNameWithX(localName);
+  }
+
   /// Mengambil daftar notifikasi push dari Laravel (`push_notifications`) ke Inbox HP.
   static Future<void> fetchNotifications() async {
     if (authToken == null) return;
@@ -303,6 +335,12 @@ class ApiService {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final rows = decoded['data'] as List<dynamic>? ?? [];
+        final adminTxCount = rows.where((row) {
+          final map = row as Map<String, dynamic>;
+          final type = (map['type'] ?? '').toString();
+          return type == 'ewallet' || type == 'transfer';
+        }).length;
+        WalletService.usedFreeAdminCountNotifier.value = adminTxCount;
         if (rows.isEmpty) return;
 
         final list = rows.map<Map<String, dynamic>>((row) {

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'beranda_screen.dart';
 import 'core/api_service.dart';
 import 'core/firebase_service.dart';
+import 'core/wallet_service.dart';
 import 'forget_password_screen.dart';
 import 'signup_screen.dart';
 
@@ -65,6 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
         password: password,
       );
       final user = credential.user;
+      WalletService.unblockPin();
       if (user != null) {
         await ApiService.syncFirebaseUser(
           firebaseUid: user.uid,
@@ -95,6 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final credential = await FirebaseService.signInWithGoogle();
       if (credential == null || !mounted) return;
       final user = credential.user;
+      WalletService.unblockPin();
       if (user != null) {
         await ApiService.syncFirebaseUser(
           firebaseUid: user.uid,
@@ -490,6 +493,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: TextField(
               controller: controller,
               keyboardType: keyboardType,
+              keyboardAppearance: Brightness.light,
               obscureText: isPassword && isObscured,
               style: GoogleFonts.rasa(
                 fontSize: 21,

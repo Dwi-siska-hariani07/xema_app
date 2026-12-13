@@ -300,57 +300,54 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                   left: 18,
                   width: 357,
                   height: 61,
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        isKeyboardOpen = true;
-                      });
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: isKeyboardOpen
-                              ? const Color(0xFFCA31FF)
-                              : inputBorderColor,
-                          width: isKeyboardOpen ? 1.8 : 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(
+                        color: inputBorderColor,
+                        width: 1.2,
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.phone_outlined,
-                            size: 24,
-                            color: Color(0xFF1E1E1E),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              _phoneController.text.isEmpty
-                                  ? 'Phone number'
-                                  : _phoneController.text,
-                              style: GoogleFonts.pochaevsk(
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.phone_outlined,
+                          size: 24,
+                          color: Color(0xFF1E1E1E),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: TextField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            keyboardAppearance: Brightness.light,
+                            style: GoogleFonts.pochaevsk(
+                              fontSize: 18,
+                              color: const Color(0xFF1E1E1E),
+                              fontWeight: FontWeight.normal,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Phone number',
+                              hintStyle: GoogleFonts.pochaevsk(
                                 fontSize: 18,
-                                color: _phoneController.text.isEmpty
-                                    ? const Color(0xFFB0B0B0)
-                                    : const Color(0xFF1E1E1E),
-                                fontWeight: FontWeight.normal,
+                                color: const Color(0xFFB0B0B0),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

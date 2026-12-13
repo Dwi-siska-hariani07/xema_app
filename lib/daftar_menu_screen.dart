@@ -204,7 +204,8 @@ class DaftarMenuScreen extends StatelessWidget {
                                     merchantName: 'DANA',
                                     merchantIconPath:
                                         'assets/images/ewallet_dana_icon.png',
-                                    adminFee: 500,
+                                    minDigits: 10,
+                                    maxDigits: 13,
                                   ),
                                 ),
                               ),
@@ -223,7 +224,8 @@ class DaftarMenuScreen extends StatelessWidget {
                                     merchantName: 'Xema',
                                     merchantIconPath:
                                         'assets/images/ewallet_xema_icon.png',
-                                    adminFee: 0,
+                                    minDigits: 10,
+                                    maxDigits: 13,
                                   ),
                                 ),
                               ),
@@ -242,7 +244,8 @@ class DaftarMenuScreen extends StatelessWidget {
                                     merchantName: 'GoPay',
                                     merchantIconPath:
                                         'assets/images/ewallet_gopay_icon.png',
-                                    adminFee: 500,
+                                    minDigits: 10,
+                                    maxDigits: 13,
                                   ),
                                 ),
                               ),
@@ -261,7 +264,8 @@ class DaftarMenuScreen extends StatelessWidget {
                                     merchantName: 'ShopeePay',
                                     merchantIconPath:
                                         'assets/images/ewallet_shopee_icon.png',
-                                    adminFee: 500,
+                                    minDigits: 10,
+                                    maxDigits: 13,
                                   ),
                                 ),
                               ),

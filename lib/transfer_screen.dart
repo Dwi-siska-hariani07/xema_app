@@ -18,6 +18,7 @@ class _TransferScreenState extends State<TransferScreen> {
   // Support Input Keyboard Fisik Laptop / PC & Mobile
   bool _isKonfirmasiOpen = false;
   VoidCallback? _konfirmasiOnSubmit;
+  int _lastTransferAdminFee = 0;
 
   @override
   void initState() {
@@ -1594,11 +1595,16 @@ class _TransferScreenState extends State<TransferScreen> {
               // Baris Rincian Transfer [Label: Roboto Slab, Nominal/Angka: Poppins]
               _buildKonfirmasiRow('Nominal', 'Rp ${_formatCurrency(_amount)}'),
               const SizedBox(height: 16),
-              _buildKonfirmasiRow('Biaya Admin', 'Rp 0'),
+              _buildKonfirmasiRow(
+                'Biaya Admin',
+                WalletService.calculateBankTransferAdminFee() == 0
+                    ? 'Gratis (${WalletService.remainingFreeAdminQuota}/10x)'
+                    : 'Rp ${_formatCurrency(WalletService.calculateBankTransferAdminFee().toString())}',
+              ),
               const SizedBox(height: 16),
               _buildKonfirmasiRow(
                 'Total',
-                'Rp ${_formatCurrency(_amount)}',
+                'Rp ${_formatCurrency(((int.tryParse(_amount) ?? 0) + WalletService.calculateBankTransferAdminFee()).toString())}',
                 isBold: true,
               ),
 
@@ -1612,6 +1618,9 @@ class _TransferScreenState extends State<TransferScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       final amountInt = int.tryParse(_amount) ?? 0;
+                      final bankAdminFee =
+                          WalletService.calculateBankTransferAdminFee();
+                      final totalDebit = amountInt + bankAdminFee;
                       if (amountInt <= 0) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -1621,7 +1630,7 @@ class _TransferScreenState extends State<TransferScreen> {
                         );
                         return;
                       }
-                      if (WalletService.saldo < amountInt) {
+                      if (WalletService.saldo < totalDebit) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('Saldo Xema Wallet tidak mencukupi untuk transfer ini.'),
@@ -1632,6 +1641,7 @@ class _TransferScreenState extends State<TransferScreen> {
                       }
                       Navigator.pop(context); // Tutup konfirmasi modal sheet
                       setState(() {
+                        _lastTransferAdminFee = bankAdminFee;
                         _currentStep = 4; // Transisi full screen ke Frame Konfirmasi PIN (#180:1255)
                       });
                     },
@@ -1712,8 +1722,8 @@ class _TransferScreenState extends State<TransferScreen> {
             targetNumber: displayAccount,
             provider: _selectedBankName,
             paymentMethod: 'Saldo Xema Wallet',
-            totalAmount: amountInt,
-            adminFee: 0,
+            totalAmount: amountInt + _lastTransferAdminFee,
+            adminFee: _lastTransferAdminFee,
           );
         }
         setState(() {
@@ -2044,7 +2054,9 @@ class _TransferScreenState extends State<TransferScreen> {
                                                   ),
                                                 ),
                                                 Text(
-                                                  'Gratis',
+                                                  _lastTransferAdminFee == 0
+                                                      ? 'Gratis'
+                                                      : 'Rp ${_formatCurrency(_lastTransferAdminFee.toString())}',
                                                   style: GoogleFonts.robotoSlab(
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.bold,
@@ -2087,7 +2099,10 @@ class _TransferScreenState extends State<TransferScreen> {
                                                     ),
                                                   ),
                                                   TextSpan(
-                                                    text: _formatCurrency(_amount),
+                                                    text: _formatCurrency(
+                                                      ((int.tryParse(_amount) ?? 0) + _lastTransferAdminFee)
+                                                          .toString(),
+                                                    ),
                                                     style: GoogleFonts.poppins(
                                                       fontSize: 24,
                                                       fontWeight: FontWeight.bold,

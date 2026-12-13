@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../forget_password_screen.dart';
+import '../login_screen.dart';
 import 'app_icons.dart';
 import 'wallet_service.dart';
 
@@ -95,19 +96,112 @@ class _XemaPinViewState extends State<XemaPinView> {
       return;
     }
 
-    if (!WalletService.verifyPin(_pin)) {
+    if (WalletService.isPinBlockedNotifier.value) {
+      _showBlockedVerificationDialog();
+      return;
+    }
+
+    if (!WalletService.verifyPinWithLimit(_pin)) {
       HapticFeedback.heavyImpact();
+      final attempts = WalletService.failedPinAttemptsNotifier.value;
+      final remaining =
+          (WalletService.maxPinAttempts - attempts).clamp(0, WalletService.maxPinAttempts);
       setState(() {
-        _errorMessage =
-            'PIN salah. Gunakan PIN yang dibuat saat daftar (default: 123456).';
         _pin = '';
+        if (WalletService.isPinBlockedNotifier.value) {
+          _errorMessage =
+              'PIN Anda salah 3 kali. Akun diblokir otomatis, silakan verifikasi akun ulang.';
+        } else {
+          _errorMessage =
+              'PIN Anda salah ($attempts/${WalletService.maxPinAttempts}). Sisa $remaining percobaan lagi.';
+        }
       });
+      if (WalletService.isPinBlockedNotifier.value) {
+        _showBlockedVerificationDialog();
+      }
       return;
     }
 
     _isSubmitting = true;
     HapticFeedback.mediumImpact();
     widget.onPinSuccess(_pin);
+  }
+
+  Future<void> _showBlockedVerificationDialog() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.lock_person_rounded, color: Color(0xFFC62828), size: 28),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Akun Diblokir Sementara',
+                style: GoogleFonts.poppins(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFC62828),
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Anda telah salah memasukkan PIN sebanyak 3 kali. Demi keamanan, silakan verifikasi akun Anda ulang untuk membuka blokir.',
+          style: GoogleFonts.poppins(fontSize: 13, color: Colors.black87),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogCtx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ForgetPasswordScreen(),
+                ),
+              );
+            },
+            child: Text(
+              'Verifikasi OTP / Reset',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF772096),
+              ),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFCA31FF),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () async {
+              await WalletService.signOutSession();
+              if (!dialogCtx.mounted) return;
+              Navigator.pop(dialogCtx);
+              if (!mounted) return;
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+            },
+            child: Text(
+              'Verifikasi Akun Ulang',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {

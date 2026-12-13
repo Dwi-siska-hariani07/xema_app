@@ -1,18 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xema_app/core/wallet_service.dart';
+import 'package:xema_app/core/xema_pin_view.dart';
 import 'package:xema_app/ewallet_screen.dart';
 
 void main() {
   setUp(() => WalletService.reset());
 
-  testWidgets('All 4 E-Wallets are accessible and GoPay flow updates saldo',
+  test('Name masking uses xxx pattern and 10x free admin fee quota works', () {
+    expect(WalletService.maskNameWithX('annisa'), 'annxxx');
+    expect(WalletService.maskNameWithX('Annisa Liandes'), 'Annxxx Liaxxxx');
+
+    // Kuota 10x pertama gratis untuk E-Wallet maupun Transfer Bank
+    expect(WalletService.remainingFreeAdminQuota, 10);
+    expect(WalletService.calculateEwalletAdminFee(), 0);
+    expect(WalletService.calculateBankTransferAdminFee(), 0);
+
+    // Simulasi sudah 10x transaksi
+    WalletService.usedFreeAdminCountNotifier.value = 10;
+    expect(WalletService.remainingFreeAdminQuota, 0);
+    expect(WalletService.calculateEwalletAdminFee(), 500);
+    expect(WalletService.calculateBankTransferAdminFee(), 2000);
+  });
+
+  testWidgets(
+      'E-Wallet uses standard TextFields, enforces digit limits, shows masked recipient, modal popup & 10x free admin',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final initialSaldo = WalletService.saldo;
+    WalletService.setUserProfile(name: 'Annisa Liandes');
+    WalletService.saldoNotifier.value = 500000;
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -26,50 +45,40 @@ void main() {
     expect(find.text('ShopeePay'), findsOneWidget);
     expect(find.text('Xema'), findsOneWidget);
 
-    await tester.tap(find.text('GoPay'));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('DANA'));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
 
-    expect(find.text('GoPay'), findsOneWidget);
-    expect(find.text('Nomor Handphone / Tujuan'), findsOneWidget);
-
-    // Input nomor tujuan: 081234567890 via keypad
-    for (final digit in '081234567890'.split('')) {
-      await tester.tap(find.text(digit).last);
-      await tester.pump();
-    }
-
-    await tester.tap(find.byIcon(Icons.check_rounded));
+    // Validasi nomor terlalu pendek (<10 digit)
+    await tester.enterText(find.byType(TextField), '08123');
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('10 sampai 13 digit'), findsOneWidget);
+
+    // Input nomor valid -> otomatis kenali nama & samarkan dengan xxx
+    await tester.enterText(find.byType(TextField), '085189898989');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Annxxx Liaxxxx'), findsOneWidget);
 
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
 
-    // Layar nominal GoPay
-    expect(find.text('GoPay'), findsOneWidget);
-    expect(find.text('Masukan Nominal'), findsOneWidget);
+    // Layar Nominal: Rekening sumber hanya Xema sesuai saldo akun & tanpa pilihan Ubah
+    expect(find.text('Ubah'), findsNothing);
+    expect(find.text('Xema Wallet (Annisa Liandes)'), findsOneWidget);
+    expect(find.text('Rp 500.000,00'), findsOneWidget);
 
-    await tester.tap(find.text('Masukan Nominal'));
-    await tester.pump();
-    // Buka keypad dengan klik box Rp
-    await tester.tap(find.text('Rp'));
+    await tester.enterText(find.byType(TextField), '50000');
     await tester.pumpAndSettle();
 
-    for (final digit in '50000'.split('')) {
-      await tester.tap(find.text(digit).last);
-      await tester.pump();
-    }
-    await tester.tap(find.byIcon(Icons.check_rounded));
-    await tester.pumpAndSettle();
-
+    // Klik Lanjutkan memunculkan popup Konfirmasi Transaksi di atas layar (bukan pindah page)
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
 
-    // Layar konfirmasi GoPay
     expect(find.text('Konfirmasi Transaksi'), findsOneWidget);
-    expect(find.text('GoPay'), findsWidgets);
-    expect(find.text('Rp 500'), findsOneWidget);
-    expect(find.text('Rp 50.500'), findsOneWidget);
+    expect(find.text('Gratis (Sisa 10/10x)'), findsOneWidget);
+    expect(find.text('Rp 50.000'), findsNWidgets(2));
 
     await tester.tap(find.text('Konfirmasi'));
     await tester.pumpAndSettle();
@@ -83,53 +92,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
-    // Layar struk dinamis GoPay
     expect(find.text('SUKSES!'), findsOneWidget);
-    expect(find.text('Top Up GoPay'), findsOneWidget);
-    expect(find.text('081234567890'), findsOneWidget);
-    expect(WalletService.saldo, initialSaldo - 50500);
+    expect(find.text('Top Up DANA'), findsOneWidget);
+    expect(find.text('Annxxx Liaxxxx'), findsOneWidget);
+    expect(WalletService.saldo, 450000);
+    expect(WalletService.remainingFreeAdminQuota, 9);
   });
 
-  testWidgets('Xema E-Wallet has Gratis admin fee',
+  testWidgets('Wrong PIN 3 times shows error message and blocks account',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
     await tester.pumpWidget(
-      const MaterialApp(
-        home: EwalletScreen(),
+      MaterialApp(
+        home: XemaPinView(
+          onBack: () {},
+          onPinSuccess: (_) {},
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Xema'));
-    await tester.pump(const Duration(milliseconds: 250));
-    await tester.pumpAndSettle();
-
-    for (final digit in '081234567890'.split('')) {
-      await tester.tap(find.text(digit).last);
-      await tester.pump();
+    Future<void> enterWrongPin() async {
+      for (final digit in '999999'.split('')) {
+        await tester.tap(find.text(digit).last);
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
     }
-    await tester.tap(find.byIcon(Icons.check_rounded));
-    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Lanjutkan'));
-    await tester.pumpAndSettle();
+    // Percobaan salah ke-1
+    await enterWrongPin();
+    expect(find.textContaining('PIN Anda salah (1/3)'), findsOneWidget);
+    expect(WalletService.isPinBlockedNotifier.value, isFalse);
 
-    await tester.tap(find.text('Rp'));
-    await tester.pumpAndSettle();
-    for (final digit in '25000'.split('')) {
-      await tester.tap(find.text(digit).last);
-      await tester.pump();
-    }
-    await tester.tap(find.byIcon(Icons.check_rounded));
-    await tester.pumpAndSettle();
+    // Percobaan salah ke-2
+    await enterWrongPin();
+    expect(find.textContaining('PIN Anda salah (2/3)'), findsOneWidget);
+    expect(WalletService.isPinBlockedNotifier.value, isFalse);
 
-    await tester.tap(find.text('Lanjutkan'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Gratis'), findsOneWidget);
-    expect(find.text('Rp 25.000'), findsWidgets);
+    // Percobaan salah ke-3 -> otomatis blokir & minta verifikasi akun ulang
+    await enterWrongPin();
+    expect(WalletService.isPinBlockedNotifier.value, isTrue);
+    expect(find.text('Akun Diblokir Sementara'), findsOneWidget);
+    expect(find.text('Verifikasi Akun Ulang'), findsOneWidget);
   });
 }
