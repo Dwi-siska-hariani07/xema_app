@@ -86,11 +86,14 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Tombol Share / Salin Struk di Pojok Kanan Atas
+                // Tombol Share / Salin Struk di Pojok Kanan Atas (Menjaga icon asli ewallet_d5_top_dome)
                 Positioned(
-                  top: 38,
-                  right: 20,
+                  top: 32,
+                  right: 16,
+                  width: 48,
+                  height: 48,
                   child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () {
                       final receiptText =
                           'Bukti Transaksi Xema - SUKSES!\n'
@@ -112,26 +115,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                         ),
                       );
                     },
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Image.asset(
-                        'assets/images/ewallet_share_icon.png',
-                        width: 22,
-                        height: 22,
-                        color: Colors.white,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.share_outlined,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
-                    ),
+                    child: const SizedBox.expand(),
                   ),
                 ),
 

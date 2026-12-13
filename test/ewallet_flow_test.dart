@@ -11,12 +11,10 @@ void main() {
     expect(WalletService.maskNameWithX('annisa'), 'annxxx');
     expect(WalletService.maskNameWithX('Annisa Liandes'), 'Annxxx Liaxxxx');
 
-    // Kuota 10x pertama gratis untuk E-Wallet maupun Transfer Bank
     expect(WalletService.remainingFreeAdminQuota, 10);
     expect(WalletService.calculateEwalletAdminFee(), 0);
     expect(WalletService.calculateBankTransferAdminFee(), 0);
 
-    // Simulasi sudah 10x transaksi
     WalletService.usedFreeAdminCountNotifier.value = 10;
     expect(WalletService.remainingFreeAdminQuota, 0);
     expect(WalletService.calculateEwalletAdminFee(), 500);
@@ -24,7 +22,7 @@ void main() {
   });
 
   testWidgets(
-      'E-Wallet uses standard TextFields, enforces digit limits, shows masked recipient, modal popup & 10x free admin',
+      'E-Wallet preserves Figma icons, has no min nominal, no Ubah button, popup confirm & 10x free admin',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1.0;
@@ -46,7 +44,7 @@ void main() {
     expect(find.text('Xema'), findsOneWidget);
 
     await tester.tap(find.text('DANA'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 220));
     await tester.pumpAndSettle();
 
     // Validasi nomor terlalu pendek (<10 digit)
@@ -54,36 +52,37 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('10 sampai 13 digit'), findsOneWidget);
+    expect(find.textContaining('minimal 10 digit'), findsOneWidget);
 
     // Input nomor valid -> otomatis kenali nama & samarkan dengan xxx
     await tester.enterText(find.byType(TextField), '085189898989');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Annxxx Liaxxxx'), findsOneWidget);
+    expect(find.text('Nama penerima: Annxxx Liaxxxx'), findsOneWidget);
 
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
 
-    // Layar Nominal: Rekening sumber hanya Xema sesuai saldo akun & tanpa pilihan Ubah
+    // Layar Nominal: Icon person_outline_rounded asli terjaga, hanya Xema, tanpa Ubah, tanpa min nominal
+    expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
     expect(find.text('Ubah'), findsNothing);
-    expect(find.text('Xema Wallet (Annisa Liandes)'), findsOneWidget);
+    expect(find.text('Xema'), findsOneWidget);
     expect(find.text('Rp 500.000,00'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '50000');
+    // Tes nominal kecil (misal 2.000) tetap diperbolehkan karena tidak ada minimal transfer
+    await tester.enterText(find.byType(TextField), '2000');
     await tester.pumpAndSettle();
 
-    // Klik Lanjutkan memunculkan popup Konfirmasi Transaksi di atas layar (bukan pindah page)
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
 
+    // Popup konfirmasi muncul langsung di atas layar
     expect(find.text('Konfirmasi Transaksi'), findsOneWidget);
     expect(find.text('Gratis (Sisa 10/10x)'), findsOneWidget);
-    expect(find.text('Rp 50.000'), findsNWidgets(2));
+    expect(find.text('Rp 2.000'), findsNWidgets(2));
 
     await tester.tap(find.text('Konfirmasi'));
     await tester.pumpAndSettle();
 
-    // PIN default: 123456
     expect(find.text('Konfirmasi PIN'), findsOneWidget);
     for (final digit in '123456'.split('')) {
       await tester.tap(find.text(digit).first);
@@ -95,7 +94,7 @@ void main() {
     expect(find.text('SUKSES!'), findsOneWidget);
     expect(find.text('Top Up DANA'), findsOneWidget);
     expect(find.text('Annxxx Liaxxxx'), findsOneWidget);
-    expect(WalletService.saldo, 450000);
+    expect(WalletService.saldo, 498000);
     expect(WalletService.remainingFreeAdminQuota, 9);
   });
 
@@ -124,17 +123,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Percobaan salah ke-1
     await enterWrongPin();
     expect(find.textContaining('PIN Anda salah (1/3)'), findsOneWidget);
     expect(WalletService.isPinBlockedNotifier.value, isFalse);
 
-    // Percobaan salah ke-2
     await enterWrongPin();
     expect(find.textContaining('PIN Anda salah (2/3)'), findsOneWidget);
     expect(WalletService.isPinBlockedNotifier.value, isFalse);
 
-    // Percobaan salah ke-3 -> otomatis blokir & minta verifikasi akun ulang
     await enterWrongPin();
     expect(WalletService.isPinBlockedNotifier.value, isTrue);
     expect(find.text('Akun Diblokir Sementara'), findsOneWidget);

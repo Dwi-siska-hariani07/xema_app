@@ -19,7 +19,16 @@ class EwalletItem {
 class EwalletScreen extends StatefulWidget {
   const EwalletScreen({super.key});
 
-  static const List<EwalletItem> supportedWallets = [
+  @override
+  State<EwalletScreen> createState() => _EwalletScreenState();
+}
+
+class _EwalletScreenState extends State<EwalletScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String? _selectedWallet;
+
+  // Daftar lengkap E-Wallet resmi Figma beserta batas jumlah digit nomor
+  final List<EwalletItem> _allWallets = const [
     EwalletItem(
       name: 'DANA',
       iconPath: 'assets/images/ewallet_dana_icon.png',
@@ -46,20 +55,12 @@ class EwalletScreen extends StatefulWidget {
     ),
   ];
 
-  @override
-  State<EwalletScreen> createState() => _EwalletScreenState();
-}
-
-class _EwalletScreenState extends State<EwalletScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  String? _selectedWallet;
-
   List<EwalletItem> get _filteredWallets {
     final query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) {
-      return EwalletScreen.supportedWallets;
+      return _allWallets;
     }
-    return EwalletScreen.supportedWallets
+    return _allWallets
         .where((item) => item.name.toLowerCase().contains(query))
         .toList();
   }
@@ -77,213 +78,216 @@ class _EwalletScreenState extends State<EwalletScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      resizeToAvoidBottomInset: true,
+      resizeToAvoidBottomInset: false,
       body: SizedBox(
         width: size.width,
         height: size.height,
-        child: Column(
-          children: [
-            // Header Ungu Figma
-            Container(
-              width: double.infinity,
-              height: 110,
-              color: const Color(0xFFC736FE),
-              padding: const EdgeInsets.only(top: 45, left: 16, right: 18),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
+        child: FittedBox(
+          fit: BoxFit.fill,
+          alignment: Alignment.center,
+          child: SizedBox(
+            width: 393,
+            height: 852,
+            child: Column(
+              children: [
+                // 1. HEADER UNGU FIGMA (Asli tanpa ubah icon/warna)
+                Container(
+                  width: 393,
+                  height: 110,
+                  color: const Color(0xFFC736FE),
+                  padding: const EdgeInsets.only(top: 45, left: 16, right: 18),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: const Icon(
-                          Icons.arrow_back,
-                          size: 26,
-                          color: Color(0xFF52086B),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        'E-Wallet',
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF52086B),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Image.asset(
-                    'assets/images/ewallet_header_wallet.png',
-                    width: 30,
-                    height: 30,
-                    fit: BoxFit.contain,
-                  ),
-                ],
-              ),
-            ),
-
-            // Search Bar dengan Keyboard Standar HP Tema Light
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-              child: Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD4D4D4),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.search_rounded,
-                      size: 22,
-                      color: Color(0xFF333333),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        keyboardType: TextInputType.text,
-                        keyboardAppearance: Brightness.light,
-                        textInputAction: TextInputAction.search,
-                        onChanged: (_) => setState(() {}),
-                        style: GoogleFonts.poppins(
-                          fontSize: 13.5,
-                          color: const Color(0xFF1E1E1E),
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Cari E-Wallet',
-                          hintStyle: GoogleFonts.poppins(
-                            fontSize: 13.5,
-                            color: const Color(0xFF555555),
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ),
-                    if (_searchController.text.isNotEmpty)
-                      GestureDetector(
-                        onTap: () => setState(() => _searchController.clear()),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: Color(0xFF555555),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Daftar E-Wallet
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Row(
                         children: [
-                          const Icon(
-                            Icons.search_off_rounded,
-                            size: 64,
-                            color: Color(0xFF9E9E9E),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'E-Wallet tidak ditemukan',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF333333),
+                          GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            child: const Icon(
+                              Icons.arrow_back,
+                              size: 26,
+                              color: Color(0xFF52086B),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(width: 14),
                           Text(
-                            'Coba kata kunci lain atau periksa ejaan',
+                            'E-Wallet',
                             style: GoogleFonts.poppins(
-                              fontSize: 12.5,
-                              color: const Color(0xFF777777),
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF52086B),
                             ),
                           ),
                         ],
                       ),
-                    )
-                  : ListView.builder(
-                      padding: EdgeInsets.zero,
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final wallet = filtered[index];
-                        final isSelected = _selectedWallet == wallet.name;
+                      Image.asset(
+                        'assets/images/ewallet_header_wallet.png',
+                        width: 30,
+                        height: 30,
+                        fit: BoxFit.contain,
+                      ),
+                    ],
+                  ),
+                ),
 
-                        return InkWell(
-                          onTap: () async {
-                            FocusScope.of(context).unfocus();
-                            setState(() {
-                              _selectedWallet = wallet.name;
-                            });
-                            await Future.delayed(
-                              const Duration(milliseconds: 140),
-                            );
-                            if (!context.mounted) return;
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => EwalletDanaInputScreen(
-                                  merchantName: wallet.name,
-                                  merchantIconPath: wallet.iconPath,
-                                  minDigits: wallet.minDigits,
-                                  maxDigits: wallet.maxDigits,
+                // 2. SEARCH BAR FIGMA ("Cari E-Wallet") dengan Keyboard Standar HP Light
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4D4D4),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.search_rounded,
+                          size: 22,
+                          color: Color(0xFF333333),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _searchController,
+                            keyboardType: TextInputType.text,
+                            keyboardAppearance: Brightness.light,
+                            textInputAction: TextInputAction.search,
+                            onChanged: (_) => setState(() {}),
+                            style: GoogleFonts.pochaevsk(
+                              fontSize: 13.5,
+                              color: const Color(0xFF1E1E1E),
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Cari E-Wallet',
+                              hintStyle: GoogleFonts.pochaevsk(
+                                fontSize: 13.5,
+                                color: const Color(0xFF555555),
+                              ),
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ),
+                        if (_searchController.text.isNotEmpty)
+                          GestureDetector(
+                            onTap: () =>
+                                setState(() => _searchController.clear()),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: Color(0xFF555555),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 3. DAFTAR E-WALLET (Asli tanpa teks tambahan)
+                Expanded(
+                  child: filtered.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.search_off_rounded,
+                                size: 64,
+                                color: Color(0xFF9E9E9E),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'E-Wallet tidak ditemukan',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF333333),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Coba kata kunci lain atau periksa ejaan',
+                                style: GoogleFonts.pochaevsk(
+                                  fontSize: 12.5,
+                                  color: const Color(0xFF777777),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: EdgeInsets.zero,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            final wallet = filtered[index];
+                            final isSelected = _selectedWallet == wallet.name;
+
+                            return InkWell(
+                              onTap: () async {
+                                FocusScope.of(context).unfocus();
+                                setState(() {
+                                  _selectedWallet = wallet.name;
+                                });
+                                await Future.delayed(
+                                  const Duration(milliseconds: 180),
+                                );
+                                if (!context.mounted) return;
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => EwalletDanaInputScreen(
+                                      merchantName: wallet.name,
+                                      merchantIconPath: wallet.iconPath,
+                                      minDigits: wallet.minDigits,
+                                      maxDigits: wallet.maxDigits,
+                                    ),
+                                  ),
+                                );
+                                if (mounted) {
+                                  setState(() {
+                                    _selectedWallet = null;
+                                  });
+                                }
+                              },
+                              child: Container(
+                                height: 60,
+                                width: 393,
+                                color: isSelected
+                                    ? const Color(0xFFE8E8E8)
+                                    : Colors.transparent,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 22),
+                                child: Row(
+                                  children: [
+                                    Image.asset(
+                                      wallet.iconPath,
+                                      width: 36,
+                                      height: 36,
+                                      fit: BoxFit.contain,
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Text(
+                                      wallet.name,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF1E1E1E),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             );
-                            if (mounted) {
-                              setState(() {
-                                _selectedWallet = null;
-                              });
-                            }
                           },
-                          child: Container(
-                            height: 62,
-                            color: isSelected
-                                ? const Color(0xFFE8E8E8)
-                                : Colors.transparent,
-                            padding: const EdgeInsets.symmetric(horizontal: 22),
-                            child: Row(
-                              children: [
-                                Image.asset(
-                                  wallet.iconPath,
-                                  width: 36,
-                                  height: 36,
-                                  fit: BoxFit.contain,
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Text(
-                                    wallet.name,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF1E1E1E),
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '${wallet.minDigits}-${wallet.maxDigits} digit',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11.5,
-                                    color: const Color(0xFF777777),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                        ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
