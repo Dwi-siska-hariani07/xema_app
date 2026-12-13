@@ -1,21 +1,131 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/wallet_service.dart';
 import 'ewallet_dana_nominal_screen.dart';
 
 class EwalletDanaInputScreen extends StatefulWidget {
-  const EwalletDanaInputScreen({super.key});
+  final String merchantName;
+  final String merchantIconPath;
+  final int adminFee;
+
+  const EwalletDanaInputScreen({
+    super.key,
+    this.merchantName = 'DANA',
+    this.merchantIconPath = 'assets/images/ewallet_dana_icon.png',
+    this.adminFee = 500,
+  });
 
   @override
   State<EwalletDanaInputScreen> createState() => _EwalletDanaInputScreenState();
 }
 
 class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
+  final FocusNode _keyboardFocusNode = FocusNode();
   // Nomor handphone yang diketik
   String _phoneNumber = '';
   // State keyboard numerik: default terbuka, ditutup jika klik tombol centang ✓
   bool _isKeyboardVisible = true;
 
+  @override
+  void dispose() {
+    _keyboardFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _handlePhysicalKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.backspace) {
+      _onDeleteTap();
+      return;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+      _onCheckmarkTap();
+      return;
+    }
+    final char = event.character;
+    if (char != null && RegExp(r'^[0-9]$').hasMatch(char)) {
+      _onNumberTap(char);
+    }
+  }
+
+  void _showQuickContacts() {
+    final userPhoneDigits =
+        WalletService.userPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    final contacts = <Map<String, String>>[
+      if (userPhoneDigits.isNotEmpty)
+        {
+          'name': '${WalletService.userName} (Saya)',
+          'phone': userPhoneDigits,
+        },
+      {'name': 'Siska Dwi', 'phone': '085189898989'},
+      {'name': 'Rina Putri', 'phone': '081234567890'},
+      {'name': 'Budi Santoso', 'phone': '085711223344'},
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pilih Kontak ${widget.merchantName}',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF52086B),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...contacts.map((c) {
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFFF3D8FF),
+                  child: Text(
+                    c['name']![0].toUpperCase(),
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF52086B),
+                    ),
+                  ),
+                ),
+                title: Text(
+                  c['name']!,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  c['phone']!,
+                  style: GoogleFonts.poppins(fontSize: 13),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  setState(() {
+                    _phoneNumber = c['phone']!;
+                    _isKeyboardVisible = false;
+                  });
+                },
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _onNumberTap(String number) {
+    if (!RegExp(r'^[0-9]$').hasMatch(number)) return;
     if (_phoneNumber.length < 15) {
       setState(() {
         _phoneNumber += number;
@@ -42,7 +152,11 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
 
-    return Scaffold(
+    return KeyboardListener(
+      focusNode: _keyboardFocusNode,
+      autofocus: true,
+      onKeyEvent: _handlePhysicalKey,
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: SizedBox(
         width: size.width,
@@ -148,14 +262,14 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                             child: Row(
                               children: [
                                 Image.asset(
-                                  'assets/images/ewallet_dana_icon.png',
+                                  widget.merchantIconPath,
                                   width: 32,
                                   height: 32,
                                   fit: BoxFit.contain,
                                 ),
                                 const SizedBox(width: 14),
                                 Text(
-                                  'DANA',
+                                  widget.merchantName,
                                   style: GoogleFonts.poppins(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -181,7 +295,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Nama Merchant',
+                            'Nomor Handphone / Tujuan',
                             style: GoogleFonts.poppins(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -191,6 +305,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                           const SizedBox(height: 8),
                           GestureDetector(
                             onTap: () {
+                              _keyboardFocusNode.requestFocus();
                               if (!_isKeyboardVisible) {
                                 setState(() {
                                   _isKeyboardVisible = true;
@@ -214,21 +329,30 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      _phoneNumber.isEmpty ? '' : _phoneNumber,
+                                      _phoneNumber.isEmpty
+                                          ? 'Contoh: 081234567890'
+                                          : _phoneNumber,
                                       style: GoogleFonts.poppins(
                                         fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF1E1E1E),
+                                        fontWeight: _phoneNumber.isEmpty
+                                            ? FontWeight.w400
+                                            : FontWeight.w600,
+                                        color: _phoneNumber.isEmpty
+                                            ? const Color(0xFF9E9E9E)
+                                            : const Color(0xFF1E1E1E),
                                         letterSpacing: 0.5,
                                       ),
                                     ),
                                   ),
-                                  // Icon buku kontak ungu
-                                  Image.asset(
-                                    'assets/images/ewallet_contact_icon.png',
-                                    width: 22,
-                                    height: 22,
-                                    fit: BoxFit.contain,
+                                  // Icon buku kontak ungu (klik untuk pilih kontak)
+                                  GestureDetector(
+                                    onTap: _showQuickContacts,
+                                    child: Image.asset(
+                                      'assets/images/ewallet_contact_icon.png',
+                                      width: 24,
+                                      height: 24,
+                                      fit: BoxFit.contain,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -253,12 +377,32 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                       height: 50,
                       child: ElevatedButton(
                         onPressed: () {
-                          // Aksi Lanjutkan ke tahap DANA2 berikutnya (pilih nominal)
+                          final digits = _phoneNumber.replaceAll(
+                            RegExp(r'[^0-9]'),
+                            '',
+                          );
+                          if (digits.length < 10 ||
+                              !(digits.startsWith('0') ||
+                                  digits.startsWith('62'))) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Masukkan nomor tujuan yang valid (minimal 10 digit, awalan 08 / 62).',
+                                  style: GoogleFonts.poppins(fontSize: 12.5),
+                                ),
+                                backgroundColor: const Color(0xFFC62828),
+                              ),
+                            );
+                            return;
+                          }
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => EwalletDanaNominalScreen(
-                                phoneNumber: _phoneNumber,
+                                phoneNumber: digits,
+                                merchantName: widget.merchantName,
+                                merchantIconPath: widget.merchantIconPath,
+                                adminFee: widget.adminFee,
                               ),
                             ),
                           );
@@ -344,6 +488,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 

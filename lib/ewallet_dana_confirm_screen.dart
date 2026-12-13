@@ -7,12 +7,54 @@ import 'ewallet_dana_success_screen.dart';
 class EwalletDanaConfirmScreen extends StatelessWidget {
   final String phoneNumber;
   final String nominal;
+  final String merchantName;
+  final String merchantIconPath;
+  final int adminFee;
 
   const EwalletDanaConfirmScreen({
     super.key,
     required this.phoneNumber,
     required this.nominal,
+    this.merchantName = 'DANA',
+    this.merchantIconPath = 'assets/images/ewallet_dana_icon.png',
+    this.adminFee = 500,
   });
+
+  String _maskWords(String raw) {
+    final parts = raw.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty);
+    return parts.map((word) {
+      final upper = word.toUpperCase();
+      if (upper.length <= 2) return '$upper*';
+      final keep = upper.length >= 4 ? 3 : 2;
+      return '${upper.substring(0, keep)}${'*' * (upper.length - keep)}';
+    }).join(' ');
+  }
+
+  String _resolveRecipientName(String displayPhone) {
+    final normalized = displayPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    final myPhone = WalletService.userPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (normalized.isNotEmpty && normalized == myPhone) {
+      return _maskWords(WalletService.userName);
+    }
+    const knownRecipients = <String, String>{
+      '085189898989': 'SIS** DW*',
+      '081234567890': 'RIN* PUT**',
+      '085711223344': 'BUD* SAN****',
+    };
+    if (knownRecipients.containsKey(normalized)) {
+      return knownRecipients[normalized]!;
+    }
+    final tail = normalized.length >= 4
+        ? normalized.substring(normalized.length - 4)
+        : normalized;
+    return 'PENGGUNA ${merchantName.toUpperCase()} (*$tail)';
+  }
+
+  String _generateReferenceNumber() {
+    final ms = DateTime.now().millisecondsSinceEpoch.toString();
+    final suffix = ms.length > 8 ? ms.substring(ms.length - 8) : ms;
+    return 'XMEW$suffix';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +63,12 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
         phoneNumber.isNotEmpty ? phoneNumber : '085189898989';
     final displayNominal =
         nominal.isNotEmpty ? nominal : '200.000';
+    final baseAmount =
+        int.tryParse(displayNominal.replaceAll(RegExp(r'[^0-9]'), '')) ?? 200000;
+    final totalAmount = baseAmount + adminFee;
+    final recipientName = _resolveRecipientName(displayPhone);
+    final adminFeeLabel =
+        adminFee == 0 ? 'Gratis' : 'Rp ${WalletService.formatRupiah(adminFee)}';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -121,14 +169,14 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                             child: Row(
                               children: [
                                 Image.asset(
-                                  'assets/images/ewallet_dana_icon.png',
+                                  merchantIconPath,
                                   width: 32,
                                   height: 32,
                                   fit: BoxFit.contain,
                                 ),
                                 const SizedBox(width: 14),
                                 Text(
-                                  'DANA',
+                                  merchantName,
                                   style: GoogleFonts.poppins(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -249,11 +297,11 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
 
-                        // Info Merchant DANA & Nomor Tujuan
+                        // Info Merchant & Nomor Tujuan
                         Row(
                           children: [
                             Image.asset(
-                              'assets/images/ewallet_dana_icon.png',
+                              merchantIconPath,
                               width: 38,
                               height: 38,
                               fit: BoxFit.contain,
@@ -263,7 +311,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'DANA',
+                                  merchantName,
                                   style: GoogleFonts.poppins(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -289,17 +337,17 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                         const SizedBox(height: 12),
 
                         // Rincian Pembayaran
-                        _buildRow('Nama Pelanggan', 'DNI* DXX SIS**'),
+                        _buildRow('Nama Pelanggan', recipientName),
                         const SizedBox(height: 10),
                         _buildDashedLine(),
                         const SizedBox(height: 10),
                         _buildRow('Nominal Top UP', 'Rp $displayNominal'),
                         const SizedBox(height: 8),
-                        _buildRow('Biaya Admin', 'Rp 500'),
+                        _buildRow('Biaya Admin', adminFeeLabel),
                         const SizedBox(height: 8),
                         _buildRow(
                           'Total',
-                          'Rp ${WalletService.formatRupiah((int.tryParse(displayNominal.replaceAll(RegExp(r'[^0-9]'), '')) ?? 200000) + 500)}',
+                          'Rp ${WalletService.formatRupiah(totalAmount)}',
                           isBold: true,
                         ),
 
@@ -311,11 +359,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                           height: 50,
                           child: ElevatedButton(
                             onPressed: () {
-                              final baseAmt = int.tryParse(
-                                      displayNominal.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                                  200000;
-                              final totalAmt = baseAmt + 500;
-                              if (WalletService.saldo < totalAmt) {
+                              if (WalletService.saldo < totalAmount) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text('Saldo Xema Wallet tidak mencukupi.'),
@@ -324,6 +368,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                                 );
                                 return;
                               }
+                              final refNo = _generateReferenceNumber();
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -332,12 +377,12 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                                     onPinSuccess: (_) {
                                       WalletService.recordLocalAndSyncTransaction(
                                         type: 'ewallet',
-                                        title: 'Top Up E-Wallet DANA',
+                                        title: 'Top Up E-Wallet $merchantName',
                                         targetNumber: displayPhone,
-                                        provider: 'DANA',
+                                        provider: merchantName,
                                         paymentMethod: 'Saldo Xema Wallet',
-                                        totalAmount: totalAmt,
-                                        adminFee: 500,
+                                        totalAmount: totalAmount,
+                                        adminFee: adminFee,
                                       );
                                       Navigator.pushReplacement(
                                         pinCtx,
@@ -346,6 +391,11 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                                               EwalletDanaSuccessScreen(
                                             phoneNumber: displayPhone,
                                             nominal: displayNominal,
+                                            merchantName: merchantName,
+                                            merchantIconPath: merchantIconPath,
+                                            adminFee: adminFee,
+                                            recipientName: recipientName,
+                                            referenceNumber: refNo,
                                           ),
                                         ),
                                       );

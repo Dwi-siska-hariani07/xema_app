@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'ewallet_dana_input_screen.dart';
 
 class EwalletItem {
   final String name;
   final String iconPath;
+  final int adminFee;
 
-  const EwalletItem({required this.name, required this.iconPath});
+  const EwalletItem({
+    required this.name,
+    required this.iconPath,
+    this.adminFee = 500,
+  });
 }
 
 class EwalletScreen extends StatefulWidget {
@@ -17,21 +23,38 @@ class EwalletScreen extends StatefulWidget {
 }
 
 class _EwalletScreenState extends State<EwalletScreen> {
-  // Controller pencarian
+  // Controller pencarian & FocusNode untuk keyboard fisik laptop
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _keyboardFocusNode = FocusNode();
 
   // Status keyboard virtual in-app untuk pencarian
   bool _isSearchKeyboardOpen = false;
 
-  // Dompet yang sedang dipilih / diklik (misal 'DANA')
+  // Dompet yang sedang dipilih / diklik (misal 'DANA', 'GoPay', 'ShopeePay', 'Xema')
   String? _selectedWallet;
 
   // Daftar lengkap E-Wallet resmi Figma
   final List<EwalletItem> _allWallets = const [
-    EwalletItem(name: 'DANA', iconPath: 'assets/images/ewallet_dana_icon.png'),
-    EwalletItem(name: 'GoPay', iconPath: 'assets/images/ewallet_gopay_icon.png'),
-    EwalletItem(name: 'ShopeePay', iconPath: 'assets/images/ewallet_shopee_icon.png'),
-    EwalletItem(name: 'Xema', iconPath: 'assets/images/ewallet_xema_icon.png'),
+    EwalletItem(
+      name: 'DANA',
+      iconPath: 'assets/images/ewallet_dana_icon.png',
+      adminFee: 500,
+    ),
+    EwalletItem(
+      name: 'GoPay',
+      iconPath: 'assets/images/ewallet_gopay_icon.png',
+      adminFee: 500,
+    ),
+    EwalletItem(
+      name: 'ShopeePay',
+      iconPath: 'assets/images/ewallet_shopee_icon.png',
+      adminFee: 500,
+    ),
+    EwalletItem(
+      name: 'Xema',
+      iconPath: 'assets/images/ewallet_xema_icon.png',
+      adminFee: 0,
+    ),
   ];
 
   // Hasil pencarian
@@ -68,8 +91,26 @@ class _EwalletScreenState extends State<EwalletScreen> {
 
   @override
   void dispose() {
+    _keyboardFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _handlePhysicalKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.backspace) {
+      _onDelete();
+      return;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.escape) {
+      setState(() => _isSearchKeyboardOpen = false);
+      return;
+    }
+    final char = event.character;
+    if (char != null && RegExp(r'^[a-zA-Z0-9 ]$').hasMatch(char)) {
+      _onKeyPress(char);
+    }
   }
 
   @override
@@ -77,7 +118,11 @@ class _EwalletScreenState extends State<EwalletScreen> {
     final size = MediaQuery.of(context).size;
     final filtered = _filteredWallets;
 
-    return Scaffold(
+    return KeyboardListener(
+      focusNode: _keyboardFocusNode,
+      autofocus: true,
+      onKeyEvent: _handlePhysicalKey,
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: SizedBox(
         width: size.width,
@@ -142,6 +187,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                   child: GestureDetector(
                     onTap: () {
+                      _keyboardFocusNode.requestFocus();
                       setState(() {
                         _isSearchKeyboardOpen = true;
                       });
@@ -237,22 +283,25 @@ class _EwalletScreenState extends State<EwalletScreen> {
                                   _selectedWallet = wallet.name;
                                   _isSearchKeyboardOpen = false;
                                 });
-                                // Jika yang dipilih DANA, lanjutkan ke halaman DANA (Input Nomor)
-                                if (wallet.name == 'DANA') {
-                                  await Future.delayed(const Duration(milliseconds: 250));
-                                  if (!context.mounted) return;
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const EwalletDanaInputScreen(),
+                                await Future.delayed(
+                                  const Duration(milliseconds: 180),
+                                );
+                                if (!context.mounted) return;
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => EwalletDanaInputScreen(
+                                      merchantName: wallet.name,
+                                      merchantIconPath: wallet.iconPath,
+                                      adminFee: wallet.adminFee,
                                     ),
-                                  );
-                                  // Saat kembali ke layar ini, reset seleksi agar tidak ada warna abu-abu
-                                  if (mounted) {
-                                    setState(() {
-                                      _selectedWallet = null;
-                                    });
-                                  }
+                                  ),
+                                );
+                                // Saat kembali ke layar ini, reset seleksi agar tidak ada warna abu-abu
+                                if (mounted) {
+                                  setState(() {
+                                    _selectedWallet = null;
+                                  });
                                 }
                               },
                               child: Container(
@@ -374,6 +423,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 

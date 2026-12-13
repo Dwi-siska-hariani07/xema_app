@@ -4,6 +4,7 @@ import 'topup_screen.dart';
 import 'ppob_screen.dart';
 import 'game_screen.dart';
 import 'gold_screen.dart';
+import 'ewallet_dana_input_screen.dart';
 import 'ewallet_screen.dart';
 import 'tarik_tunai_screen.dart';
 import 'beranda_screen.dart';
@@ -198,7 +199,14 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const EwalletScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const EwalletDanaInputScreen(
+                                    merchantName: 'DANA',
+                                    merchantIconPath:
+                                        'assets/images/ewallet_dana_icon.png',
+                                    adminFee: 500,
+                                  ),
+                                ),
                               ),
                             ),
 
@@ -210,7 +218,14 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const TransferScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const EwalletDanaInputScreen(
+                                    merchantName: 'Xema',
+                                    merchantIconPath:
+                                        'assets/images/ewallet_xema_icon.png',
+                                    adminFee: 0,
+                                  ),
+                                ),
                               ),
                             ),
 
@@ -222,7 +237,14 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const EwalletScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const EwalletDanaInputScreen(
+                                    merchantName: 'GoPay',
+                                    merchantIconPath:
+                                        'assets/images/ewallet_gopay_icon.png',
+                                    adminFee: 500,
+                                  ),
+                                ),
                               ),
                             ),
 
@@ -234,7 +256,14 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const EwalletScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const EwalletDanaInputScreen(
+                                    merchantName: 'ShopeePay',
+                                    merchantIconPath:
+                                        'assets/images/ewallet_shopee_icon.png',
+                                    adminFee: 500,
+                                  ),
+                                ),
                               ),
                             ),
 

@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/wallet_service.dart';
 import 'ewallet_dana_confirm_screen.dart';
+import 'topup_screen.dart';
 
 class EwalletDanaNominalScreen extends StatefulWidget {
   final String phoneNumber;
+  final String merchantName;
+  final String merchantIconPath;
+  final int adminFee;
 
   const EwalletDanaNominalScreen({
     super.key,
     required this.phoneNumber,
+    this.merchantName = 'DANA',
+    this.merchantIconPath = 'assets/images/ewallet_dana_icon.png',
+    this.adminFee = 500,
   });
 
   @override
@@ -17,12 +25,130 @@ class EwalletDanaNominalScreen extends StatefulWidget {
 }
 
 class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
+  final FocusNode _keyboardFocusNode = FocusNode();
   // Nominal input (default kosong)
   String _rawNominal = '';
-  // Status keyboard aktif (default false saat masuk DANA2 awal)
+  // Status keyboard aktif (default false saat masuk layar nominal awal)
   bool _isKeyboardOpen = false;
 
+  @override
+  void dispose() {
+    _keyboardFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _handlePhysicalKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.backspace) {
+      _onDeleteTap();
+      return;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+      _onCheckmarkTap();
+      return;
+    }
+    final char = event.character;
+    if (char != null && RegExp(r'^[0-9]$').hasMatch(char)) {
+      _onDigitTap(char);
+    }
+  }
+
+  void _showSourceAccountSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Rekening Sumber Pembayaran',
+              style: GoogleFonts.poppins(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF52086B),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8EEFF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFCA31FF), width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: Color(0xFF52086B),
+                    size: 28,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Saldo Xema Wallet (${WalletService.userName})',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          'Saldo aktif: Rp ${WalletService.formattedSaldo}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12.5,
+                            color: const Color(0xFF52086B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.check_circle, color: Color(0xFFCA31FF)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(sheetCtx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const TopUpScreen()),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF52086B),
+                  side: const BorderSide(color: Color(0xFFCA31FF)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  'Isi Saldo Xema Sekarang',
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _onDigitTap(String digit) {
+    if (!RegExp(r'^[0-9]$').hasMatch(digit)) return;
+    if (_rawNominal.isEmpty && digit == '0') return;
     if (_rawNominal.length < 10) {
       setState(() {
         _rawNominal += digit;
@@ -72,7 +198,11 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
     final formattedValue = _formattedNominal(_rawNominal);
     final hasNominal = _rawNominal.isNotEmpty;
 
-    return Scaffold(
+    return KeyboardListener(
+      focusNode: _keyboardFocusNode,
+      autofocus: true,
+      onKeyEvent: _handlePhysicalKey,
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: SizedBox(
         width: size.width,
@@ -172,14 +302,14 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                             child: Row(
                               children: [
                                 Image.asset(
-                                  'assets/images/ewallet_dana_icon.png',
+                                  widget.merchantIconPath,
                                   width: 32,
                                   height: 32,
                                   fit: BoxFit.contain,
                                 ),
                                 const SizedBox(width: 14),
                                 Text(
-                                  'DANA',
+                                  widget.merchantName,
                                   style: GoogleFonts.poppins(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -214,6 +344,7 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                           const SizedBox(height: 8),
                           GestureDetector(
                             onTap: () {
+                              _keyboardFocusNode.requestFocus();
                               setState(() {
                                 _isKeyboardOpen = true;
                               });
@@ -289,7 +420,7 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                           const SizedBox(height: 8),
                           Container(
                             width: 345,
-                            height: 80,
+                            constraints: const BoxConstraints(minHeight: 80),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(16),
@@ -305,7 +436,10 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                                 ),
                               ],
                             ),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
                             child: Row(
                               children: [
                                 Container(
@@ -325,11 +459,15 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Text(
                                         'Rekening Sumber',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.poppins(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
@@ -338,14 +476,20 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       ValueListenableBuilder<double>(
-                                        valueListenable: WalletService.saldoNotifier,
+                                        valueListenable:
+                                            WalletService.saldoNotifier,
                                         builder: (context, _, __) {
-                                          return Text(
-                                            'Rp ${WalletService.formattedSaldo}',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF1E1E1E),
+                                          return FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.centerLeft,
+                                            child: Text(
+                                              'Rp ${WalletService.formattedSaldo}',
+                                              maxLines: 1,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: const Color(0xFF1E1E1E),
+                                              ),
                                             ),
                                           );
                                         },
@@ -353,12 +497,15 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                                     ],
                                   ),
                                 ),
-                                Text(
-                                  'Ubah',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFFCA31FF),
+                                GestureDetector(
+                                  onTap: _showSourceAccountSheet,
+                                  child: Text(
+                                    'Ubah',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFFCA31FF),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -386,12 +533,29 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                       child: ElevatedButton(
                         onPressed: hasNominal
                             ? () {
+                                final nominalInt = int.tryParse(_rawNominal) ?? 0;
+                                if (nominalInt < 10000) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Minimal top up ${widget.merchantName} adalah Rp 10.000.',
+                                        style: GoogleFonts.poppins(fontSize: 12.5),
+                                      ),
+                                      backgroundColor: const Color(0xFFC62828),
+                                    ),
+                                  );
+                                  return;
+                                }
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => EwalletDanaConfirmScreen(
+                                    builder: (context) =>
+                                        EwalletDanaConfirmScreen(
                                       phoneNumber: widget.phoneNumber,
                                       nominal: formattedValue,
+                                      merchantName: widget.merchantName,
+                                      merchantIconPath: widget.merchantIconPath,
+                                      adminFee: widget.adminFee,
                                     ),
                                   ),
                                 );
@@ -477,6 +641,7 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 
