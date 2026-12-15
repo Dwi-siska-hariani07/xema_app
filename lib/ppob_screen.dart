@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'beranda_screen.dart';
+import 'core/api_service.dart';
 import 'core/bank_payment_screen.dart';
+import 'core/pln_midtrans_screen.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_pin_view.dart';
 
@@ -1218,22 +1220,28 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
 
   void _goToCatalog() {
     HapticFeedback.mediumImpact();
-    if (_phone.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Silakan masukkan nomor handphone terlebih dahulu',
-            style: GoogleFonts.robotoSlab(),
+    final phoneError = WalletService.validateProviderPhone(_phone);
+    if (phoneError != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              phoneError,
+              style: GoogleFonts.robotoSlab(),
+            ),
+            backgroundColor: phoneError == 'Nomor tidak valid'
+                ? const Color(0xFFC62828)
+                : const Color(0xFF52086B),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          backgroundColor: const Color(0xFF52086B),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
+        );
       return;
     }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() {
       _isKeypadOpen = false;
     });
@@ -1468,6 +1476,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                         ),
                       ),
                     ),
+                    _InlineInvalidPhoneHint(phone: _phone),
                   ],
                 ),
               ),
@@ -1606,63 +1615,63 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
   late String _currentPhone;
   bool _isKeypadOpen = false;
 
-  // Daftar Nominal Pulsa Telkomsel (8 Pilihan) persis Node Figma 165-215
+  // Daftar Nominal Pulsa Reguler (8 Pilihan) — label sementara "Instan" tanpa batas hari
   final List<Map<String, dynamic>> _pulsaItems = [
     {
       'title': '10rb',
-      'badge': '3 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp12.500',
-      'basePrice': 12500
+      'price': 'Rp10.000',
+      'basePrice': 10000
     },
     {
       'title': '20rb',
-      'badge': '7 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp25.000',
-      'basePrice': 25000
+      'price': 'Rp20.000',
+      'basePrice': 20000
     },
     {
       'title': '30rb',
-      'badge': '10 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp33.000',
-      'basePrice': 33000
+      'price': 'Rp30.000',
+      'basePrice': 30000
     },
     {
       'title': '45rb',
-      'badge': '28 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp46.000',
-      'basePrice': 46000
+      'price': 'Rp45.000',
+      'basePrice': 45000
     },
     {
       'title': '50rb',
-      'badge': '30 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp52.500',
-      'basePrice': 52500
+      'price': 'Rp50.000',
+      'basePrice': 50000
     },
     {
       'title': '75rb',
-      'badge': '30 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp77.000',
-      'basePrice': 77000
+      'price': 'Rp75.000',
+      'basePrice': 75000
     },
     {
       'title': '100rb',
-      'badge': '30 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp105.000',
-      'basePrice': 105000
+      'price': 'Rp100.000',
+      'basePrice': 100000
     },
     {
       'title': '200rb',
-      'badge': '30 hari',
+      'badge': 'Instan',
       'subtitle': '',
-      'price': 'Rp210.000',
-      'basePrice': 210000
+      'price': 'Rp200.000',
+      'basePrice': 200000
     },
   ];
 
@@ -1672,57 +1681,57 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
       'title': '50rb',
       'badge': '14 GB',
       'subtitle': 'Berlaku untuk 30 hari',
-      'price': 'Rp52.000',
-      'basePrice': 52000
+      'price': 'Rp50.000',
+      'basePrice': 50000
     },
     {
       'title': '50rb',
       'badge': '15 GB',
       'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp51.500',
-      'basePrice': 51500
+      'price': 'Rp50.000',
+      'basePrice': 50000
     },
     {
       'title': '35rb',
       'badge': '5 GB',
       'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp37.000',
-      'basePrice': 37000
+      'price': 'Rp35.000',
+      'basePrice': 35000
     },
     {
       'title': '50rb',
       'badge': '15 GB',
       'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp51.500',
-      'basePrice': 51500
+      'price': 'Rp50.000',
+      'basePrice': 50000
     },
     {
       'title': '30rb',
       'badge': '12 GB',
       'subtitle': 'Berlaku untuk 14 hari',
-      'price': 'Rp31.000',
-      'basePrice': 31000
+      'price': 'Rp30.000',
+      'basePrice': 30000
     },
     {
       'title': '50rb',
       'badge': '15 GB',
       'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp51.500',
-      'basePrice': 51500
+      'price': 'Rp50.000',
+      'basePrice': 50000
     },
     {
       'title': '10rb',
       'badge': '3 GB',
       'subtitle': 'Berlaku untuk 3 hari',
-      'price': 'Rp12.500',
-      'basePrice': 12500
+      'price': 'Rp10.000',
+      'basePrice': 10000
     },
     {
       'title': '20rb',
       'badge': '8 GB',
       'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp25.500',
-      'basePrice': 25500
+      'price': 'Rp20.000',
+      'basePrice': 20000
     },
   ];
 
@@ -1824,22 +1833,28 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
   }
 
   void _onSelectItem(Map<String, dynamic> item) {
-    if (_currentPhone.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Silakan masukkan nomor handphone terlebih dahulu',
-            style: GoogleFonts.robotoSlab(),
+    final phoneError = WalletService.validateProviderPhone(_currentPhone);
+    if (phoneError != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              phoneError,
+              style: GoogleFonts.robotoSlab(),
+            ),
+            backgroundColor: phoneError == 'Nomor tidak valid'
+                ? const Color(0xFFC62828)
+                : const Color(0xFF52086B),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          backgroundColor: const Color(0xFF52086B),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
+        );
       return;
     }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     HapticFeedback.mediumImpact();
     setState(() => _isKeypadOpen = false);
     Navigator.push(
@@ -2110,6 +2125,8 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                     ),
                   ),
                 ),
+
+                _InlineInvalidPhoneHint(phone: _currentPhone),
 
                 const SizedBox(height: 18),
 
@@ -2459,6 +2476,569 @@ class _DashedLinePainter extends CustomPainter {
 // SCREEN 3: KONFIRMASI PULSA / PAKET DATA (Figma: Pulsa 1 & Kuota 1)
 // Card Informasi Pelanggan & Detail Pembayaran Ber-Stroke Halus, Tombol Konfirmasi
 // ==========================================
+int _xemaAdminFeeForMethod(String method) {
+  switch (method) {
+    case 'wallet':
+      return 500;
+    case 'ewallet':
+      return 1000;
+    case 'bank':
+    default:
+      return 1500;
+  }
+}
+
+String _xemaBankDisplayName(String bankKey) {
+  switch (bankKey.toLowerCase()) {
+    case 'bca':
+      return 'BCA';
+    case 'mandiri':
+      return 'Mandiri';
+    case 'bri':
+      return 'BRI';
+    case 'bni':
+      return 'BNI';
+    case 'bsi':
+      return 'BSI';
+    case 'cimb':
+      return 'CIMB Niaga';
+    case 'permata':
+      return 'Permata';
+    case 'seabank':
+      return 'SeaBank';
+    default:
+      return bankKey.toUpperCase();
+  }
+}
+
+String _xemaEwalletDisplayName(String key) {
+  switch (key.toLowerCase()) {
+    case 'gopay':
+      return 'GoPay';
+    case 'dana':
+      return 'DANA';
+    case 'ovo':
+      return 'OVO';
+    case 'shopeepay':
+    case 'shopee':
+      return 'ShopeePay';
+    default:
+      return key.toUpperCase();
+  }
+}
+
+String _xemaPaymentMethodDisplay(
+  String method,
+  String bankKey,
+  String ewalletKey,
+) {
+  if (method == 'wallet') return 'Saldo Xema Wallet';
+  if (method == 'bank') return 'Transfer Bank ${_xemaBankDisplayName(bankKey)}';
+  return 'E-Wallet ${_xemaEwalletDisplayName(ewalletKey)}';
+}
+
+String _xemaPaymentChannel(
+  String method,
+  String bankKey,
+  String ewalletKey,
+) {
+  if (method == 'wallet') return 'xema';
+  if (method == 'bank') return bankKey;
+  return ewalletKey;
+}
+
+class _XemaPaymentMethodSelector extends StatelessWidget {
+  final String selectedPaymentMethod;
+  final String selectedBank;
+  final String selectedEwallet;
+  final ValueChanged<String> onMethodChanged;
+  final ValueChanged<String> onBankChanged;
+  final ValueChanged<String> onEwalletChanged;
+  final double titleFontSize;
+
+  const _XemaPaymentMethodSelector({
+    required this.selectedPaymentMethod,
+    required this.selectedBank,
+    required this.selectedEwallet,
+    required this.onMethodChanged,
+    required this.onBankChanged,
+    required this.onEwalletChanged,
+    this.titleFontSize = 24,
+  });
+
+  Widget _buildOptionTile({
+    required bool isSelected,
+    required VoidCallback onTap,
+    required Widget leading,
+    required String label,
+  }) {
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0x80EED0FB) : const Color(0xFFFAFAFA),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color:
+                isSelected ? const Color(0xFFCA31FF) : const Color(0xFFE6E6E6),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.robotoSlab(
+                  fontSize: 14.5,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                  color: const Color(0xFF1C0823),
+                ),
+              ),
+            ),
+            if (isSelected)
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Color(0xFFCA31FF),
+                size: 20,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBankOption(String bankKey, String bankName, String assetPath) {
+    final isSelected =
+        selectedBank == bankKey && selectedPaymentMethod == 'bank';
+    return _buildOptionTile(
+      isSelected: isSelected,
+      onTap: () {
+        onMethodChanged('bank');
+        onBankChanged(bankKey);
+      },
+      label: bankName,
+      leading: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: const Color(0xFFE8E8E8), width: 0.8),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: Image.asset(
+          assetPath,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Center(
+            child: Text(
+              bankKey.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF52086B),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEwalletOption(
+    String walletKey,
+    String walletName,
+    String assetPath, {
+    Color? fallbackColor,
+  }) {
+    final isSelected =
+        selectedEwallet == walletKey && selectedPaymentMethod == 'ewallet';
+    return _buildOptionTile(
+      isSelected: isSelected,
+      onTap: () {
+        onMethodChanged('ewallet');
+        onEwalletChanged(walletKey);
+      },
+      label: walletName,
+      leading: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: const Color(0xFFE8E8E8), width: 0.8),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: Image.asset(
+          assetPath,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Container(
+            decoration: BoxDecoration(
+              color: fallbackColor ?? const Color(0xFF4C3494),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              walletKey.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 8,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRadioCircle(bool active) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: active ? const Color(0xFFCA31FF) : const Color(0xFFBDBDBD),
+          width: 2.0,
+        ),
+      ),
+      child: active
+          ? Center(
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFCA31FF),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Metode Pembayaran',
+          style: GoogleFonts.robotoSlab(
+            fontSize: titleFontSize,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF000000),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Option 1: Saldo Xema Wallet
+        GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onMethodChanged('wallet');
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: selectedPaymentMethod == 'wallet'
+                  ? const Color(0xFFF9F0FD)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selectedPaymentMethod == 'wallet'
+                    ? const Color(0xFFCA31FF)
+                    : const Color(0xFFE0E0E0),
+                width: selectedPaymentMethod == 'wallet' ? 1.6 : 1.0,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x06000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFA82BFF), Color(0xFF6E0ECC)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33A82BFF),
+                        blurRadius: 4,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: const CustomPaint(
+                    size: Size(25, 21),
+                    painter: _XemaWalletExactPainter(
+                      strokeColor: Colors.white,
+                      fillColor: Colors.transparent,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Saldo Xema Wallet',
+                        style: GoogleFonts.robotoSlab(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF1C0823),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      ValueListenableBuilder<double>(
+                        valueListenable: WalletService.saldoNotifier,
+                        builder: (_, __, ___) => Text(
+                          'Sisa Saldo: Rp ${WalletService.formattedSaldo}',
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF666666),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _buildRadioCircle(selectedPaymentMethod == 'wallet'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Option 2: Transfer Bank
+        GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onMethodChanged('bank');
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: selectedPaymentMethod == 'bank'
+                  ? const Color(0xFFF9F0FD)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selectedPaymentMethod == 'bank'
+                    ? const Color(0xFFCA31FF)
+                    : const Color(0xFFE0E0E0),
+                width: selectedPaymentMethod == 'bank' ? 1.6 : 1.0,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x06000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0x14CA31FF),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.account_balance,
+                        color: Colors.black,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Transfer Bank',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF1C0823),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Pilihan: BCA, Mandiri, BRI, BNI, BSI, CIMB, Permata, SeaBank',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF666666),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _buildRadioCircle(selectedPaymentMethod == 'bank'),
+                  ],
+                ),
+                if (selectedPaymentMethod == 'bank') ...[
+                  const SizedBox(height: 14),
+                  const Divider(height: 1, color: Color(0xFFE8D7F1)),
+                  const SizedBox(height: 12),
+                  _buildBankOption(
+                      'bca', 'Bank BCA', 'assets/icons/btn_grid_bca.png'),
+                  const SizedBox(height: 8),
+                  _buildBankOption('mandiri', 'Bank Mandiri',
+                      'assets/icons/btn_grid_mandiri.png'),
+                  const SizedBox(height: 8),
+                  _buildBankOption(
+                      'bri', 'Bank BRI', 'assets/icons/btn_grid_bri.png'),
+                  const SizedBox(height: 8),
+                  _buildBankOption(
+                      'bni', 'Bank BNI', 'assets/icons/btn_grid_bni.png'),
+                  const SizedBox(height: 8),
+                  _buildBankOption(
+                      'bsi', 'Bank BSI', 'assets/images/logo_bsi.png'),
+                  const SizedBox(height: 8),
+                  _buildBankOption('cimb', 'Bank CIMB Niaga',
+                      'assets/images/logo_cimb.png'),
+                  const SizedBox(height: 8),
+                  _buildBankOption('permata', 'Bank Permata',
+                      'assets/images/logo_permata.png'),
+                  const SizedBox(height: 8),
+                  _buildBankOption(
+                      'seabank', 'SeaBank', 'assets/images/logo_seabank.png'),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Option 3: E-Wallet
+        GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onMethodChanged('ewallet');
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: selectedPaymentMethod == 'ewallet'
+                  ? const Color(0xFFF9F0FD)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selectedPaymentMethod == 'ewallet'
+                    ? const Color(0xFFCA31FF)
+                    : const Color(0xFFE0E0E0),
+                width: selectedPaymentMethod == 'ewallet' ? 1.6 : 1.0,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x06000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0x14CA31FF),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: const CustomPaint(
+                        size: Size(23, 19),
+                        painter: _EWalletFigmaPainter(),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'E-Wallet & Uang Elektronik',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF1C0823),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Pilihan: GoPay, DANA, OVO, ShopeePay',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF666666),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _buildRadioCircle(selectedPaymentMethod == 'ewallet'),
+                  ],
+                ),
+                if (selectedPaymentMethod == 'ewallet') ...[
+                  const SizedBox(height: 14),
+                  const Divider(height: 1, color: Color(0xFFE8D7F1)),
+                  const SizedBox(height: 12),
+                  _buildEwalletOption('gopay', 'GoPay',
+                      'assets/images/ewallet_gopay_icon.png',
+                      fallbackColor: const Color(0xFF00AED6)),
+                  const SizedBox(height: 8),
+                  _buildEwalletOption(
+                      'dana', 'DANA', 'assets/images/ewallet_dana_icon.png',
+                      fallbackColor: const Color(0xFF108EE9)),
+                  const SizedBox(height: 8),
+                  _buildEwalletOption(
+                      'ovo', 'OVO', 'assets/icons/btn_grid_ovo.png',
+                      fallbackColor: const Color(0xFF4C3494)),
+                  const SizedBox(height: 8),
+                  _buildEwalletOption('shopeepay', 'ShopeePay',
+                      'assets/images/ewallet_shopee_icon.png',
+                      fallbackColor: const Color(0xFFEE4D2D)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class PulsaKonfirmasiScreen extends StatefulWidget {
   final String phoneNumber;
   final bool isKuota;
@@ -2550,207 +3130,19 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
     _selectedPaymentMethod = widget.initialPaymentMethod;
   }
 
-  Widget _buildBankOption(String bankKey, String bankName, String assetPath) {
-    final bool isSelected =
-        _selectedBank == bankKey && _selectedPaymentMethod == 'bank';
-    return InkWell(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() {
-          _selectedPaymentMethod = 'bank';
-          _selectedBank = bankKey;
-        });
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0x80EED0FB) : const Color(0xFFFAFAFA),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color:
-                isSelected ? const Color(0xFFCA31FF) : const Color(0xFFE6E6E6),
-            width: 1.2,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFE8E8E8), width: 0.8),
-              ),
-              padding: const EdgeInsets.all(4),
-              child: Image.asset(
-                assetPath,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Center(
-                  child: Text(
-                    bankKey.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF52086B),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                bankName,
-                style: GoogleFonts.robotoSlab(
-                  fontSize: 14.5,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                  color: const Color(0xFF1C0823),
-                ),
-              ),
-            ),
-            if (isSelected)
-              const Icon(
-                Icons.check_circle_rounded,
-                color: Color(0xFFCA31FF),
-                size: 20,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEwalletOption(
-      String walletKey, String walletName, String assetPath,
-      {Color? fallbackColor}) {
-    final bool isSelected =
-        _selectedEwallet == walletKey && _selectedPaymentMethod == 'ewallet';
-    return InkWell(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() {
-          _selectedPaymentMethod = 'ewallet';
-          _selectedEwallet = walletKey;
-        });
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0x80EED0FB) : const Color(0xFFFAFAFA),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color:
-                isSelected ? const Color(0xFFCA31FF) : const Color(0xFFE6E6E6),
-            width: 1.2,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFE8E8E8), width: 0.8),
-              ),
-              padding: const EdgeInsets.all(4),
-              child: Image.asset(
-                assetPath,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Container(
-                  decoration: BoxDecoration(
-                    color: fallbackColor ?? const Color(0xFF4C3494),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    walletKey.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 8,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                walletName,
-                style: GoogleFonts.robotoSlab(
-                  fontSize: 14.5,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                  color: const Color(0xFF1C0823),
-                ),
-              ),
-            ),
-            if (isSelected)
-              const Icon(
-                Icons.check_circle_rounded,
-                color: Color(0xFFCA31FF),
-                size: 20,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _getBankDisplayName(String bankKey) {
-    switch (bankKey.toLowerCase()) {
-      case 'bca':
-        return 'BCA';
-      case 'mandiri':
-        return 'Mandiri';
-      case 'bri':
-        return 'BRI';
-      case 'bni':
-        return 'BNI';
-      case 'bsi':
-        return 'BSI';
-      case 'cimb':
-        return 'CIMB Niaga';
-      case 'permata':
-        return 'Permata';
-      case 'seabank':
-        return 'SeaBank';
-      default:
-        return bankKey.toUpperCase();
-    }
-  }
-
-  String _getEwalletDisplayName(String key) {
-    switch (key.toLowerCase()) {
-      case 'gopay':
-        return 'GoPay';
-      case 'dana':
-        return 'DANA';
-      case 'ovo':
-        return 'OVO';
-      case 'shopeepay':
-      case 'shopee':
-        return 'ShopeePay';
-      default:
-        return key.toUpperCase();
-    }
-  }
+  int get _currentAdminFee => _xemaAdminFeeForMethod(_selectedPaymentMethod);
 
   @override
   Widget build(BuildContext context) {
-    const int adminFee = 1500;
+    final int adminFee = _currentAdminFee;
     final int totalPrice = basePrice + adminFee;
     final String formattedTotal =
         'Rp ${totalPrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
-    final String paymentMethodDisplay = _selectedPaymentMethod == 'wallet'
-        ? 'Saldo Xema Wallet'
-        : _selectedPaymentMethod == 'bank'
-            ? 'Transfer Bank ${_getBankDisplayName(_selectedBank)}'
-            : 'E-Wallet ${_getEwalletDisplayName(_selectedEwallet)}';
+    final String paymentMethodDisplay = _xemaPaymentMethodDisplay(
+      _selectedPaymentMethod,
+      _selectedBank,
+      _selectedEwallet,
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
@@ -3022,7 +3414,10 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                   'Rp ${basePrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}',
                                 ),
                                 const SizedBox(height: 14),
-                                _buildDetailRow('Biaya Admin', 'Rp 1.500'),
+                                _buildDetailRow(
+                                  'Biaya Admin',
+                                  'Rp ${WalletService.formatRupiah(adminFee)}',
+                                ),
                                 const SizedBox(height: 14),
                                 _buildDetailRow(
                                     'Total Transaksi', formattedTotal),
@@ -3037,454 +3432,17 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                 const SizedBox(height: 22),
 
                                 // SECTION 3: METODE PEMBAYARAN
-                                Text(
-                                  'Metode Pembayaran',
-                                  style: GoogleFonts.robotoSlab(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF000000),
+                                _XemaPaymentMethodSelector(
+                                  selectedPaymentMethod: _selectedPaymentMethod,
+                                  selectedBank: _selectedBank,
+                                  selectedEwallet: _selectedEwallet,
+                                  onMethodChanged: (val) => setState(
+                                    () => _selectedPaymentMethod = val,
                                   ),
-                                ),
-                                const SizedBox(height: 16),
-
-                                // Option 1: Saldo Xema Wallet
-                                GestureDetector(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _selectedPaymentMethod = 'wallet';
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: _selectedPaymentMethod == 'wallet'
-                                          ? const Color(0xFFF9F0FD)
-                                          : Colors.white,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color:
-                                            _selectedPaymentMethod == 'wallet'
-                                                ? const Color(0xFFCA31FF)
-                                                : const Color(0xFFE0E0E0),
-                                        width:
-                                            _selectedPaymentMethod == 'wallet'
-                                                ? 1.6
-                                                : 1.0,
-                                      ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x06000000),
-                                          blurRadius: 4,
-                                          offset: Offset(0, 1),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 40,
-                                          height: 40,
-                                          decoration: BoxDecoration(
-                                            gradient: const LinearGradient(
-                                              colors: [
-                                                Color(0xFFA82BFF),
-                                                Color(0xFF6E0ECC),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                            boxShadow: const [
-                                              BoxShadow(
-                                                color: Color(0x33A82BFF),
-                                                blurRadius: 4,
-                                                offset: Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: const CustomPaint(
-                                            size: Size(25, 21),
-                                            painter: _XemaWalletExactPainter(
-                                              strokeColor: Colors.white,
-                                              fillColor: Colors.transparent,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Saldo Xema Wallet',
-                                                style: GoogleFonts.robotoSlab(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.bold,
-                                                  color:
-                                                      const Color(0xFF1C0823),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                'Sisa Saldo: Rp ${WalletService.formattedSaldo}',
-                                                style: GoogleFonts.robotoSlab(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w500,
-                                                  color:
-                                                      const Color(0xFF666666),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Container(
-                                          width: 22,
-                                          height: 22,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: _selectedPaymentMethod ==
-                                                      'wallet'
-                                                  ? const Color(0xFFCA31FF)
-                                                  : const Color(0xFFBDBDBD),
-                                              width: 2.0,
-                                            ),
-                                          ),
-                                          child: _selectedPaymentMethod ==
-                                                  'wallet'
-                                              ? Center(
-                                                  child: Container(
-                                                    width: 12,
-                                                    height: 12,
-                                                    decoration:
-                                                        const BoxDecoration(
-                                                      color: Color(0xFFCA31FF),
-                                                      shape: BoxShape.circle,
-                                                    ),
-                                                  ),
-                                                )
-                                              : null,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Option 2: Transfer Bank
-                                GestureDetector(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _selectedPaymentMethod = 'bank';
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: _selectedPaymentMethod == 'bank'
-                                          ? const Color(0xFFF9F0FD)
-                                          : Colors.white,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: _selectedPaymentMethod == 'bank'
-                                            ? const Color(0xFFCA31FF)
-                                            : const Color(0xFFE0E0E0),
-                                        width: _selectedPaymentMethod == 'bank'
-                                            ? 1.6
-                                            : 1.0,
-                                      ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x06000000),
-                                          blurRadius: 4,
-                                          offset: Offset(0, 1),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              width: 40,
-                                              height: 40,
-                                              decoration: BoxDecoration(
-                                                color: const Color(0x14CA31FF),
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              alignment: Alignment.center,
-                                              child: const Icon(
-                                                Icons.account_balance,
-                                                color: Colors.black,
-                                                size: 24,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 14),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    'Transfer Bank',
-                                                    style:
-                                                        GoogleFonts.robotoSlab(
-                                                      fontSize: 16,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: const Color(
-                                                          0xFF1C0823),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    'Pilihan: BCA, Mandiri, BRI, BNI, BSI, CIMB, Permata, SeaBank',
-                                                    style:
-                                                        GoogleFonts.robotoSlab(
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color: const Color(
-                                                          0xFF666666),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Container(
-                                              width: 22,
-                                              height: 22,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                border: Border.all(
-                                                  color:
-                                                      _selectedPaymentMethod ==
-                                                              'bank'
-                                                          ? const Color(
-                                                              0xFFCA31FF)
-                                                          : const Color(
-                                                              0xFFBDBDBD),
-                                                  width: 2.0,
-                                                ),
-                                              ),
-                                              child: _selectedPaymentMethod ==
-                                                      'bank'
-                                                  ? Center(
-                                                      child: Container(
-                                                        width: 12,
-                                                        height: 12,
-                                                        decoration:
-                                                            const BoxDecoration(
-                                                          color:
-                                                              Color(0xFFCA31FF),
-                                                          shape:
-                                                              BoxShape.circle,
-                                                        ),
-                                                      ),
-                                                    )
-                                                  : null,
-                                            ),
-                                          ],
-                                        ),
-                                        if (_selectedPaymentMethod ==
-                                            'bank') ...[
-                                          const SizedBox(height: 14),
-                                          const Divider(
-                                              height: 1,
-                                              color: Color(0xFFE8D7F1)),
-                                          const SizedBox(height: 12),
-                                          _buildBankOption('bca', 'Bank BCA',
-                                              'assets/icons/btn_grid_bca.png'),
-                                          const SizedBox(height: 8),
-                                          _buildBankOption(
-                                              'mandiri',
-                                              'Bank Mandiri',
-                                              'assets/icons/btn_grid_mandiri.png'),
-                                          const SizedBox(height: 8),
-                                          _buildBankOption('bri', 'Bank BRI',
-                                              'assets/icons/btn_grid_bri.png'),
-                                          const SizedBox(height: 8),
-                                          _buildBankOption('bni', 'Bank BNI',
-                                              'assets/icons/btn_grid_bni.png'),
-                                          const SizedBox(height: 8),
-                                          _buildBankOption('bsi', 'Bank BSI',
-                                              'assets/images/logo_bsi.png'),
-                                          const SizedBox(height: 8),
-                                          _buildBankOption(
-                                              'cimb',
-                                              'Bank CIMB Niaga',
-                                              'assets/images/logo_cimb.png'),
-                                          const SizedBox(height: 8),
-                                          _buildBankOption(
-                                              'permata',
-                                              'Bank Permata',
-                                              'assets/images/logo_permata.png'),
-                                          const SizedBox(height: 8),
-                                          _buildBankOption('seabank', 'SeaBank',
-                                              'assets/images/logo_seabank.png'),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Option 3: E-Wallet
-                                GestureDetector(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _selectedPaymentMethod = 'ewallet';
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: _selectedPaymentMethod == 'ewallet'
-                                          ? const Color(0xFFF9F0FD)
-                                          : Colors.white,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color:
-                                            _selectedPaymentMethod == 'ewallet'
-                                                ? const Color(0xFFCA31FF)
-                                                : const Color(0xFFE0E0E0),
-                                        width:
-                                            _selectedPaymentMethod == 'ewallet'
-                                                ? 1.6
-                                                : 1.0,
-                                      ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x06000000),
-                                          blurRadius: 4,
-                                          offset: Offset(0, 1),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              width: 40,
-                                              height: 40,
-                                              decoration: BoxDecoration(
-                                                color: const Color(0x14CA31FF),
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              alignment: Alignment.center,
-                                              child: const CustomPaint(
-                                                size: Size(23, 19),
-                                                painter: _EWalletFigmaPainter(),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 14),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    'E-Wallet & Uang Elektronik',
-                                                    style:
-                                                        GoogleFonts.robotoSlab(
-                                                      fontSize: 16,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: const Color(
-                                                          0xFF1C0823),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    'Pilihan: GoPay, DANA, OVO, ShopeePay',
-                                                    style:
-                                                        GoogleFonts.robotoSlab(
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color: const Color(
-                                                          0xFF666666),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Container(
-                                              width: 22,
-                                              height: 22,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                border: Border.all(
-                                                  color:
-                                                      _selectedPaymentMethod ==
-                                                              'ewallet'
-                                                          ? const Color(
-                                                              0xFFCA31FF)
-                                                          : const Color(
-                                                              0xFFBDBDBD),
-                                                  width: 2.0,
-                                                ),
-                                              ),
-                                              child: _selectedPaymentMethod ==
-                                                      'ewallet'
-                                                  ? Center(
-                                                      child: Container(
-                                                        width: 12,
-                                                        height: 12,
-                                                        decoration:
-                                                            const BoxDecoration(
-                                                          color:
-                                                              Color(0xFFCA31FF),
-                                                          shape:
-                                                              BoxShape.circle,
-                                                        ),
-                                                      ),
-                                                    )
-                                                  : null,
-                                            ),
-                                          ],
-                                        ),
-                                        if (_selectedPaymentMethod ==
-                                            'ewallet') ...[
-                                          const SizedBox(height: 14),
-                                          const Divider(
-                                              height: 1,
-                                              color: Color(0xFFE8D7F1)),
-                                          const SizedBox(height: 12),
-                                          _buildEwalletOption('gopay', 'GoPay',
-                                              'assets/images/ewallet_gopay_icon.png',
-                                              fallbackColor:
-                                                  const Color(0xFF00AED6)),
-                                          const SizedBox(height: 8),
-                                          _buildEwalletOption('dana', 'DANA',
-                                              'assets/images/ewallet_dana_icon.png',
-                                              fallbackColor:
-                                                  const Color(0xFF108EE9)),
-                                          const SizedBox(height: 8),
-                                          _buildEwalletOption('ovo', 'OVO',
-                                              'assets/icons/btn_grid_ovo.png',
-                                              fallbackColor:
-                                                  const Color(0xFF4C3494)),
-                                          const SizedBox(height: 8),
-                                          _buildEwalletOption(
-                                              'shopeepay',
-                                              'ShopeePay',
-                                              'assets/images/ewallet_shopee_icon.png',
-                                              fallbackColor:
-                                                  const Color(0xFFEE4D2D)),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
+                                  onBankChanged: (val) =>
+                                      setState(() => _selectedBank = val),
+                                  onEwalletChanged: (val) =>
+                                      setState(() => _selectedEwallet = val),
                                 ),
 
                                 // DASHED DIVIDER PERSIS FIGMA
@@ -3547,6 +3505,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                               priceFormatted: priceFormatted,
                                               totalFormatted: formattedTotal,
                                               paymentMethod: paymentMethodDisplay,
+                                              adminFee: adminFee,
                                             ),
                                           ),
                                         );
@@ -3640,6 +3599,7 @@ class PinPulsaScreen extends StatelessWidget {
   final String priceFormatted;
   final String totalFormatted;
   final String paymentMethod;
+  final int adminFee;
 
   const PinPulsaScreen({
     super.key,
@@ -3650,6 +3610,7 @@ class PinPulsaScreen extends StatelessWidget {
     required this.priceFormatted,
     required this.totalFormatted,
     this.paymentMethod = 'Saldo Xema Wallet',
+    this.adminFee = 500,
   });
 
   void _completePayment(BuildContext context) {
@@ -3662,7 +3623,7 @@ class PinPulsaScreen extends StatelessWidget {
         targetNumber: phoneNumber,
         paymentMethod: paymentMethod,
         totalAmount: totalAmount,
-        adminFee: 1500,
+        adminFee: adminFee,
       );
     }
     Navigator.pushReplacement(
@@ -4168,7 +4129,26 @@ class _AnimatedNominalCardState extends State<_AnimatedNominalCard> {
 
 class ListrikScreen extends StatefulWidget {
   final bool isEmbedded;
-  const ListrikScreen({super.key, this.isEmbedded = false});
+  final Future<PlnInquiryResult> Function({
+    required String idpel,
+    required String tipeLayanan,
+  })? inquiryHandler;
+  final Future<PlnCheckoutResult> Function({
+    required String idpel,
+    required String tipeLayanan,
+    int? nominal,
+    String? paymentMethod,
+    String? channel,
+  })? checkoutHandler;
+  final Future<PlnStatusResult?> Function(String orderId)? statusFetcher;
+
+  const ListrikScreen({
+    super.key,
+    this.isEmbedded = false,
+    this.inquiryHandler,
+    this.checkoutHandler,
+    this.statusFetcher,
+  });
 
   @override
   State<ListrikScreen> createState() => _ListrikScreenState();
@@ -4180,6 +4160,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
   int _selectedType = 0; // 0: Token, 1: Tagihan
   bool _showCustomKeypad =
       false; // Keypad hanya muncul setelah 'Masukan ID PEL' ditekan
+  bool _isInquiryLoading = false;
   String? _selectedNominal; // Nominal token yang dipilih
 
   final List<Map<String, dynamic>> _denominations = [
@@ -4257,6 +4238,11 @@ class _ListrikScreenState extends State<ListrikScreen> {
   }
 
   void _onKeypadTap(String value) {
+    if (!RegExp(r'^[0-9]$').hasMatch(value)) {
+      _showWarningMessage('Nomor meter / IDPEL hanya boleh berisi angka.');
+      return;
+    }
+    if (_meterController.text.length >= 12) return;
     HapticFeedback.lightImpact();
     setState(() {
       _meterController.text += value;
@@ -4273,7 +4259,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
     }
   }
 
-  void _showWarningMasukanNomorMeter() {
+  void _showWarningMessage(String message) {
     HapticFeedback.heavyImpact();
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -4285,9 +4271,9 @@ class _ListrikScreenState extends State<ListrikScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Harap masukkan nomor meteran dulu!',
+                message,
                 style: GoogleFonts.robotoSlab(
-                  fontSize: 14,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
                 ),
@@ -4295,35 +4281,221 @@ class _ListrikScreenState extends State<ListrikScreen> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFFC764F6),
+        backgroundColor: const Color(0xFF52086B),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 3),
       ),
     );
   }
 
-  void _proceedToTagihanConfirmation() {
-    if (_meterController.text.trim().isEmpty) {
-      _showWarningMasukanNomorMeter();
-      return;
+  String? _validatePlnInput(String idPel, {required bool isTagihan}) {
+    if (idPel.isEmpty) {
+      return 'Harap masukkan nomor meteran dulu!';
     }
-    HapticFeedback.mediumImpact();
+    if (isTagihan) {
+      if (!RegExp(r'^\d{12}$').hasMatch(idPel)) {
+        return 'IDPEL Tagihan harus berupa 12 digit angka.';
+      }
+    } else {
+      if (!RegExp(r'^\d{11,12}$').hasMatch(idPel)) {
+        return 'Nomor Meter Token harus berupa 11–12 digit angka.';
+      }
+    }
+    if (widget.inquiryHandler == null) {
+      final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
+      if (nowWib.hour >= 23 || nowWib.hour < 1) {
+        return 'Layanan PLN sedang dalam jam cut-off (23.00 - 01.00 WIB). Silakan coba setelah pukul 01.00 WIB.';
+      }
+    }
+    return null;
+  }
+
+  Future<PlnInquiryResult?> _performPlnInquiry({
+    required String idPel,
+    required bool isTagihan,
+  }) async {
+    if (_isInquiryLoading) return null;
+    final validationError = _validatePlnInput(idPel, isTagihan: isTagihan);
+    if (validationError != null) {
+      _showWarningMessage(validationError);
+      return null;
+    }
+
+    setState(() => _isInquiryLoading = true);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2C8EF)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: Color(0xFFCA31FF),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Memeriksa data PLN...',
+                  style: GoogleFonts.robotoSlab(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF3B0054),
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final tipe = isTagihan ? 'PASCABAYAR' : 'PRABAYAR';
+    PlnInquiryResult result;
+    try {
+      result = await (widget.inquiryHandler?.call(
+            idpel: idPel,
+            tipeLayanan: tipe,
+          ) ??
+          ApiService.plnInquiry(idpel: idPel, tipeLayanan: tipe));
+    } finally {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        setState(() => _isInquiryLoading = false);
+      }
+    }
+
+    if (!mounted) return null;
+    if (!result.success) {
+      _showWarningMessage(
+        result.errorMessage ?? 'Nomor Meter / IDPEL tidak valid.',
+      );
+      return null;
+    }
+
+    return result;
+  }
+
+  Future<void> _proceedToTagihanConfirmation() async {
     final idPel = _meterController.text.trim();
+    final inquiry = await _performPlnInquiry(idPel: idPel, isTagihan: true);
+    if (inquiry == null || !mounted) return;
+
+    HapticFeedback.mediumImpact();
+    final tagihanTotalBase = inquiry.nominalTagihan + inquiry.denda;
+    final tagihanFormatted =
+        'Rp ${WalletService.formatRupiah(tagihanTotalBase)}';
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => KonfirmasiPembayaranTagihanScreen(
-          idPel: idPel,
-          namaPelanggan: WalletService.displayUserName,
-          tarifDaya: 'R1 / 900 VA',
-          totalLembar: '1',
-          periode: 'SEP/26',
-          jumlahTagihanFormatted: 'Rp 300.000',
-          numericPrice: 300000,
+          idPel: inquiry.idpel,
+          namaPelanggan: inquiry.namaPelangganMasked,
+          tarifDaya: inquiry.tarifDaya,
+          totalLembar: inquiry.jumlahLembar.toString(),
+          periode: inquiry.periodeTagihan ?? 'SEP/26',
+          jumlahTagihanFormatted: tagihanFormatted,
+          numericPrice: tagihanTotalBase,
+          adminBank: inquiry.adminBank,
+          checkoutHandler: widget.checkoutHandler,
+          statusFetcher: widget.statusFetcher,
         ),
       ),
+    );
+  }
+
+  Widget _buildBayarLagiFilteredCards({required String tipeLayanan}) {
+    return ValueListenableBuilder<List<Map<String, String>>>(
+      valueListenable: WalletService.plnBayarLagiNotifier,
+      builder: (context, items, _) {
+        final filtered = items
+            .where((item) => item['tipeLayanan'] == tipeLayanan)
+            .toList();
+        if (filtered.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Column(
+          children: filtered.take(2).map((item) {
+            final idpel = item['idpel'] ?? '';
+            final label = item['label'] ?? '';
+            return Padding(
+              padding: const EdgeInsets.only(left: 46, right: 46, bottom: 10),
+              child: InkWell(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  setState(() {
+                    _meterController.text = idpel;
+                  });
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEDDF4),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x14000000),
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      _buildPlnExactLogo(width: 32, height: 41, radius: 5),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              idpel,
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF2B1732),
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              label,
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF2B1732),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
     );
   }
 
@@ -4654,6 +4826,10 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                         }
                                       },
                                       keyboardType: TextInputType.number,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                        LengthLimitingTextInputFormatter(12),
+                                      ],
                                       style: GoogleFonts.robotoSlab(
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
@@ -4809,67 +4985,8 @@ class _ListrikScreenState extends State<ListrikScreen> {
                         ),
                       ),
 
-                      // Card Bayar Lagi (PLN Token LISA ARUNIA - Persis Desain Figma Node 551-256)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 46),
-                        child: InkWell(
-                          onTap: () {
-                            setState(() {
-                              _meterController.text = '45994543223';
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEEDDF4),
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x14000000),
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                _buildPlnExactLogo(
-                                    width: 32, height: 41, radius: 5),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '45994543223',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF2B1732),
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        'PLN Token . LISA ARUNIA',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF2B1732),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                      // Card Bayar Lagi (Filtered Otomatis Token vs Tagihan)
+                      _buildBayarLagiFilteredCards(tipeLayanan: 'PRABAYAR'),
 
                       const SizedBox(height: 18),
 
@@ -4891,38 +5008,37 @@ class _ListrikScreenState extends State<ListrikScreen> {
                             final item = _denominations[index];
                             final isSelected =
                                 _selectedNominal == item['nominal'];
-                            final hasMeterNumber =
-                                _meterController.text.trim().isNotEmpty;
+                            final trimmedMeter = _meterController.text.trim();
+                            final hasMeterNumber = trimmedMeter.length >= 11 &&
+                                trimmedMeter.length <= 12;
 
                             return _AnimatedNominalCard(
                               item: item,
                               isSelected: isSelected,
                               isEnabled: hasMeterNumber,
                               onTap: () async {
-                                if (!hasMeterNumber) {
-                                  _showWarningMasukanNomorMeter();
-                                  return;
-                                }
-
                                 setState(() {
                                   _selectedNominal = item['nominal'];
                                 });
-                                await Future.delayed(
-                                    const Duration(milliseconds: 100));
-                                if (!mounted || !context.mounted) return;
-                                final meterNo = _meterController.text.trim();
-                                Navigator.push(
-                                  context,
+                                final navigator = Navigator.of(context);
+                                final inquiry = await _performPlnInquiry(
+                                  idPel: trimmedMeter,
+                                  isTagihan: false,
+                                );
+                                if (inquiry == null || !mounted) return;
+                                navigator.push(
                                   MaterialPageRoute(
                                     builder: (_) => PembayaranListrikScreen(
-                                      meterNumber: meterNo,
-                                      customerName: 'LISA ARUNIA',
+                                      meterNumber: inquiry.idpel,
+                                      customerName: inquiry.namaPelangganMasked,
                                       serviceType: 'PLN Token',
-                                      tarifDaya: 'R1/900',
+                                      tarifDaya: inquiry.tarifDaya,
                                       nominalLabel: item['nominal'],
                                       originalPrice: item['original'],
                                       discountedPrice: item['discount'],
                                       numericPrice: item['numericPrice'],
+                                      checkoutHandler: widget.checkoutHandler,
+                                      statusFetcher: widget.statusFetcher,
                                     ),
                                   ),
                                 );
@@ -4936,70 +5052,22 @@ class _ListrikScreenState extends State<ListrikScreen> {
                       // ==========================================
                       // BODY UNTUK TAGIHAN LISTRIK (PERSIS FOTO 2)
                       // ==========================================
-                      const SizedBox(height: 18),
-
-                      // Card Saved PLN Token LISA ARUNIA (Persis Desain Figma Node 283-208)
+                      const SizedBox(height: 8),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 46),
-                        child: InkWell(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            setState(() {
-                              _meterController.text = '45994543223';
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEEDDF4),
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x14000000),
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                _buildPlnExactLogo(
-                                    width: 32, height: 41, radius: 5),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '45994543223',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF2B1732),
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        'PLN Token . LISA ARUNIA',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF2B1732),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 8),
+                        child: Text(
+                          'Bayar lagi',
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF1C0823),
                           ),
                         ),
                       ),
+
+                      // Card Saved PLN Tagihan (Filtered Otomatis ke PASCABAYAR)
+                      _buildBayarLagiFilteredCards(tipeLayanan: 'PASCABAYAR'),
                     ],
                   ],
                 ),
@@ -5032,7 +5100,222 @@ class _ListrikScreenState extends State<ListrikScreen> {
 // ==========================================
 // SCREEN 2 TAGIHAN: KONFIRMASI PEMBAYARAN (Node 1348-1988 / Foto 3)
 // ==========================================
-class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
+typedef PlnCheckoutHandler = Future<PlnCheckoutResult> Function({
+  required String idpel,
+  required String tipeLayanan,
+  int? nominal,
+  String? paymentMethod,
+  String? channel,
+});
+
+Future<void> _launchPlnPaymentFlow(
+  BuildContext context, {
+  required String idpel,
+  required String customerNameMasked,
+  required String tarifDaya,
+  required bool isTagihan,
+  required int numericBasePrice,
+  required String nominalFormatted,
+  required String selectedPaymentMethod,
+  required String selectedBank,
+  required String selectedEwallet,
+  String periode = 'SEP/26',
+  String totalLembar = '1',
+  PlnCheckoutHandler? checkoutHandler,
+  Future<PlnStatusResult?> Function(String orderId)? statusFetcher,
+}) async {
+  final adminFee = _xemaAdminFeeForMethod(selectedPaymentMethod);
+  final totalAmount = numericBasePrice + adminFee;
+  final formattedTotal = 'Rp ${WalletService.formatRupiah(totalAmount)}';
+  final paymentMethodDisplay = _xemaPaymentMethodDisplay(
+    selectedPaymentMethod,
+    selectedBank,
+    selectedEwallet,
+  );
+  final channel = _xemaPaymentChannel(
+    selectedPaymentMethod,
+    selectedBank,
+    selectedEwallet,
+  );
+  final tipeLayanan = isTagihan ? 'PASCABAYAR' : 'PRABAYAR';
+
+  if (selectedPaymentMethod == 'wallet') {
+    if (totalAmount > 0 && WalletService.saldo < totalAmount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saldo Xema Wallet tidak mencukupi. Silakan Top Up atau pilih Transfer Bank / E-Wallet.',
+            style: GoogleFonts.poppins(fontSize: 13),
+          ),
+          backgroundColor: const Color(0xFFC62828),
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PinPlnScreen(
+          meterNumber: idpel,
+          customerName: customerNameMasked,
+          tarifDaya: tarifDaya,
+          nominalFormatted: nominalFormatted,
+          totalFormatted: formattedTotal,
+          numericNominal: numericBasePrice,
+          adminFee: adminFee,
+          paymentMethod: paymentMethodDisplay,
+          channel: channel,
+          isTagihan: isTagihan,
+          idPel: idpel,
+          periode: periode,
+          totalLembar: totalLembar,
+          checkoutHandler: checkoutHandler,
+          statusFetcher: statusFetcher,
+        ),
+      ),
+    );
+    return;
+  }
+
+  // Transfer Bank / E-Wallet -> Buat order PENDING lalu masuk layar Menunggu Pembayaran
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE2C8EF)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 30,
+                height: 30,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: Color(0xFFCA31FF),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Menyiapkan kode pembayaran...',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.robotoSlab(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF3B0054),
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  PlnCheckoutResult checkout;
+  try {
+    checkout = await (checkoutHandler?.call(
+          idpel: idpel,
+          tipeLayanan: tipeLayanan,
+          nominal: isTagihan ? null : numericBasePrice,
+          paymentMethod: paymentMethodDisplay,
+          channel: channel,
+        ) ??
+        ApiService.plnCheckout(
+          idpel: idpel,
+          tipeLayanan: tipeLayanan,
+          nominal: isTagihan ? null : numericBasePrice,
+          paymentMethod: paymentMethodDisplay,
+          channel: channel,
+        ));
+  } finally {
+    if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+
+  if (!context.mounted) return;
+  if (!checkout.success) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          checkout.errorMessage ?? 'Gagal menyiapkan pembayaran PLN.',
+          style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFF52086B),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+    return;
+  }
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => BankPaymentInstructionScreen(
+        transactionType: 'pln',
+        title: isTagihan ? 'Tagihan Listrik PLN' : 'Token Listrik PLN',
+        targetNumber: idpel,
+        providerName: 'PLN',
+        paymentMethodLabel: paymentMethodDisplay,
+        channelCode: channel,
+        baseAmount: numericBasePrice,
+        adminFee: adminFee,
+        initialOrderId: checkout.orderId,
+        initialReferenceNo: checkout.nomorReferensi,
+        plnStatusChecker: statusFetcher,
+        onPlnSettled: (_) {
+          WalletService.recordPlnBayarLagi(
+            idpel: idpel,
+            tipeLayanan: tipeLayanan,
+            label: isTagihan
+                ? 'PLN Tagihan . $customerNameMasked'
+                : 'PLN Token . $customerNameMasked',
+          );
+        },
+        settledReceiptBuilder: (_, settled) => BuktiTransaksiScreen(
+          meterNumber: idpel,
+          customerName: customerNameMasked,
+          nominalFormatted: nominalFormatted,
+          totalFormatted: formattedTotal,
+          isTagihan: isTagihan,
+          idPel: idpel,
+          totalLembar: totalLembar,
+          periode: periode,
+          nomorReferensi: settled?.nomorReferensi ?? checkout.nomorReferensi,
+          tokenStroom: settled?.tokenStroom ?? checkout.tokenStroom,
+          adminBank: adminFee,
+        ),
+        successReceiptBuilder: (_) => BuktiTransaksiScreen(
+          meterNumber: idpel,
+          customerName: customerNameMasked,
+          nominalFormatted: nominalFormatted,
+          totalFormatted: formattedTotal,
+          isTagihan: isTagihan,
+          idPel: idpel,
+          totalLembar: totalLembar,
+          periode: periode,
+          nomorReferensi: checkout.nomorReferensi,
+          tokenStroom: checkout.tokenStroom,
+          adminBank: adminFee,
+        ),
+      ),
+    ),
+  );
+}
+
+class KonfirmasiPembayaranTagihanScreen extends StatefulWidget {
   final String idPel;
   final String namaPelanggan;
   final String tarifDaya;
@@ -5040,17 +5323,34 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
   final String periode;
   final String jumlahTagihanFormatted;
   final int numericPrice;
+  final int adminBank;
+  final PlnCheckoutHandler? checkoutHandler;
+  final Future<PlnStatusResult?> Function(String orderId)? statusFetcher;
 
   const KonfirmasiPembayaranTagihanScreen({
     super.key,
-    this.idPel = '1718800221359',
+    this.idPel = '171880022135',
     this.namaPelanggan = 'LISA ARUNIAH',
     this.tarifDaya = 'R1 / 900 VA',
     this.totalLembar = '1',
     this.periode = 'SEP/26',
     this.jumlahTagihanFormatted = 'Rp 300.000',
     this.numericPrice = 300000,
+    this.adminBank = 1500,
+    this.checkoutHandler,
+    this.statusFetcher,
   });
+
+  @override
+  State<KonfirmasiPembayaranTagihanScreen> createState() =>
+      _KonfirmasiPembayaranTagihanScreenState();
+}
+
+class _KonfirmasiPembayaranTagihanScreenState
+    extends State<KonfirmasiPembayaranTagihanScreen> {
+  String _selectedPaymentMethod = 'wallet';
+  String _selectedBank = 'bca';
+  String _selectedEwallet = 'gopay';
 
   static Widget _buildTagihanRow(String label, String value,
       {bool isBold = false, double fontSize = 15}) {
@@ -5079,6 +5379,14 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final maskedName = widget.namaPelanggan.contains('*')
+        ? widget.namaPelanggan
+        : WalletService.maskCustomerName(widget.namaPelanggan);
+    final int currentAdmin = _xemaAdminFeeForMethod(_selectedPaymentMethod);
+    final int totalWithAdmin = widget.numericPrice + currentAdmin;
+    final String formattedTotal =
+        'Rp ${WalletService.formatRupiah(totalWithAdmin)}';
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -5100,49 +5408,70 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
         centerTitle: false,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 42, 16, 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF0F0F0),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFD0D0D0), width: 1.0),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x28000000),
-                blurRadius: 12,
-                spreadRadius: 1,
-                offset: Offset(0, 4),
+        padding: const EdgeInsets.fromLTRB(16, 26, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F0F0),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFD0D0D0), width: 1.0),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x28000000),
+                    blurRadius: 12,
+                    spreadRadius: 1,
+                    offset: Offset(0, 4),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Detail Tagihan',
-                style: GoogleFonts.robotoSlab(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF1C0823),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Detail Tagihan',
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1C0823),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTagihanRow('Nama layanan', 'PLN'),
+                  const SizedBox(height: 14),
+                  _buildTagihanRow('IDPEL', widget.idPel),
+                  const SizedBox(height: 14),
+                  _buildTagihanRow('NAMA', maskedName),
+                  const SizedBox(height: 14),
+                  _buildTagihanRow('TOTAL LEMBAR TAGIHAN', widget.totalLembar),
+                  const SizedBox(height: 14),
+                  _buildTagihanRow('BLN/TH', widget.periode),
+                  const SizedBox(height: 14),
+                  _buildTagihanRow(
+                    'ADMIN BANK',
+                    'Rp${WalletService.formatRupiah(currentAdmin)}',
+                  ),
+                  const SizedBox(height: 22),
+                  _buildTagihanRow('JLH Tagihan', formattedTotal,
+                      isBold: true, fontSize: 15),
+                ],
               ),
-              const SizedBox(height: 16),
-              _buildTagihanRow('Nama layanan', 'PLN'),
-              const SizedBox(height: 14),
-              _buildTagihanRow('IDPEL', idPel),
-              const SizedBox(height: 14),
-              _buildTagihanRow('NAMA', namaPelanggan),
-              const SizedBox(height: 14),
-              _buildTagihanRow('TOTAL LEMBAR TAGIHAN', totalLembar),
-              const SizedBox(height: 14),
-              _buildTagihanRow('BLN/TH', periode),
-              const SizedBox(height: 22),
-              _buildTagihanRow('JLH Tagihan', jumlahTagihanFormatted,
-                  isBold: true, fontSize: 15),
-            ],
-          ),
+            ),
+            const SizedBox(height: 22),
+            _XemaPaymentMethodSelector(
+              selectedPaymentMethod: _selectedPaymentMethod,
+              selectedBank: _selectedBank,
+              selectedEwallet: _selectedEwallet,
+              titleFontSize: 18,
+              onMethodChanged: (val) =>
+                  setState(() => _selectedPaymentMethod = val),
+              onBankChanged: (val) => setState(() => _selectedBank = val),
+              onEwalletChanged: (val) => setState(() => _selectedEwallet = val),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: Container(
@@ -5199,12 +5528,15 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
                                 color: const Color(0xFF000000),
                               ),
                             ),
-                            Text(
-                              'Rp 76.565.000,00',
-                              style: GoogleFonts.robotoSlab(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1C0823),
+                            ValueListenableBuilder<double>(
+                              valueListenable: WalletService.saldoNotifier,
+                              builder: (_, __, ___) => Text(
+                                'Rp ${WalletService.formattedSaldo}',
+                                style: GoogleFonts.robotoSlab(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF1C0823),
+                                ),
                               ),
                             ),
                           ],
@@ -5229,35 +5561,22 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: () {
-                    final totalVal = int.tryParse(
-                            jumlahTagihanFormatted.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                        0;
-                    if (totalVal > 0 && WalletService.saldo < totalVal) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Saldo Xema Wallet tidak mencukupi.'),
-                          backgroundColor: Color(0xFFC62828),
-                        ),
-                      );
-                      return;
-                    }
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PinPlnScreen(
-                          meterNumber: idPel,
-                          customerName: namaPelanggan,
-                          nominalFormatted: jumlahTagihanFormatted,
-                          totalFormatted: jumlahTagihanFormatted,
-                          isTagihan: true,
-                          idPel: idPel,
-                          periode: periode,
-                          totalLembar: totalLembar,
-                        ),
-                      ),
-                    );
-                  },
+                  onPressed: () => _launchPlnPaymentFlow(
+                    context,
+                    idpel: widget.idPel,
+                    customerNameMasked: maskedName,
+                    tarifDaya: widget.tarifDaya,
+                    isTagihan: true,
+                    numericBasePrice: widget.numericPrice,
+                    nominalFormatted: widget.jumlahTagihanFormatted,
+                    selectedPaymentMethod: _selectedPaymentMethod,
+                    selectedBank: _selectedBank,
+                    selectedEwallet: _selectedEwallet,
+                    periode: widget.periode,
+                    totalLembar: widget.totalLembar,
+                    checkoutHandler: widget.checkoutHandler,
+                    statusFetcher: widget.statusFetcher,
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFCA31FF),
                     shape: RoundedRectangleBorder(
@@ -5280,7 +5599,7 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            jumlahTagihanFormatted,
+                            formattedTotal,
                             style: GoogleFonts.robotoSlab(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
@@ -5311,7 +5630,7 @@ class KonfirmasiPembayaranTagihanScreen extends StatelessWidget {
 // ==========================================
 // SCREEN 2: PEMBAYARAN LISTRIK (Node 185:39 / 205:95 / 205:91 / 211:1077)
 // ==========================================
-class PembayaranListrikScreen extends StatelessWidget {
+class PembayaranListrikScreen extends StatefulWidget {
   final String meterNumber;
   final String customerName;
   final String serviceType;
@@ -5320,6 +5639,8 @@ class PembayaranListrikScreen extends StatelessWidget {
   final String originalPrice;
   final String discountedPrice;
   final int numericPrice;
+  final PlnCheckoutHandler? checkoutHandler;
+  final Future<PlnStatusResult?> Function(String orderId)? statusFetcher;
 
   const PembayaranListrikScreen({
     super.key,
@@ -5331,7 +5652,19 @@ class PembayaranListrikScreen extends StatelessWidget {
     required this.originalPrice,
     required this.discountedPrice,
     required this.numericPrice,
+    this.checkoutHandler,
+    this.statusFetcher,
   });
+
+  @override
+  State<PembayaranListrikScreen> createState() =>
+      _PembayaranListrikScreenState();
+}
+
+class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
+  String _selectedPaymentMethod = 'wallet';
+  String _selectedBank = 'bca';
+  String _selectedEwallet = 'gopay';
 
   static Widget _buildDetailRow(String label, String value) {
     return Row(
@@ -5359,10 +5692,15 @@ class PembayaranListrikScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const int adminFee = 1500;
-    final int totalPrice = numericPrice + adminFee;
+    final int adminFee = _xemaAdminFeeForMethod(_selectedPaymentMethod);
+    final int totalPrice = widget.numericPrice + adminFee;
     final String formattedTotal =
-        'Rp ${totalPrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+        'Rp ${WalletService.formatRupiah(totalPrice)}';
+    final maskedName = widget.customerName.isEmpty
+        ? 'L*************'
+        : (widget.customerName.contains('*')
+            ? widget.customerName
+            : WalletService.maskCustomerName(widget.customerName));
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -5421,11 +5759,11 @@ class PembayaranListrikScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        _buildDetailRow('Nama layanan', serviceType),
+                        _buildDetailRow('Nama layanan', widget.serviceType),
                         const SizedBox(height: 10),
-                        _buildDetailRow('NAMA', 'L*************'),
+                        _buildDetailRow('NAMA', maskedName),
                         const SizedBox(height: 10),
-                        _buildDetailRow('TARIF/DAYA', tarifDaya),
+                        _buildDetailRow('TARIF/DAYA', widget.tarifDaya),
                       ],
                     ),
                   ),
@@ -5475,9 +5813,9 @@ class PembayaranListrikScreen extends StatelessWidget {
                             ),
                             Row(
                               children: [
-                                if (originalPrice.isNotEmpty) ...[
+                                if (widget.originalPrice.isNotEmpty) ...[
                                   Text(
-                                    originalPrice,
+                                    widget.originalPrice,
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 14,
                                       color: const Color(0xFF9C9C9C),
@@ -5487,7 +5825,7 @@ class PembayaranListrikScreen extends StatelessWidget {
                                   const SizedBox(width: 6),
                                 ],
                                 Text(
-                                  discountedPrice,
+                                  widget.discountedPrice,
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
@@ -5500,7 +5838,10 @@ class PembayaranListrikScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         // ADMIN BANK ROW
-                        _buildDetailRow('ADMIN BANK', 'Rp1.500'),
+                        _buildDetailRow(
+                          'ADMIN BANK',
+                          'Rp${WalletService.formatRupiah(adminFee)}',
+                        ),
                         const SizedBox(height: 12),
                         // ASURANSI ROW
                         Row(
@@ -5583,6 +5924,19 @@ class PembayaranListrikScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 22),
+                  _XemaPaymentMethodSelector(
+                    selectedPaymentMethod: _selectedPaymentMethod,
+                    selectedBank: _selectedBank,
+                    selectedEwallet: _selectedEwallet,
+                    titleFontSize: 18,
+                    onMethodChanged: (val) =>
+                        setState(() => _selectedPaymentMethod = val),
+                    onBankChanged: (val) =>
+                        setState(() => _selectedBank = val),
+                    onEwalletChanged: (val) =>
+                        setState(() => _selectedEwallet = val),
+                  ),
                 ],
               ),
             ),
@@ -5644,12 +5998,15 @@ class PembayaranListrikScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        'Rp. ${WalletService.formattedSaldo}',
-                        style: GoogleFonts.robotoSlab(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1C0823),
+                      ValueListenableBuilder<double>(
+                        valueListenable: WalletService.saldoNotifier,
+                        builder: (_, __, ___) => Text(
+                          'Rp. ${WalletService.formattedSaldo}',
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF1C0823),
+                          ),
                         ),
                       ),
                     ],
@@ -5657,31 +6014,20 @@ class PembayaranListrikScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   // Row 3: Button Bayar Sesuai Desain Figma
                   InkWell(
-                    onTap: () {
-                      final totalVal = int.tryParse(
-                              formattedTotal.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                          0;
-                      if (totalVal > 0 && WalletService.saldo < totalVal) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Saldo Xema Wallet tidak mencukupi.'),
-                            backgroundColor: Color(0xFFC62828),
-                          ),
-                        );
-                        return;
-                      }
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PinPlnScreen(
-                            meterNumber: meterNumber,
-                            customerName: customerName,
-                            nominalFormatted: discountedPrice,
-                            totalFormatted: formattedTotal,
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: () => _launchPlnPaymentFlow(
+                      context,
+                      idpel: widget.meterNumber,
+                      customerNameMasked: maskedName,
+                      tarifDaya: widget.tarifDaya,
+                      isTagihan: false,
+                      numericBasePrice: widget.numericPrice,
+                      nominalFormatted: widget.discountedPrice,
+                      selectedPaymentMethod: _selectedPaymentMethod,
+                      selectedBank: _selectedBank,
+                      selectedEwallet: _selectedEwallet,
+                      checkoutHandler: widget.checkoutHandler,
+                      statusFetcher: widget.statusFetcher,
+                    ),
                     borderRadius: BorderRadius.circular(28),
                     child: Container(
                       height: 52,
@@ -5741,50 +6087,199 @@ class PembayaranListrikScreen extends StatelessWidget {
 class PinPlnScreen extends StatelessWidget {
   final String meterNumber;
   final String customerName;
+  final String tarifDaya;
   final String nominalFormatted;
   final String totalFormatted;
+  final int? numericNominal;
+  final int adminFee;
+  final String paymentMethod;
+  final String channel;
   final bool isTagihan;
   final String idPel;
   final String periode;
   final String totalLembar;
+  final PlnCheckoutHandler? checkoutHandler;
+  final Future<PlnStatusResult?> Function(String orderId)? statusFetcher;
 
   const PinPlnScreen({
     super.key,
     required this.meterNumber,
     required this.customerName,
+    this.tarifDaya = 'R1/900',
     required this.nominalFormatted,
     required this.totalFormatted,
+    this.numericNominal,
+    this.adminFee = 500,
+    this.paymentMethod = 'Saldo Xema Wallet',
+    this.channel = 'xema',
     this.isTagihan = false,
-    this.idPel = '1718800221359',
+    this.idPel = '171880022135',
     this.periode = 'SEP/26',
     this.totalLembar = '1',
+    this.checkoutHandler,
+    this.statusFetcher,
   });
 
-  void _completePayment(BuildContext context) {
-    final totalAmount =
-        int.tryParse(totalFormatted.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    if (totalAmount > 0) {
-      WalletService.recordLocalAndSyncTransaction(
-        type: 'pln',
-        title: isTagihan ? 'Tagihan Listrik PLN' : 'Token Listrik PLN',
-        targetNumber: meterNumber,
-        paymentMethod: 'Saldo Xema Wallet',
-        totalAmount: totalAmount,
-        adminFee: 2500,
-      );
+  Future<void> _completePayment(BuildContext context) async {
+    final targetIdpel =
+        isTagihan ? (idPel.isNotEmpty ? idPel : meterNumber) : meterNumber;
+    final tipeLayanan = isTagihan ? 'PASCABAYAR' : 'PRABAYAR';
+    final parsedNominal = numericNominal ??
+        ((int.tryParse(nominalFormatted.replaceAll(RegExp(r'[^0-9]'), '')) ??
+            0));
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2C8EF)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: Color(0xFFCA31FF),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Memproses pembayaran PLN...',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.robotoSlab(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF3B0054),
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    PlnCheckoutResult checkout;
+    try {
+      checkout = await (checkoutHandler?.call(
+            idpel: targetIdpel,
+            tipeLayanan: tipeLayanan,
+            nominal: isTagihan ? null : parsedNominal,
+            paymentMethod: paymentMethod,
+            channel: channel,
+          ) ??
+          ApiService.plnCheckout(
+            idpel: targetIdpel,
+            tipeLayanan: tipeLayanan,
+            nominal: isTagihan ? null : parsedNominal,
+            paymentMethod: paymentMethod,
+            channel: channel,
+          ));
+    } finally {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
     }
+
+    if (!context.mounted) return;
+    if (!checkout.success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            checkout.errorMessage ?? 'Gagal memproses transaksi PLN.',
+            style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFF52086B),
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      );
+      return;
+    }
+
+    final maskedName = customerName.contains('*')
+        ? customerName
+        : WalletService.maskCustomerName(customerName);
+
+    if (checkout.status.toUpperCase() == 'SUCCESS') {
+      final paidTotal = checkout.totalBayar > 0
+          ? checkout.totalBayar
+          : (parsedNominal + adminFee);
+      WalletService.recordLocalTransactionOnly(
+        title: isTagihan
+            ? 'Tagihan Listrik PLN\n$targetIdpel'
+            : 'Token Listrik PLN\n$targetIdpel',
+        totalAmount: paidTotal,
+        deductWallet: true,
+      );
+      WalletService.recordPlnBayarLagi(
+        idpel: targetIdpel,
+        tipeLayanan: tipeLayanan,
+        label: isTagihan
+            ? 'PLN Tagihan . $maskedName'
+            : 'PLN Token . $maskedName',
+      );
+      if (ApiService.authToken != null) {
+        unawaited(ApiService.fetchTransactions());
+        unawaited(ApiService.fetchNotifications());
+      }
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BuktiTransaksiScreen(
+            meterNumber: targetIdpel,
+            customerName: maskedName,
+            nominalFormatted: nominalFormatted,
+            totalFormatted: totalFormatted,
+            isTagihan: isTagihan,
+            idPel: targetIdpel,
+            totalLembar: totalLembar,
+            periode: periode,
+            nomorReferensi: checkout.nomorReferensi ?? '45499730898',
+            tokenStroom: checkout.tokenStroom,
+            adminBank: checkout.adminBank,
+          ),
+        ),
+      );
+      return;
+    }
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => BuktiTransaksiScreen(
-          meterNumber: meterNumber,
-          customerName: customerName,
+        builder: (_) => PlnMidtransPaymentScreen(
+          orderId: checkout.orderId,
+          idpel: checkout.idpel.isNotEmpty ? checkout.idpel : targetIdpel,
+          customerNameMasked: maskedName,
+          tarifDaya: tarifDaya,
+          tipeLayanan: tipeLayanan,
+          nominal: checkout.nominal > 0 ? checkout.nominal : parsedNominal,
+          adminBank: checkout.adminBank,
+          totalBayar: checkout.totalBayar > 0
+              ? checkout.totalBayar
+              : (parsedNominal + adminFee),
+          nomorReferensi: checkout.nomorReferensi ?? '45499730898',
+          snapToken: checkout.midtransSnapToken,
+          redirectUrl: checkout.midtransRedirectUrl,
+          periodeTagihan: periode,
+          totalLembar: totalLembar,
           nominalFormatted: nominalFormatted,
           totalFormatted: totalFormatted,
-          isTagihan: isTagihan,
-          idPel: idPel,
-          periode: periode,
-          totalLembar: totalLembar,
+          statusFetcher: statusFetcher,
         ),
       ),
     );
@@ -5811,6 +6306,9 @@ class BuktiTransaksiScreen extends StatelessWidget {
   final String idPel;
   final String totalLembar;
   final String periode;
+  final String? nomorReferensi;
+  final String? tokenStroom;
+  final int adminBank;
 
   const BuktiTransaksiScreen({
     super.key,
@@ -5819,9 +6317,12 @@ class BuktiTransaksiScreen extends StatelessWidget {
     required this.nominalFormatted,
     required this.totalFormatted,
     this.isTagihan = false,
-    this.idPel = '1718800221359',
+    this.idPel = '171880022135',
     this.totalLembar = '1',
     this.periode = 'SEP/26',
+    this.nomorReferensi,
+    this.tokenStroom,
+    this.adminBank = 1500,
   });
 
   static Widget _buildPartyPopper() {
@@ -5852,6 +6353,18 @@ class BuktiTransaksiScreen extends StatelessWidget {
         fit: BoxFit.contain,
       ),
     );
+  }
+
+  static String _formatWibTimestamp() {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    final wib = DateTime.now().toUtc().add(const Duration(hours: 7));
+    final h = wib.hour.toString().padLeft(2, '0');
+    final m = wib.minute.toString().padLeft(2, '0');
+    final s = wib.second.toString().padLeft(2, '0');
+    return '${wib.day} ${months[wib.month - 1]} ${wib.year} | $h:$m:$s WIB';
   }
 
   static Widget _buildReceiptRow(String label, String value,
@@ -6092,6 +6605,11 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                                 ? periode
                                                 : 'SEP/26',
                                             fontSize: 13.5),
+                                        const SizedBox(height: 8),
+                                        _buildReceiptRow(
+                                            'ADMIN BANK',
+                                            'Rp ${WalletService.formatRupiah(adminBank)}',
+                                            fontSize: 13.5),
                                         const SizedBox(height: 14),
                                         Row(
                                           mainAxisAlignment:
@@ -6173,7 +6691,12 @@ class BuktiTransaksiScreen extends StatelessWidget {
 
                                   // Detail Referensi, Rekening, Tanggal
                                   _buildReceiptRow(
-                                      'Nomor Referensi', '45499730898'),
+                                    'Nomor Referensi',
+                                    (nomorReferensi != null &&
+                                            nomorReferensi!.isNotEmpty)
+                                        ? nomorReferensi!
+                                        : '45499730898',
+                                  ),
                                   const SizedBox(height: 8),
                                   Row(
                                     mainAxisAlignment:
@@ -6193,9 +6716,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                             CrossAxisAlignment.end,
                                         children: [
                                           Text(
-                                            customerName.isNotEmpty
-                                                ? customerName
-                                                : WalletService.displayUserName,
+                                            WalletService.displayUserName,
                                             style: GoogleFonts.robotoSlab(
                                               fontSize: 13.5,
                                               fontWeight: FontWeight.bold,
@@ -6215,8 +6736,10 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     ],
                                   ),
                                   const SizedBox(height: 8),
-                                  _buildReceiptRow('Tanggal Pembelian',
-                                      '1 Okt 2026 |09:18:67 WIB'),
+                                  _buildReceiptRow(
+                                    'Tanggal Pembelian',
+                                    _formatWibTimestamp(),
+                                  ),
                                 ],
                               ),
                             ),
@@ -6229,53 +6752,69 @@ class BuktiTransaksiScreen extends StatelessWidget {
                             ),
 
                             // SECTION 2: KOTAK TOKEN 20 DIGIT
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDDBAEA),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        children: [
-                                          Text(
-                                            '2055 4421 9034 1801',
-                                            style: TextStyle(
-                                              fontFamily: 'RobotoSlab',
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF570374),
-                                              letterSpacing: 0.8,
-                                            ),
-                                          ),
-                                          SizedBox(height: 2),
-                                          Text(
-                                            '0719',
-                                            style: TextStyle(
-                                              fontFamily: 'RobotoSlab',
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF570374),
-                                              letterSpacing: 0.8,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                            Builder(
+                              builder: (_) {
+                                final fullToken = (tokenStroom != null &&
+                                        tokenStroom!.trim().isNotEmpty)
+                                    ? tokenStroom!.trim()
+                                    : '2055 4421 9034 1801 0719';
+                                final groups = fullToken.split(RegExp(r'\s+'));
+                                final firstLine = groups.length >= 5
+                                    ? groups.take(4).join(' ')
+                                    : fullToken;
+                                final secondLine = groups.length >= 5
+                                    ? groups.skip(4).join(' ')
+                                    : '';
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20, vertical: 12),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDDBAEA),
+                                      borderRadius: BorderRadius.circular(14),
                                     ),
-                                    _CopyTokenButton(
-                                        textToCopy: '2055 4421 9034 1801 0719'),
-                                  ],
-                                ),
-                              ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            children: [
+                                              Text(
+                                                firstLine,
+                                                style: const TextStyle(
+                                                  fontFamily: 'RobotoSlab',
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF570374),
+                                                  letterSpacing: 0.8,
+                                                ),
+                                              ),
+                                              if (secondLine.isNotEmpty) ...[
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  secondLine,
+                                                  style: const TextStyle(
+                                                    fontFamily: 'RobotoSlab',
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Color(0xFF570374),
+                                                    letterSpacing: 0.8,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                        _CopyTokenButton(textToCopy: fullToken),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
 
                             // SECTION 3: DETAIL NO METER, IDPEL, NOMINAL, ADMIN BANK
@@ -6285,14 +6824,20 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                 children: [
                                   _buildReceiptRow('NO METER', effectiveMeter),
                                   const SizedBox(height: 8),
-                                  _buildReceiptRow('IDPEL', '1718800221359'),
+                                  _buildReceiptRow(
+                                    'IDPEL',
+                                    idPel.isNotEmpty ? idPel : effectiveMeter,
+                                  ),
                                   const SizedBox(height: 12),
                                   const Divider(
                                       color: Color(0xFFE2C8EF), thickness: 1),
                                   const SizedBox(height: 10),
                                   _buildReceiptRow('NOMINAL', effectiveNominal),
                                   const SizedBox(height: 8),
-                                  _buildReceiptRow('ADMIN BANK', 'Rp 1.500'),
+                                  _buildReceiptRow(
+                                    'ADMIN BANK',
+                                    'Rp ${WalletService.formatRupiah(adminBank)}',
+                                  ),
                                 ],
                               ),
                             ),
@@ -6359,6 +6904,32 @@ class BuktiTransaksiScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _InlineInvalidPhoneHint extends StatelessWidget {
+  final String phone;
+
+  const _InlineInvalidPhoneHint({required this.phone});
+
+  @override
+  Widget build(BuildContext context) {
+    final digits = WalletService.normalizePhoneDigits(phone);
+    final spec = WalletService.operatorSpecForPhone(digits);
+    final showInvalid =
+        digits.length >= 4 && (spec == null || digits.length > spec.maxDigits);
+    if (!showInvalid) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, left: 4),
+      child: Text(
+        'Nomor tidak valid',
+        style: GoogleFonts.robotoSlab(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: const Color(0xFFC62828),
+        ),
       ),
     );
   }

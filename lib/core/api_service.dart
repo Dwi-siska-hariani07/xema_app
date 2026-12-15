@@ -117,7 +117,12 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-        final rows = decoded['data'] as List<dynamic>? ?? [];
+        final rawRows = decoded['data'] as List<dynamic>? ?? [];
+        final rows = rawRows.where((row) {
+          final map = row as Map<String, dynamic>;
+          final status = (map['status'] ?? 'success').toString().toLowerCase();
+          return status == 'success';
+        }).toList();
         final adminTxCount = rows.where((row) {
           final map = row as Map<String, dynamic>;
           final type = (map['type'] ?? '').toString();
@@ -196,6 +201,29 @@ class ApiService {
       }
     } catch (e) {
       debugPrint('ApiService submitTransaction fallback: $e');
+    }
+    return null;
+  }
+
+  /// Mengecek status pembayaran transaksi di backend (pending / success / failed).
+  static Future<String?> fetchTransactionStatus(int transactionId) async {
+    if (authToken == null) return null;
+
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/transactions/$transactionId/status'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        final tx = decoded['transaction'] as Map<String, dynamic>?;
+        return tx?['status']?.toString().toLowerCase();
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchTransactionStatus error: $e');
     }
     return null;
   }
@@ -413,12 +441,6 @@ class ApiService {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final rows = decoded['data'] as List<dynamic>? ?? [];
-        final adminTxCount = rows.where((row) {
-          final map = row as Map<String, dynamic>;
-          final type = (map['type'] ?? '').toString();
-          return type == 'ewallet' || type == 'transfer';
-        }).length;
-        WalletService.usedFreeAdminCountNotifier.value = adminTxCount;
         if (rows.isEmpty) return;
 
         final list = rows.map<Map<String, dynamic>>((row) {
@@ -437,4 +459,234 @@ class ApiService {
       debugPrint('ApiService fetchNotifications error: $e');
     }
   }
+
+  /// Inquiry tagihan atau token PLN ke backend (`POST /api/pln/inquiry`).
+  static Future<PlnInquiryResult> plnInquiry({
+    required String idpel,
+    required String tipeLayanan,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/pln/inquiry'),
+            headers: _headers(),
+            body: jsonEncode({
+              'idpel': idpel,
+              'tipe_layanan': tipeLayanan,
+            }),
+          )
+          .timeout(const Duration(seconds: 6));
+
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && decoded['data'] is Map<String, dynamic>) {
+        final data = decoded['data'] as Map<String, dynamic>;
+        return PlnInquiryResult(
+          success: true,
+          idpel: (data['idpel'] ?? idpel).toString(),
+          namaPelangganMasked: (data['nama_pelanggan_masked'] ?? '').toString(),
+          tarifDaya: (data['tarif_daya'] ?? 'R1/900').toString(),
+          tipeLayanan: (data['tipe_layanan'] ?? tipeLayanan).toString(),
+          periodeTagihan: data['periode_tagihan']?.toString(),
+          jumlahLembar: (data['jumlah_lembar'] as num? ?? 0).toInt(),
+          nominalTagihan: (data['nominal_tagihan'] as num? ?? 0).toInt(),
+          denda: (data['denda'] as num? ?? 0).toInt(),
+          adminBank: (data['admin_bank'] as num? ?? 1500).toInt(),
+          totalBayar: (data['total_bayar'] as num? ?? 0).toInt(),
+        );
+      }
+
+      return PlnInquiryResult(
+        success: false,
+        idpel: idpel,
+        tipeLayanan: tipeLayanan,
+        errorCode: decoded['code']?.toString(),
+        errorMessage: decoded['message']?.toString() ??
+            'Gagal melakukan inquiry PLN (${response.statusCode}).',
+      );
+    } catch (e) {
+      debugPrint('ApiService plnInquiry error: $e');
+      return PlnInquiryResult(
+        success: false,
+        idpel: idpel,
+        tipeLayanan: tipeLayanan,
+        errorCode: 'NETWORK_ERROR',
+        errorMessage:
+            'Tidak dapat terhubung ke server PLN. Pastikan backend Laravel sedang berjalan.',
+      );
+    }
+  }
+
+  /// Membuat transaksi PLN (`POST /api/pln/checkout`).
+  static Future<PlnCheckoutResult> plnCheckout({
+    required String idpel,
+    required String tipeLayanan,
+    int? nominal,
+    String? paymentMethod,
+    String? channel,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/pln/checkout'),
+            headers: _headers(authenticated: authToken != null),
+            body: jsonEncode({
+              'idpel': idpel,
+              'tipe_layanan': tipeLayanan,
+              if (nominal != null) 'nominal': nominal,
+              if (paymentMethod != null) 'payment_method': paymentMethod,
+              if (channel != null) 'channel': channel,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          decoded['transaction'] is Map<String, dynamic>) {
+        final tx = decoded['transaction'] as Map<String, dynamic>;
+        return PlnCheckoutResult(
+          success: true,
+          orderId: (tx['order_id'] ?? '').toString(),
+          idpel: (tx['idpel'] ?? idpel).toString(),
+          tipeLayanan: (tx['tipe_layanan'] ?? tipeLayanan).toString(),
+          nominal: (tx['nominal'] as num? ?? 0).toInt(),
+          adminBank: (tx['admin_bank'] as num? ?? 1500).toInt(),
+          totalBayar: (tx['total_bayar'] as num? ?? 0).toInt(),
+          status: (tx['status'] ?? 'PENDING').toString(),
+          tokenStroom: tx['token_stroom']?.toString(),
+          nomorReferensi: tx['nomor_referensi']?.toString(),
+          midtransSnapToken: tx['midtrans_snap_token']?.toString(),
+          midtransRedirectUrl: tx['midtrans_redirect_url']?.toString(),
+        );
+      }
+
+      return PlnCheckoutResult(
+        success: false,
+        errorMessage: decoded['message']?.toString() ??
+            'Checkout PLN gagal (${response.statusCode}).',
+      );
+    } catch (e) {
+      debugPrint('ApiService plnCheckout error: $e');
+      return const PlnCheckoutResult(
+        success: false,
+        errorMessage:
+            'Gagal terhubung ke server checkout PLN. Periksa koneksi backend.',
+      );
+    }
+  }
+
+  /// Mengecek status transaksi PLN (`GET /api/pln/transactions/{orderId}/status`).
+  static Future<PlnStatusResult?> plnTransactionStatus(String orderId) async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/pln/transactions/$orderId/status'),
+            headers: _headers(authenticated: authToken != null),
+          )
+          .timeout(const Duration(seconds: 6));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        final tx = decoded['transaction'] as Map<String, dynamic>?;
+        if (tx != null) {
+          return PlnStatusResult(
+            orderId: (tx['order_id'] ?? orderId).toString(),
+            status: (tx['status'] ?? 'PENDING').toString().toUpperCase(),
+            tokenStroom: tx['token_stroom']?.toString(),
+            nomorReferensi: tx['nomor_referensi']?.toString(),
+            nominal: (tx['nominal'] as num? ?? 0).toInt(),
+            adminBank: (tx['admin_bank'] as num? ?? 1500).toInt(),
+            totalBayar: (tx['total_bayar'] as num? ?? 0).toInt(),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('ApiService plnTransactionStatus error: $e');
+    }
+    return null;
+  }
+}
+
+class PlnInquiryResult {
+  final bool success;
+  final String idpel;
+  final String namaPelangganMasked;
+  final String tarifDaya;
+  final String tipeLayanan;
+  final String? periodeTagihan;
+  final int jumlahLembar;
+  final int nominalTagihan;
+  final int denda;
+  final int adminBank;
+  final int totalBayar;
+  final String? errorCode;
+  final String? errorMessage;
+
+  const PlnInquiryResult({
+    required this.success,
+    required this.idpel,
+    this.namaPelangganMasked = '',
+    this.tarifDaya = 'R1/900',
+    required this.tipeLayanan,
+    this.periodeTagihan,
+    this.jumlahLembar = 0,
+    this.nominalTagihan = 0,
+    this.denda = 0,
+    this.adminBank = 1500,
+    this.totalBayar = 0,
+    this.errorCode,
+    this.errorMessage,
+  });
+}
+
+class PlnCheckoutResult {
+  final bool success;
+  final String orderId;
+  final String idpel;
+  final String tipeLayanan;
+  final int nominal;
+  final int adminBank;
+  final int totalBayar;
+  final String status;
+  final String? tokenStroom;
+  final String? nomorReferensi;
+  final String? midtransSnapToken;
+  final String? midtransRedirectUrl;
+  final String? errorMessage;
+
+  const PlnCheckoutResult({
+    required this.success,
+    this.orderId = '',
+    this.idpel = '',
+    this.tipeLayanan = '',
+    this.nominal = 0,
+    this.adminBank = 1500,
+    this.totalBayar = 0,
+    this.status = 'PENDING',
+    this.tokenStroom,
+    this.nomorReferensi,
+    this.midtransSnapToken,
+    this.midtransRedirectUrl,
+    this.errorMessage,
+  });
+}
+
+class PlnStatusResult {
+  final String orderId;
+  final String status;
+  final String? tokenStroom;
+  final String? nomorReferensi;
+  final int nominal;
+  final int adminBank;
+  final int totalBayar;
+
+  const PlnStatusResult({
+    required this.orderId,
+    required this.status,
+    this.tokenStroom,
+    this.nomorReferensi,
+    this.nominal = 0,
+    this.adminBank = 1500,
+    this.totalBayar = 0,
+  });
 }

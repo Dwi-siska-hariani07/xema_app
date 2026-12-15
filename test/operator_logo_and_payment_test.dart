@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xema_app/core/bank_payment_screen.dart';
+import 'package:xema_app/core/wallet_service.dart';
 import 'package:xema_app/ppob_screen.dart';
 
 void main() {
@@ -228,12 +229,17 @@ void main() {
       expect(find.text('08123456789'), findsNWidgets(2));
       expect(find.text('Saldo Xema Wallet'), findsOneWidget);
       expect(find.text('Transfer Bank'), findsOneWidget);
+      // Default: Saldo Xema Wallet -> Admin Rp 500 -> Total Rp 12.000
+      expect(find.text('Rp 500'), findsOneWidget);
+      expect(find.text('Rp 12.000'), findsNWidgets(2));
 
-      // Scroll to Transfer Bank and select it
+      // Scroll to Transfer Bank and select it -> Admin Rp 1.500 -> Total Rp 13.000
       await tester.ensureVisible(find.text('Transfer Bank'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Transfer Bank'));
       await tester.pumpAndSettle();
+      expect(find.text('Rp 1.500'), findsOneWidget);
+      expect(find.text('Rp 13.000'), findsNWidgets(2));
 
       // Bank options appear
       await tester.ensureVisible(find.text('Bank BCA'));
@@ -250,18 +256,21 @@ void main() {
       await tester.tap(find.text('Bank Mandiri'));
       await tester.pumpAndSettle();
 
-      // Switch back to Saldo Xema Wallet
+      // Switch back to Saldo Xema Wallet -> Admin Rp 500
       await tester.ensureVisible(find.text('Saldo Xema Wallet'));
       await tester.tap(find.text('Saldo Xema Wallet'));
       await tester.pumpAndSettle();
+      expect(find.text('Rp 500'), findsOneWidget);
 
       // Bank options should no longer be visible
       expect(find.text('Bank Mandiri'), findsNothing);
 
-      // Select E-Wallet
+      // Select E-Wallet -> Admin Rp 1.000 -> Total Rp 12.500
       await tester.ensureVisible(find.text('E-Wallet & Uang Elektronik'));
       await tester.tap(find.text('E-Wallet & Uang Elektronik'));
       await tester.pumpAndSettle();
+      expect(find.text('Rp 1.000'), findsOneWidget);
+      expect(find.text('Rp 12.500'), findsNWidgets(2));
 
       // E-Wallet options appear
       expect(find.text('GoPay'), findsOneWidget);
@@ -274,7 +283,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Transfers chosen bank method to BankPaymentInstructionScreen VA and BuktiTransaksiPulsaScreen', (WidgetTester tester) async {
+    testWidgets('Transfers chosen bank method to Menunggu Pembayaran screen without Midtrans UI clutter', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: PulsaKonfirmasiScreen(
@@ -304,26 +313,21 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Navigated to BankPaymentInstructionScreen with Mandiri VA code
+      // Navigated to BankPaymentInstructionScreen with clean Menunggu Pembayaran UI
       expect(find.byType(BankPaymentInstructionScreen), findsOneWidget);
       final bankScreen = tester.widget<BankPaymentInstructionScreen>(
         find.byType(BankPaymentInstructionScreen),
       );
       expect(bankScreen.paymentMethodLabel, 'Transfer Bank Mandiri');
-      expect(find.text('Nomor Virtual Account / Kode Bayar'), findsOneWidget);
-
-      // Confirm transfer to navigate to BuktiTransaksiPulsaScreen
-      await tester.ensureVisible(find.text('Saya Sudah Transfer / Konfirmasi'));
-      await tester.tap(find.text('Saya Sudah Transfer / Konfirmasi'));
-      await tester.pumpAndSettle();
-
-      // On BuktiTransaksiPulsaScreen, verify receipt shows "Transfer Bank Mandiri"
-      expect(find.byType(BuktiTransaksiPulsaScreen), findsOneWidget);
-      expect(find.text('Transfer Bank Mandiri'), findsOneWidget);
-      expect(find.text('Pulsa Telkomsel 10.000'), findsOneWidget);
+      expect(bankScreen.adminFee, 1500);
+      expect(find.text('Menunggu Pembayaran'), findsNWidgets(2));
+      expect(find.text('Nomor Virtual Account'), findsOneWidget);
+      expect(find.text('Buka Halaman Checkout Midtrans'), findsNothing);
+      expect(find.text('Midtrans Sandbox'), findsNothing);
+      expect(find.text('Saya Sudah Transfer / Konfirmasi'), findsNothing);
     });
 
-    testWidgets('Transfers chosen e-wallet method to BankPaymentInstructionScreen and BuktiTransaksiPulsaScreen', (WidgetTester tester) async {
+    testWidgets('Transfers chosen e-wallet method with E-Wallet fee 1000 and auto-completes when backend marks success', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: PulsaKonfirmasiScreen(
@@ -339,7 +343,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Select E-Wallet -> GoPay
+      // Select E-Wallet -> GoPay (Admin fee Rp 1.000)
       await tester.ensureVisible(find.text('E-Wallet & Uang Elektronik'));
       await tester.tap(find.text('E-Wallet & Uang Elektronik'));
       await tester.pumpAndSettle();
@@ -347,6 +351,7 @@ void main() {
       // Tap GoPay
       await tester.tap(find.text('GoPay'));
       await tester.pumpAndSettle();
+      expect(find.text('Rp 1.000'), findsOneWidget);
 
       // Click "Konfirmasi"
       await tester.ensureVisible(find.text('Konfirmasi'));
@@ -354,22 +359,72 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Navigated to BankPaymentInstructionScreen with GoPay
+      // Navigated to BankPaymentInstructionScreen with GoPay clean E-Wallet copy
       expect(find.byType(BankPaymentInstructionScreen), findsOneWidget);
       final bankScreen = tester.widget<BankPaymentInstructionScreen>(
         find.byType(BankPaymentInstructionScreen),
       );
       expect(bankScreen.paymentMethodLabel, 'E-Wallet GoPay');
+      expect(bankScreen.adminFee, 1000);
+      expect(find.text('ID Pembayaran / Referensi'), findsOneWidget);
+      expect(find.text('Kode Pembayaran Bank'), findsNothing);
+      expect(find.text('Buka Halaman Checkout Midtrans'), findsNothing);
+    });
 
-      // Confirm payment to navigate to BuktiTransaksiPulsaScreen
-      await tester.ensureVisible(find.text('Saya Sudah Transfer / Konfirmasi'));
-      await tester.tap(find.text('Saya Sudah Transfer / Konfirmasi'));
+    testWidgets('Polling status transitions automatically from Menunggu Pembayaran to BuktiTransaksiPulsaScreen and Riwayat', (WidgetTester tester) async {
+      WalletService.reset();
+      var pollCalls = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BankPaymentInstructionScreen(
+            transactionType: 'pulsa',
+            title: '10rb',
+            targetNumber: '085189898989',
+            providerName: 'by.U',
+            paymentMethodLabel: 'E-Wallet GoPay',
+            channelCode: 'gopay',
+            baseAmount: 12500,
+            adminFee: 1000,
+            initialTransactionId: 99,
+            pollInterval: const Duration(milliseconds: 150),
+            statusChecker: (_) async {
+              pollCalls++;
+              return pollCalls >= 2 ? 'success' : 'pending';
+            },
+            successReceiptBuilder: (_) => const BuktiTransaksiPulsaScreen(
+              phoneNumber: '085189898989',
+              isKuota: false,
+              title: '10rb',
+              badge: 'Instan',
+              priceFormatted: 'Rp12.500',
+              totalFormatted: 'Rp 13.500',
+              paymentMethod: 'E-Wallet GoPay',
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      expect(find.text('Menunggu Pembayaran'), findsNWidgets(2));
+      expect(find.byType(BuktiTransaksiPulsaScreen), findsNothing);
+
+      // Poll 1 -> still pending
+      await tester.pump(const Duration(milliseconds: 160));
+      await tester.pump();
+      expect(pollCalls, 1);
+      expect(find.byType(BuktiTransaksiPulsaScreen), findsNothing);
+
+      // Poll 2 -> status becomes success -> automatically opens BuktiTransaksiPulsaScreen
+      await tester.pump(const Duration(milliseconds: 160));
       await tester.pumpAndSettle();
-
-      // Verify BuktiTransaksiPulsaScreen
+      expect(pollCalls, 2);
       expect(find.byType(BuktiTransaksiPulsaScreen), findsOneWidget);
       expect(find.text('E-Wallet GoPay'), findsOneWidget);
-      expect(find.text('Pulsa by.u 20.000'), findsOneWidget);
+      expect(
+        WalletService.transactionsNotifier.value.first['items'].first['title'],
+        contains('085189898989'),
+      );
     });
   });
 }

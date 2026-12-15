@@ -49,10 +49,7 @@ class SignUpValidator {
     if (normalized.isEmpty) {
       return 'Nomor HP wajib diisi';
     }
-    if (!RegExp(r'^08[0-9]{8,12}$').hasMatch(normalized)) {
-      return 'Gunakan nomor HP Indonesia yang valid (08xx, 10-14 digit)';
-    }
-    return null;
+    return WalletService.validateProviderPhone(normalized);
   }
 
   static String? validateEmail(String raw) {

@@ -226,6 +226,23 @@ class WalletService {
   static bool isValidIndonesianMobilePrefix(String rawPhone) =>
       operatorSpecForPhone(rawPhone) != null;
 
+  /// Validasi nomor HP terpusat sesuai standar panjang digit per provider Indonesia.
+  /// Mengembalikan `null` jika valid, atau `'Nomor tidak valid'` jika melanggar ketentuan.
+  static String? validateProviderPhone(String rawPhone) {
+    final digits = normalizePhoneDigits(rawPhone);
+    if (digits.isEmpty) {
+      return 'Silakan masukkan nomor handphone terlebih dahulu';
+    }
+    final spec = operatorSpecForPhone(digits);
+    if (spec == null) {
+      return 'Nomor tidak valid';
+    }
+    if (digits.length < spec.minDigits || digits.length > spec.maxDigits) {
+      return 'Nomor tidak valid';
+    }
+    return null;
+  }
+
   /// Mengenali nama pemilik nomor tujuan berdasarkan direktori lokal atau standar provider Indonesia.
   /// Untuk DANA/GoPay/ShopeePay tidak dibatasi harus ada di database selama nomor & panjang digit sesuai provider.
   static String? lookupLocalRecipientName(
@@ -303,6 +320,7 @@ class WalletService {
     failedPinAttemptsNotifier.value = 0;
     isPinBlockedNotifier.value = false;
     usedFreeAdminCountNotifier.value = 0;
+    plnBayarLagiNotifier.value = _defaultPlnBayarLagi();
     transactionsNotifier.value = [
       {
         'month': 'Oktober 2026',
@@ -541,6 +559,57 @@ class WalletService {
       isIncome: true,
     );
     return true;
+  }
+
+  /// Daftar riwayat "Bayar lagi" untuk PLN Token & Tagihan.
+  static final ValueNotifier<List<Map<String, String>>> plnBayarLagiNotifier =
+      ValueNotifier<List<Map<String, String>>>(_defaultPlnBayarLagi());
+
+  static List<Map<String, String>> _defaultPlnBayarLagi() => [
+        {
+          'idpel': '45994543223',
+          'tipeLayanan': 'PRABAYAR',
+          'label': 'PLN Token . LISA ARUNIA',
+        },
+        {
+          'idpel': '171880022135',
+          'tipeLayanan': 'PASCABAYAR',
+          'label': 'PLN Tagihan . LI** AR*****',
+        },
+      ];
+
+  /// Menyamarkan nama pelanggan PLN (contoh: "LISA ARUNIA" -> "LI** AR****").
+  static String maskCustomerName(String rawName) {
+    final words =
+        rawName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return 'X***';
+    return words.map((word) {
+      if (word.length <= 1) return '*';
+      if (word.length <= 2) return '${word[0]}*';
+      final keep = word.length >= 5 ? 2 : 1;
+      final stars = (word.length - keep) < 3 ? 3 : (word.length - keep);
+      return '${word.substring(0, keep)}${'*' * stars}';
+    }).join(' ');
+  }
+
+  /// Menyimpan IDPEL ke daftar "Bayar lagi" PLN sesuai jenis layanan.
+  static void recordPlnBayarLagi({
+    required String idpel,
+    required String tipeLayanan,
+    required String label,
+  }) {
+    final normalizedType = tipeLayanan.toUpperCase();
+    final current = List<Map<String, String>>.from(plnBayarLagiNotifier.value);
+    current.removeWhere(
+      (item) =>
+          item['idpel'] == idpel && item['tipeLayanan'] == normalizedType,
+    );
+    current.insert(0, {
+      'idpel': idpel,
+      'tipeLayanan': normalizedType,
+      'label': label,
+    });
+    plnBayarLagiNotifier.value = current;
   }
 
   /// Membersihkan seluruh sesi pengguna lokal & Firebase saat Log Out.

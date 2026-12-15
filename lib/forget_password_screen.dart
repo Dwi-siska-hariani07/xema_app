@@ -363,6 +363,23 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                   height: 55,
                   child: GestureDetector(
                     onTap: () {
+                      final phoneErr = WalletService.validateProviderPhone(
+                        _phoneController.text,
+                      );
+                      if (phoneErr != null) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                phoneErr,
+                                style: GoogleFonts.poppins(fontSize: 12.5),
+                              ),
+                              backgroundColor: const Color(0xFFC62828),
+                            ),
+                          );
+                        return;
+                      }
                       Navigator.push(
                         context,
                         MaterialPageRoute(
