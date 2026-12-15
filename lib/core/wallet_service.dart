@@ -165,35 +165,53 @@ class WalletService {
     }).join(' ');
   }
 
-  /// Mengenali nama pemilik nomor tujuan dari profil lokal / direktori pengguna DANA & Xema.
-  static String lookupLocalRecipientName(String rawPhone) {
+  /// Validasi prefix 4 digit operator seluler resmi di Indonesia.
+  static bool isValidIndonesianMobilePrefix(String rawPhone) {
+    final digits = normalizePhoneDigits(rawPhone);
+    if (digits.length < 4) return false;
+    final prefix4 = digits.substring(0, 4);
+    const validPrefixes = <String>{
+      // Telkomsel
+      '0811', '0812', '0813', '0821', '0822', '0823', '0851', '0852', '0853',
+      // Indosat Ooredoo
+      '0814', '0815', '0816', '0855', '0856', '0857', '0858',
+      // XL & Axis
+      '0817', '0818', '0819', '0859', '0877', '0878', '0831', '0832', '0833', '0838',
+      // Tri (3)
+      '0895', '0896', '0897', '0898', '0899',
+      // Smartfren
+      '0881', '0882', '0883', '0884', '0885', '0886', '0887', '0888', '0889',
+    };
+    return validPrefixes.contains(prefix4);
+  }
+
+  /// Mengecek nomor tujuan pada direktori lokal/offline (tanpa membuat nama acak jika tidak terdaftar).
+  static String? lookupLocalRecipientName(
+    String rawPhone, {
+    String merchant = 'DANA',
+  }) {
     final normalized = normalizePhoneDigits(rawPhone);
+    if (!isValidIndonesianMobilePrefix(normalized)) return null;
+
     final myNormalized = normalizePhoneDigits(userPhoneNotifier.value);
     if (normalized.isNotEmpty && normalized == myNormalized) {
       return userNameNotifier.value;
     }
-    const knownDirectory = <String, String>{
+
+    if (merchant.toLowerCase() == 'xema') {
+      const xemaLocalAccounts = <String, String>{
+        '085123435656': 'Lisa Arunia',
+      };
+      return xemaLocalAccounts[normalized];
+    }
+
+    const sandboxDirectory = <String, String>{
+      '082273013438': 'Annisa Liandes',
       '085189898989': 'Annisa Liandes',
       '081234567890': 'Rina Putri',
       '085711223344': 'Budi Santoso',
-      '085123435656': 'Lisa Arunia',
-      '082198765432': 'Siska Hariani',
     };
-    if (knownDirectory.containsKey(normalized)) {
-      return knownDirectory[normalized]!;
-    }
-    const fallbackNames = <String>[
-      'Annisa Rahma',
-      'Dewi Lestari',
-      'Nadia Pratama',
-      'Bagas Saputra',
-      'Fajar Nugroho',
-      'Tasya Amanda',
-      'Rizky Maulana',
-      'Putri Wulandari',
-    ];
-    final hash = normalized.codeUnits.fold<int>(0, (acc, c) => acc + c);
-    return fallbackNames[hash % fallbackNames.length];
+    return sandboxDirectory[normalized];
   }
 
   static double get saldo => saldoNotifier.value;
@@ -428,7 +446,7 @@ class WalletService {
       isIncome: isIncome,
     );
 
-    final baseAmount = (totalAmount - adminFee).clamp(1000, totalAmount);
+    final baseAmount = (totalAmount - adminFee).clamp(1, totalAmount);
     unawaited(
       ApiService.submitTransaction(
         type: type,

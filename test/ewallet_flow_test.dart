@@ -54,7 +54,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('minimal 10 digit'), findsOneWidget);
 
-    // Input nomor valid -> otomatis kenali nama & samarkan dengan xxx
+    // Validasi prefix operator tidak valid di Indonesia (0800...)
+    await tester.enterText(find.byType(TextField), '08001234567');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Prefix nomor operator'), findsOneWidget);
+
+    // Validasi nomor tidak terdaftar di direktori DANA (tidak boleh buat nama dummy)
+    await tester.enterText(find.byType(TextField), '081299998888');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tidak terdaftar'), findsOneWidget);
+
+    // Input nomor valid & terdaftar -> otomatis kenali nama & samarkan dengan xxx
     await tester.enterText(find.byType(TextField), '085189898989');
     await tester.pumpAndSettle();
     expect(find.text('Nama penerima: Annxxx Liaxxxx'), findsOneWidget);

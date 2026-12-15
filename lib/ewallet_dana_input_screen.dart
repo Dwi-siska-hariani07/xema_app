@@ -27,7 +27,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final FocusNode _phoneFocusNode = FocusNode();
   bool _isInputFocused = false;
-  String? _maskedRecipientName;
+  RecipientLookupResult? _lookupResult;
   int _lookupNonce = 0;
 
   @override
@@ -58,61 +58,73 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
   Future<void> _onPhoneChanged(String value) async {
     setState(() {});
     final digits = WalletService.normalizePhoneDigits(value);
-    if (digits.length < widget.minDigits ||
-        digits.length > widget.maxDigits ||
-        !(digits.startsWith('08') || digits.startsWith('628'))) {
-      if (_maskedRecipientName != null) {
-        setState(() => _maskedRecipientName = null);
+    if (digits.length >= 4 && !WalletService.isValidIndonesianMobilePrefix(digits)) {
+      setState(() {
+        _lookupResult = const RecipientLookupResult(
+          found: false,
+          validPrefix: false,
+          message: 'Prefix nomor operator seluler Indonesia tidak valid.',
+        );
+      });
+      return;
+    }
+    if (digits.length < widget.minDigits || digits.length > widget.maxDigits) {
+      if (_lookupResult != null) {
+        setState(() => _lookupResult = null);
       }
       return;
     }
 
     final reqId = ++_lookupNonce;
-    final masked = await ApiService.lookupRecipientMaskedName(digits);
+    final res = await ApiService.lookupRecipient(
+      rawPhone: digits,
+      merchant: widget.merchantName,
+    );
     if (!mounted || reqId != _lookupNonce) return;
-    setState(() => _maskedRecipientName = masked);
+    setState(() => _lookupResult = res);
+  }
+
+  void _showErrorNotice(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+          content: Text(msg, style: GoogleFonts.poppins(fontSize: 12.5)),
+          backgroundColor: const Color(0xFFC62828),
+        ),
+      );
   }
 
   Future<void> _onContinue() async {
     FocusScope.of(context).unfocus();
     final digits = _digitsOnly;
     if (digits.length < widget.minDigits || digits.length > widget.maxDigits) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-            content: Text(
-              'Nomor ${widget.merchantName} minimal ${widget.minDigits} digit dan maksimal ${widget.maxDigits} digit.',
-              style: GoogleFonts.poppins(fontSize: 12.5),
-            ),
-            backgroundColor: const Color(0xFFC62828),
-          ),
-        );
+      _showErrorNotice(
+        'Nomor ${widget.merchantName} minimal ${widget.minDigits} digit dan maksimal ${widget.maxDigits} digit.',
+      );
       return;
     }
-    if (!_hasValidPrefix) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-            content: Text(
-              'Nomor ${widget.merchantName} harus diawali 08 atau 628.',
-              style: GoogleFonts.poppins(fontSize: 12.5),
-            ),
-            backgroundColor: const Color(0xFFC62828),
-          ),
-        );
+    if (!_hasValidPrefix || !WalletService.isValidIndonesianMobilePrefix(digits)) {
+      _showErrorNotice('Prefix nomor operator seluler Indonesia tidak valid.');
+      return;
+    }
+
+    final res = (_lookupResult != null && _lookupResult!.validPrefix)
+        ? _lookupResult!
+        : await ApiService.lookupRecipient(
+            rawPhone: digits,
+            merchant: widget.merchantName,
+          );
+    if (!mounted) return;
+    setState(() => _lookupResult = res);
+
+    if (!res.found || res.maskedName == null) {
+      _showErrorNotice(res.message);
       return;
     }
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-
-    final maskedName = _maskedRecipientName ??
-        await ApiService.lookupRecipientMaskedName(digits);
-    if (!mounted) return;
 
     Navigator.push(
       context,
@@ -121,7 +133,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
           phoneNumber: digits,
           merchantName: widget.merchantName,
           merchantIconPath: widget.merchantIconPath,
-          recipientMaskedName: maskedName,
+          recipientMaskedName: res.maskedName!,
         ),
       ),
     );
@@ -320,14 +332,19 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                               ],
                             ),
                           ),
-                          if (_maskedRecipientName != null) ...[
+                          if (_lookupResult != null) ...[
                             const SizedBox(height: 10),
                             Text(
-                              'Nama penerima: $_maskedRecipientName',
+                              _lookupResult!.found &&
+                                      _lookupResult!.maskedName != null
+                                  ? 'Nama penerima: ${_lookupResult!.maskedName}'
+                                  : _lookupResult!.message,
                               style: GoogleFonts.poppins(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF52086B),
+                                color: _lookupResult!.found
+                                    ? const Color(0xFF52086B)
+                                    : const Color(0xFFC62828),
                               ),
                             ),
                           ],

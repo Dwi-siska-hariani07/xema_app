@@ -41,7 +41,11 @@ class EwalletConfirmSheet extends StatelessWidget {
     final String recipientName = recipientMaskedName.isNotEmpty
         ? recipientMaskedName
         : WalletService.maskNameWithX(
-            WalletService.lookupLocalRecipientName(displayPhone),
+            WalletService.lookupLocalRecipientName(
+                  displayPhone,
+                  merchant: merchantName,
+                ) ??
+                'Akun $merchantName',
           );
     final String adminFeeLabel = adminFee == 0
         ? 'Gratis (Sisa $remainingQuota/10x)'

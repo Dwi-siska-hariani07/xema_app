@@ -4,6 +4,20 @@ import 'package:http/http.dart' as http;
 import 'firebase_service.dart';
 import 'wallet_service.dart';
 
+class RecipientLookupResult {
+  final bool found;
+  final bool validPrefix;
+  final String? maskedName;
+  final String message;
+
+  const RecipientLookupResult({
+    required this.found,
+    required this.validPrefix,
+    this.maskedName,
+    required this.message,
+  });
+}
+
 /// Jembatan REST API antara aplikasi Flutter Xema dan Backend Laravel (`db_xema`).
 class ApiService {
   ApiService._();
@@ -296,30 +310,79 @@ class ApiService {
     }
   }
 
-  /// Mencari nama pemilik nomor tujuan dari Laravel `db_xema` lalu menyamarkannya dengan 'xxx'.
-  static Future<String> lookupRecipientMaskedName(String rawPhone) async {
+  /// Memvalidasi prefix operator Indonesia & mengecek keberadaan akun tujuan di Laravel `db_xema`.
+  static Future<RecipientLookupResult> lookupRecipient({
+    required String rawPhone,
+    String merchant = 'DANA',
+  }) async {
     final normalized = WalletService.normalizePhoneDigits(rawPhone);
-    if (authToken != null && normalized.length >= 10) {
+    if (normalized.length < 10 || normalized.length > 13) {
+      return RecipientLookupResult(
+        found: false,
+        validPrefix: false,
+        message: 'Nomor $merchant harus 10 sampai 13 digit.',
+      );
+    }
+
+    if (!WalletService.isValidIndonesianMobilePrefix(normalized)) {
+      return const RecipientLookupResult(
+        found: false,
+        validPrefix: false,
+        message: 'Prefix nomor operator seluler Indonesia tidak valid.',
+      );
+    }
+
+    if (authToken != null) {
       try {
         final uri = Uri.parse(
-          '$baseUrl/wallet/lookup?phone=${Uri.encodeQueryComponent(normalized)}',
+          '$baseUrl/wallet/lookup?phone=${Uri.encodeQueryComponent(normalized)}&merchant=${Uri.encodeQueryComponent(merchant)}',
         );
         final response = await http
             .get(uri, headers: _headers(authenticated: true))
             .timeout(const Duration(seconds: 4));
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body) as Map<String, dynamic>;
-          final foundName = (data['name'] ?? '').toString().trim();
-          if (data['found'] == true && foundName.isNotEmpty) {
-            return WalletService.maskNameWithX(foundName);
-          }
+          final isFound = data['found'] == true;
+          final rawName = (data['name'] ?? '').toString().trim();
+          final msg = (data['message'] ?? '').toString().trim();
+          return RecipientLookupResult(
+            found: isFound && rawName.isNotEmpty,
+            validPrefix: data['valid_prefix'] != false,
+            maskedName: isFound && rawName.isNotEmpty
+                ? WalletService.maskNameWithX(rawName)
+                : null,
+            message: msg.isNotEmpty
+                ? msg
+                : (isFound
+                    ? 'Akun $merchant ditemukan.'
+                    : 'Akun $merchant tidak terdaftar.'),
+          );
         }
       } catch (e) {
-        debugPrint('ApiService lookupRecipientMaskedName fallback: $e');
+        debugPrint('ApiService lookupRecipient fallback: $e');
       }
     }
-    final localName = WalletService.lookupLocalRecipientName(rawPhone);
-    return WalletService.maskNameWithX(localName);
+
+    final localName = WalletService.lookupLocalRecipientName(
+      normalized,
+      merchant: merchant,
+    );
+    if (localName != null && localName.isNotEmpty) {
+      return RecipientLookupResult(
+        found: true,
+        validPrefix: true,
+        maskedName: WalletService.maskNameWithX(localName),
+        message: 'Akun $merchant ditemukan.',
+      );
+    }
+
+    return RecipientLookupResult(
+      found: false,
+      validPrefix: true,
+      message: merchant.toLowerCase() == 'xema'
+          ? 'Nomor tersebut belum memiliki akun wallet di Xema.'
+          : 'Akun $merchant untuk nomor tersebut tidak terdaftar.',
+    );
   }
 
   /// Mengambil daftar notifikasi push dari Laravel (`push_notifications`) ke Inbox HP.
