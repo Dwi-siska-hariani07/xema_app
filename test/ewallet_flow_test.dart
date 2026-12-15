@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('SUKSES!'), findsOneWidget);
-    expect(find.text('Top Up DANA'), findsOneWidget);
+    expect(find.text('Keterangan: Top Up DANA'), findsOneWidget);
     expect(find.text('Annxxx Liaxxxx'), findsOneWidget);
     expect(WalletService.saldo, 498000);
     expect(WalletService.remainingFreeAdminQuota, 9);

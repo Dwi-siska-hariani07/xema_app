@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'beranda_screen.dart';
+import 'core/app_icons.dart';
 import 'core/wallet_service.dart';
 
 class EwalletDanaSuccessScreen extends StatelessWidget {
@@ -42,7 +43,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
     ];
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
-    return '${now.day} ${months[now.month - 1]} ${now.year}, $hh:$mm WIB';
+    return '${now.day} ${months[now.month - 1]} ${now.year}  $hh:$mm WIB';
   }
 
   @override
@@ -55,7 +56,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
     final totalAmount = baseAmount + adminFee;
     final adminFeeLabel =
         adminFee == 0 ? 'Gratis' : 'Rp ${WalletService.formatRupiah(adminFee)}';
-    final totalLabel = 'Rp ${WalletService.formatRupiah(totalAmount)}';
+    final totalFormatted = WalletService.formatRupiah(totalAmount);
     final refNo = referenceNumber.isNotEmpty ? referenceNumber : 'XMEW20260001';
     final displayRecipient =
         recipientName.isNotEmpty ? recipientName : 'PENGGUNA $merchantName';
@@ -74,7 +75,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
             height: 852,
             child: Stack(
               children: [
-                // 1. Dome Ungu Atas (Ilustrasi Party Popper)
+                // 1. Dome Ungu Atas (Asli Figma)
                 Positioned(
                   top: 0,
                   left: 0,
@@ -86,7 +87,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Tombol Share / Salin Struk di Pojok Kanan Atas (Menjaga icon asli ewallet_d5_top_dome)
+                // Tombol Share / Salin Struk pada icon asli ewallet_d5_top_dome
                 Positioned(
                   top: 32,
                   right: 16,
@@ -97,12 +98,13 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                     onTap: () {
                       final receiptText =
                           'Bukti Transaksi Xema - SUKSES!\n'
-                          'Ref: $refNo\n'
-                          'Merchant: $merchantName\n'
-                          'Tujuan: $displayPhone ($displayRecipient)\n'
+                          'ID Transaksi: $refNo\n'
+                          'Keterangan: Top Up $merchantName\n'
+                          'Nomor Tujuan: $displayPhone\n'
+                          'Penerima: $displayRecipient\n'
                           'Nominal: Rp $displayNominal\n'
                           'Biaya Admin: $adminFeeLabel\n'
-                          'Total: $totalLabel\n'
+                          'TOTAL: Rp $totalFormatted\n'
                           'Waktu: $timeStr';
                       Clipboard.setData(ClipboardData(text: receiptText));
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -111,7 +113,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                             'Bukti transaksi $merchantName disalin ke clipboard.',
                             style: GoogleFonts.poppins(fontSize: 12.5),
                           ),
-                          backgroundColor: const Color(0xFF28A745),
+                          backgroundColor: const Color(0xFF52086B),
                         ),
                       );
                     },
@@ -119,89 +121,209 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                   ),
                 ),
 
-                // 2. Kartu Struk Transaksi Dinamis Bergaya Figma
+                // 2. Kartu Struk Bukti Transaksi (Menyatu persis desain Figma ewallet_d5_card)
                 Positioned(
                   top: 175,
-                  left: 16,
-                  right: 16,
-                  height: 590,
+                  left: 14,
+                  right: 14,
+                  height: 600,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8EEFF),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: const Color(0xFFE0B8F7),
-                        width: 1.5,
-                      ),
-                      boxShadow: const [
+                      color: const Color(0xFFF6E1FF),
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: [
                         BoxShadow(
-                          color: Color(0x1F52086B),
-                          blurRadius: 14,
-                          offset: Offset(0, 6),
+                          color:
+                              const Color(0xFFCA31FF).withValues(alpha: 0.45),
+                          blurRadius: 24,
+                          spreadRadius: 2,
+                          offset: const Offset(0, 8),
+                        ),
+                        BoxShadow(
+                          color:
+                              const Color(0xFFCA31FF).withValues(alpha: 0.20),
+                          blurRadius: 8,
+                          spreadRadius: 0,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(
-                          'Bukti Transaksi',
-                          style: GoogleFonts.robotoSlab(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF52086B),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'SUKSES!',
-                          style: GoogleFonts.poppins(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
-                            color: const Color(0xFF1DB954),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _buildDashedDivider(),
-                        const SizedBox(height: 16),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                const SizedBox(height: 14),
+                                AppIcons.buildImageOrIcon(
+                                  AppIcons.icReceiptCheck,
+                                  width: 60,
+                                  height: 60,
+                                  fallbackIcon: Icons.check_circle,
+                                  fallbackColor: const Color(0xFFCA31FF),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Bukti Transaksi',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.rasa(
+                                    fontSize: 25,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
 
-                        // Info Merchant & Tujuan
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFEBD2FA)),
+                                // Bagian 1: Tanggal Transaksi & Metode Pembayaran
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
+                                  child: Column(
+                                    children: [
+                                      _buildReceiptRow(
+                                        'Tanggal Transaksi',
+                                        timeStr,
+                                        isNumber: true,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _buildReceiptRow(
+                                        'Metode Pembayaran\n(XEMA):',
+                                        '${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
+                                        isSender: true,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                const SizedBox(height: 12),
+                                const Divider(
+                                  color: Color(0xFFD8C7E2),
+                                  height: 1,
+                                  thickness: 1,
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Bagian 2: SUKSES! (Warna Ungu Figma #CA31FF dengan glow)
+                                Text(
+                                  'SUKSES!',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.robotoSlab(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFFCA31FF),
+                                    shadows: [
+                                      Shadow(
+                                        color: const Color(0xFFCA31FF)
+                                            .withValues(alpha: 0.38),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
+                                  child: Column(
+                                    children: [
+                                      _buildReceiptRow(
+                                        'ID Transaksi:',
+                                        refNo,
+                                        isNumber: true,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      _buildReceiptRow(
+                                        'Nomor Tujuan:',
+                                        displayPhone,
+                                        isNumber: true,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      _buildReceiptRow(
+                                        'Penerima:',
+                                        displayRecipient,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                const SizedBox(height: 12),
+                                const Divider(
+                                  color: Color(0xFFD8C7E2),
+                                  height: 1,
+                                  thickness: 1,
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Bagian 3: Keterangan Top Up & Biaya Admin
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
+                                  child: Column(
+                                    children: [
+                                      _buildReceiptRow(
+                                        'Keterangan: Top Up $merchantName',
+                                        'Rp $displayNominal',
+                                        isNumber: true,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _buildReceiptRow(
+                                        'Biaya Admin',
+                                        adminFeeLabel,
+                                        isNumber: true,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const Divider(
+                          color: Color(0xFFB8A9BF),
+                          height: 1.5,
+                          thickness: 1.5,
+                        ),
+
+                        // Bagian 4: TOTAL (Menyatu di kartu ungu tanpa kotak tambahan)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 16,
                           ),
                           child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Image.asset(
-                                merchantIconPath,
-                                width: 38,
-                                height: 38,
-                                fit: BoxFit.contain,
+                              Text(
+                                'TOTAL',
+                                style: GoogleFonts.robotoSlab(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              Text.rich(
+                                TextSpan(
                                   children: [
-                                    Text(
-                                      'Top Up $merchantName',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF1E1E1E),
+                                    TextSpan(
+                                      text: 'Rp ',
+                                      style: GoogleFonts.robotoSlab(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black,
                                       ),
                                     ),
-                                    Text(
-                                      displayPhone,
+                                    TextSpan(
+                                      text: totalFormatted,
                                       style: GoogleFonts.poppins(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: const Color(0xFF555555),
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black,
                                       ),
                                     ),
                                   ],
@@ -210,59 +332,12 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-
-                        const SizedBox(height: 18),
-                        _buildReceiptRow('Nomor Referensi', refNo),
-                        const SizedBox(height: 10),
-                        _buildReceiptRow('Nama Penerima', displayRecipient),
-                        const SizedBox(height: 10),
-                        _buildReceiptRow('Sumber Dana', 'Saldo Xema Wallet'),
-                        const SizedBox(height: 10),
-                        _buildReceiptRow('Tanggal & Waktu', timeStr),
-                        const SizedBox(height: 14),
-                        _buildDashedDivider(),
-                        const SizedBox(height: 14),
-                        _buildReceiptRow('Nominal Top Up', 'Rp $displayNominal'),
-                        const SizedBox(height: 10),
-                        _buildReceiptRow('Biaya Admin', adminFeeLabel),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEED3FF),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'TOTAL',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF52086B),
-                                ),
-                              ),
-                              Text(
-                                totalLabel,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF52086B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ],
                     ),
                   ),
                 ),
 
-                // 3. Tombol "OK" Kembali ke Beranda
+                // 3. Tombol "OK" Kembali ke Beranda (Asli Figma)
                 Positioned(
                   bottom: 14,
                   left: 14,
@@ -292,17 +367,25 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildReceiptRow(String label, String value) {
+  Widget _buildReceiptRow(
+    String label,
+    String value, {
+    bool isNumber = false,
+    bool isSender = false,
+  }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.poppins(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-            color: const Color(0xFF555555),
+        Flexible(
+          child: Text(
+            label,
+            style: GoogleFonts.robotoSlab(
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+              height: 1.35,
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -310,37 +393,29 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: GoogleFonts.poppins(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF1E1E1E),
-            ),
+            style: isNumber
+                ? GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                    height: 1.35,
+                  )
+                : isSender
+                    ? GoogleFonts.robotoSlab(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                        height: 1.45,
+                      )
+                    : GoogleFonts.robotoSlab(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                        height: 1.35,
+                      ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildDashedDivider() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const dashWidth = 6.0;
-        const dashSpace = 4.0;
-        final dashCount =
-            (constraints.maxWidth / (dashWidth + dashSpace)).floor();
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(dashCount, (_) {
-            return const SizedBox(
-              width: dashWidth,
-              height: 1.2,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: Color(0xFFD2A6EC)),
-              ),
-            );
-          }),
-        );
-      },
     );
   }
 }
