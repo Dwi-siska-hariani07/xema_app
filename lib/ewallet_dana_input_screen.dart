@@ -52,23 +52,40 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
   String get _digitsOnly =>
       WalletService.normalizePhoneDigits(_phoneController.text);
 
-  bool get _hasValidPrefix =>
-      _digitsOnly.startsWith('08') || _digitsOnly.startsWith('628');
-
   Future<void> _onPhoneChanged(String value) async {
     setState(() {});
     final digits = WalletService.normalizePhoneDigits(value);
-    if (digits.length >= 4 && !WalletService.isValidIndonesianMobilePrefix(digits)) {
+    if (digits.length < 4) {
+      if (_lookupResult != null) {
+        setState(() => _lookupResult = null);
+      }
+      return;
+    }
+
+    final spec = WalletService.operatorSpecForPhone(digits);
+    if (spec == null) {
       setState(() {
         _lookupResult = const RecipientLookupResult(
           found: false,
           validPrefix: false,
-          message: 'Prefix nomor operator seluler Indonesia tidak valid.',
+          message: 'Nomor ini tidak ditemukan',
         );
       });
       return;
     }
-    if (digits.length < widget.minDigits || digits.length > widget.maxDigits) {
+
+    if (digits.length > spec.maxDigits) {
+      setState(() {
+        _lookupResult = const RecipientLookupResult(
+          found: false,
+          validPrefix: true,
+          message: 'Nomor ini tidak ditemukan',
+        );
+      });
+      return;
+    }
+
+    if (digits.length < spec.minDigits) {
       if (_lookupResult != null) {
         setState(() => _lookupResult = null);
       }
@@ -100,23 +117,28 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
   Future<void> _onContinue() async {
     FocusScope.of(context).unfocus();
     final digits = _digitsOnly;
-    if (digits.length < widget.minDigits || digits.length > widget.maxDigits) {
+    final spec = WalletService.operatorSpecForPhone(digits);
+    if (spec == null) {
       _showErrorNotice(
-        'Nomor ${widget.merchantName} minimal ${widget.minDigits} digit dan maksimal ${widget.maxDigits} digit.',
+        digits.length < 4
+            ? 'Nomor ${widget.merchantName} minimal ${widget.minDigits} digit.'
+            : 'Nomor ini tidak ditemukan',
       );
       return;
     }
-    if (!_hasValidPrefix || !WalletService.isValidIndonesianMobilePrefix(digits)) {
-      _showErrorNotice('Prefix nomor operator seluler Indonesia tidak valid.');
+    if (digits.length < spec.minDigits) {
+      _showErrorNotice('Nomor ${widget.merchantName} minimal ${spec.minDigits} digit.');
+      return;
+    }
+    if (digits.length > spec.maxDigits) {
+      _showErrorNotice('Nomor ini tidak ditemukan');
       return;
     }
 
-    final res = (_lookupResult != null && _lookupResult!.validPrefix)
-        ? _lookupResult!
-        : await ApiService.lookupRecipient(
-            rawPhone: digits,
-            merchant: widget.merchantName,
-          );
+    final res = await ApiService.lookupRecipient(
+      rawPhone: digits,
+      merchant: widget.merchantName,
+    );
     if (!mounted) return;
     setState(() => _lookupResult = res);
 
@@ -304,9 +326,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                                     textInputAction: TextInputAction.done,
                                     inputFormatters: [
                                       FilteringTextInputFormatter.digitsOnly,
-                                      LengthLimitingTextInputFormatter(
-                                        widget.maxDigits,
-                                      ),
+                                      LengthLimitingTextInputFormatter(15),
                                     ],
                                     onChanged: _onPhoneChanged,
                                     onSubmitted: (_) => _onContinue(),

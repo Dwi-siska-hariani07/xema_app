@@ -310,25 +310,42 @@ class ApiService {
     }
   }
 
-  /// Memvalidasi prefix operator Indonesia & mengecek keberadaan akun tujuan di Laravel `db_xema`.
+  /// Memvalidasi prefix & batas panjang digit sesuai provider Indonesia, lalu mengecek akun tujuan di Laravel `db_xema`.
   static Future<RecipientLookupResult> lookupRecipient({
     required String rawPhone,
     String merchant = 'DANA',
   }) async {
     final normalized = WalletService.normalizePhoneDigits(rawPhone);
-    if (normalized.length < 10 || normalized.length > 13) {
+    if (normalized.length < 4) {
       return RecipientLookupResult(
         found: false,
         validPrefix: false,
-        message: 'Nomor $merchant harus 10 sampai 13 digit.',
+        message: 'Nomor $merchant minimal 10 digit.',
       );
     }
 
-    if (!WalletService.isValidIndonesianMobilePrefix(normalized)) {
+    final spec = WalletService.operatorSpecForPhone(normalized);
+    if (spec == null) {
       return const RecipientLookupResult(
         found: false,
         validPrefix: false,
-        message: 'Prefix nomor operator seluler Indonesia tidak valid.',
+        message: 'Nomor ini tidak ditemukan',
+      );
+    }
+
+    if (normalized.length < spec.minDigits) {
+      return RecipientLookupResult(
+        found: false,
+        validPrefix: true,
+        message: 'Nomor $merchant minimal ${spec.minDigits} digit.',
+      );
+    }
+
+    if (normalized.length > spec.maxDigits) {
+      return const RecipientLookupResult(
+        found: false,
+        validPrefix: true,
+        message: 'Nomor ini tidak ditemukan',
       );
     }
 
@@ -376,12 +393,10 @@ class ApiService {
       );
     }
 
-    return RecipientLookupResult(
+    return const RecipientLookupResult(
       found: false,
       validPrefix: true,
-      message: merchant.toLowerCase() == 'xema'
-          ? 'Nomor tersebut belum memiliki akun wallet di Xema.'
-          : 'Akun $merchant untuk nomor tersebut tidak terdaftar.',
+      message: 'Nomor ini tidak ditemukan',
     );
   }
 

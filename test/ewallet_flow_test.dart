@@ -54,15 +54,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('minimal 10 digit'), findsOneWidget);
 
-    // Validasi prefix operator tidak valid di Indonesia (0800...)
+    // Validasi prefix operator tidak dikenal -> "Nomor ini tidak ditemukan"
     await tester.enterText(find.byType(TextField), '08001234567');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Prefix nomor operator'), findsOneWidget);
+    expect(find.text('Nomor ini tidak ditemukan'), findsOneWidget);
 
-    // Validasi nomor tidak terdaftar di direktori DANA (tidak boleh buat nama dummy)
-    await tester.enterText(find.byType(TextField), '081299998888');
+    // Telkomsel 0812 maksimal 12 digit -> 13 digit (kelebihan) tampil "Nomor ini tidak ditemukan"
+    await tester.enterText(find.byType(TextField), '0812345678901');
     await tester.pumpAndSettle();
-    expect(find.textContaining('tidak terdaftar'), findsOneWidget);
+    expect(find.text('Nomor ini tidak ditemukan'), findsOneWidget);
+
+    // Tri 0895 mendukung sampai 13 digit (tidak perlu terdaftar dulu di DB)
+    await tester.enterText(find.byType(TextField), '0895123456789');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nama penerima: '), findsOneWidget);
+
+    // Tri 0895 lebih dari 13 digit (14 digit) -> "Nomor ini tidak ditemukan"
+    await tester.enterText(find.byType(TextField), '08951234567890');
+    await tester.pumpAndSettle();
+    expect(find.text('Nomor ini tidak ditemukan'), findsOneWidget);
 
     // Input nomor valid & terdaftar -> otomatis kenali nama & samarkan dengan xxx
     await tester.enterText(find.byType(TextField), '085189898989');
