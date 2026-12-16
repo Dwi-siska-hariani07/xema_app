@@ -1,0 +1,40 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PlnController;
+use App\Http\Controllers\Api\ShipmentController;
+use App\Http\Controllers\Api\TransactionController;
+use App\Http\Controllers\Api\WalletController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', fn () => response()->json([
+    'status' => 'ok',
+    'service' => 'Xema REST API',
+]));
+
+Route::post('/auth/firebase-sync', [AuthController::class, 'firebaseSync']);
+Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/shipments/rates', [ShipmentController::class, 'rates']);
+
+Route::post('/pln/inquiry', [PlnController::class, 'inquiry']);
+Route::post('/pln/checkout', [PlnController::class, 'checkout']);
+Route::get('/pln/transactions/{orderId}/status', [PlnController::class, 'transactionStatus']);
+Route::get('/pln/history', [PlnController::class, 'history']);
+Route::post('/midtrans/webhook', [PlnController::class, 'midtransWebhook']);
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+    Route::get('/wallet', [WalletController::class, 'show']);
+    Route::get('/wallet/lookup', [WalletController::class, 'lookup']);
+    Route::get('/notifications', [WalletController::class, 'notifications']);
+    Route::post('/notifications/test', [WalletController::class, 'sendTestNotification']);
+
+    Route::get('/transactions', [TransactionController::class, 'index']);
+    Route::post('/transactions', [TransactionController::class, 'store']);
+    Route::get('/transactions/{transaction}/status', [TransactionController::class, 'showStatus']);
+
+    Route::get('/shipments', [ShipmentController::class, 'index']);
+    Route::post('/shipments', [ShipmentController::class, 'store']);
+});

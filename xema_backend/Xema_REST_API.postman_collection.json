@@ -1,0 +1,120 @@
+{
+  "info": {
+    "name": "Xema App REST API",
+    "description": "Koleksi lengkap endpoint REST API Xema (Auth Firebase Sync, Wallet Saldo, Transaksi Pulsa/Topup/Midtrans, Ekspedisi, Push Notification)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/health"
+      }
+    },
+    {
+      "name": "2. Auth - Firebase Sync (Login/Daftar Otomatis)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.token) { pm.collectionVariables.set('token', jsonData.token); }"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firebase_uid\": \"demo-firebase-uid-001\",\n  \"email\": \"siska@xema.id\",\n  \"name\": \"Dwi Siska Hariani\",\n  \"phone\": \"081234567890\",\n  \"auth_provider\": \"google\",\n  \"fcm_token\": \"demo-fcm-token\"\n}"
+        },
+        "url": "{{base_url}}/auth/firebase-sync"
+      }
+    },
+    {
+      "name": "3. Wallet - Cek Saldo Xema",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{base_url}}/wallet"
+      }
+    },
+    {
+      "name": "4. Transaksi - Beli Pulsa (Potong Saldo & Push Notif)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"pulsa\",\n  \"title\": \"Pulsa IM3 10.000\",\n  \"target_number\": \"085869502332\",\n  \"provider\": \"IM3\",\n  \"payment_method\": \"Saldo Xema Wallet\",\n  \"amount\": 11500,\n  \"admin_fee\": 0\n}"
+        },
+        "url": "{{base_url}}/transactions"
+      }
+    },
+    {
+      "name": "5. Transaksi - Riwayat Transaksi",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{base_url}}/transactions"
+      }
+    },
+    {
+      "name": "6. Ekspedisi - Cek Ongkos Kirim",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin_city\": \"Jakarta Pusat\",\n  \"destination_city\": \"Bandung\",\n  \"weight_gram\": 500\n}"
+        },
+        "url": "{{base_url}}/shipments/rates"
+      }
+    },
+    {
+      "name": "7. Notifikasi - Daftar Push Notification",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{base_url}}/notifications"
+      }
+    }
+  ]
+}
