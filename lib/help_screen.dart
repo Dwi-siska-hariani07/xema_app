@@ -124,17 +124,23 @@ class HelpScreen extends StatelessWidget {
             // Garis pembatas hitam 1px
             // =========================================================
             _buildFaqItem(
+              context,
               'Apa yang harus saya lakukan jika terjadi kendala saat melakukan aktivasi Xema?',
+              'Periksa koneksi internet, lalu buka tautan verifikasi dari Firebase di Gmail. Setelah email terverifikasi, masuk kembali ke Xema dan selesaikan pengaturan PIN jika diminta.',
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
 
             _buildFaqItem(
+              context,
               'Apa yang harus saya lakukan jika saya tidak menerima kode verifikasi SMS OTP?',
+              'Untuk pendaftaran demo Xema, gunakan kode yang tampil di layar OTP. Tautan verifikasi akun dikirim ke email. Periksa folder Spam jika email belum terlihat.',
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
 
             _buildFaqItem(
+              context,
               'Apa yang harus saya lakukan jika saya lupa password saat log in ke aplikasi Xema?',
+              'Di halaman Login, pilih Forgot Password? dan masukkan email akun Xema. Ikuti tautan reset yang dikirim Firebase, lalu masuk dengan kata sandi baru.',
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
           ],
@@ -143,9 +149,21 @@ class HelpScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFaqItem(String question) {
+  Widget _buildFaqItem(BuildContext context, String question, String answer) {
     return InkWell(
-      onTap: () {},
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(question),
+          content: Text(answer),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Tutup'),
+            ),
+          ],
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.only(left: 21.0, top: 6.0, bottom: 6.0),
         child: Row(

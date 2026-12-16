@@ -163,37 +163,33 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-        final rawRows = decoded['data'] as List<dynamic>? ?? [];
-        final rows = rawRows.where((row) {
-          final map = row as Map<String, dynamic>;
-          final status = (map['status'] ?? 'success').toString().toLowerCase();
-          return status == 'success';
-        }).toList();
+        final rows = decoded['data'] as List<dynamic>? ?? [];
         final adminTxCount = rows.where((row) {
           final map = row as Map<String, dynamic>;
           final type = (map['type'] ?? '').toString();
-          return type == 'ewallet' || type == 'transfer';
+          return (type == 'ewallet' || type == 'transfer') &&
+              (map['status'] ?? 'success').toString().toLowerCase() == 'success';
         }).length;
         WalletService.usedFreeAdminCountNotifier.value = adminTxCount;
-        if (rows.isEmpty) return;
 
         final items = rows.map<Map<String, dynamic>>((row) {
           final map = row as Map<String, dynamic>;
           final type = (map['type'] ?? '').toString();
           final isIncome = type == 'topup' || type == 'jual_emas';
-          final paymentStatus = map['status'];
-          final unsettled = type == 'topup' &&
-              (paymentStatus == 'pending' || paymentStatus == 'failed');
+          final paymentStatus = (map['status'] ?? 'success').toString().toLowerCase();
+          final isPending = const ['pending', 'processing', 'waiting_payment'].contains(paymentStatus);
+          final unsettled = paymentStatus != 'success';
           final total = (map['total_amount'] as num? ?? 0).toInt();
           return {
             'status': unsettled
-                ? (paymentStatus == 'failed' ? 'Pembayaran gagal' : 'Menunggu pembayaran')
+                ? (isPending ? 'Menunggu pembayaran' : 'Pembayaran gagal')
                 : (isIncome ? 'Dana Masuk' : 'Dana Keluar'),
             'title': (map['title'] ?? 'Transaksi Xema').toString(),
             'date': (map['created_at'] ?? '').toString().split('T').first,
             'amount':
                 '${unsettled ? '' : (isIncome ? '+' : '-')}Rp ${WalletService.formatRupiah(total)}',
             'isIncome': isIncome,
+            'isPending': isPending,
           };
         }).toList();
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'notification_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -67,7 +68,9 @@ class SettingsScreen extends StatelessWidget {
             // Ikon Lonceng Ungu Figma | Teks "Notifikasi" | Panah Chevron w: 66, h: 66
             // =========================================================
             InkWell(
-              onTap: () {},
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const NotificationScreen()),
+              ),
               child: SizedBox(
                 height: 76,
                 child: Row(
@@ -114,7 +117,19 @@ class SettingsScreen extends StatelessWidget {
             // Ikon Terjemahan Ungu Figma | Teks + Subtitle | Panah Chevron w: 66, h: 66
             // =========================================================
             InkWell(
-              onTap: () {},
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Bahasa aplikasi'),
+                  content: const Text('Bahasa Indonesia adalah bahasa yang tersedia saat ini.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Tutup'),
+                    ),
+                  ],
+                ),
+              ),
               child: SizedBox(
                 height: 82,
                 child: Row(
