@@ -46,23 +46,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('0812'), findsOneWidget);
 
-    // 6. Klik tombol Ceklis / Submit -> Pindah ke Catalog Screen
+    // 6. Klik tombol Ceklis / Submit saat digit belum cukup -> diblokir & tampil 'Nomor tidak valid'
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(PulsaCatalogScreen), findsNothing);
+    expect(find.text('Nomor tidak valid'), findsWidgets);
+
+    // Lengkapi ke 12 digit Telkomsel (081234567890) -> Pindah ke Catalog Screen
+    const remainingDigits = <(LogicalKeyboardKey, String)>[
+      (LogicalKeyboardKey.digit3, '3'),
+      (LogicalKeyboardKey.digit4, '4'),
+      (LogicalKeyboardKey.digit5, '5'),
+      (LogicalKeyboardKey.digit6, '6'),
+      (LogicalKeyboardKey.digit7, '7'),
+      (LogicalKeyboardKey.digit8, '8'),
+      (LogicalKeyboardKey.digit9, '9'),
+      (LogicalKeyboardKey.digit0, '0'),
+    ];
+    for (final (key, ch) in remainingDigits) {
+      await tester.sendKeyEvent(key, character: ch);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('081234567890'), findsOneWidget);
+
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(PulsaCatalogScreen), findsOneWidget);
+    expect(find.text('Instan'), findsWidgets);
+    expect(find.text('3 hari'), findsNothing);
 
     // 7. Di PulsaCatalogScreen: Kotak abu-abu nomor HP bisa diklik & diedit
-    expect(find.text('0812'), findsOneWidget);
+    expect(find.text('081234567890'), findsOneWidget);
     // Klik kotak abu-abu nomor di katalog
-    await tester.tap(find.text('0812'));
+    await tester.tap(find.text('081234567890'));
     await tester.pumpAndSettle();
 
     // Keypad muncul di katalog
     expect(find.byIcon(Icons.backspace_outlined), findsOneWidget);
 
-    // Ketik angka baru di katalog
+    // Ketik angka ke-13 (melebihi batas Telkomsel 12 digit) -> tampil 'Nomor tidak valid' & transaksi diblokir
     await tester.tap(find.text('9'));
     await tester.pumpAndSettle();
-    expect(find.text('08129'), findsOneWidget);
+    expect(find.text('0812345678909'), findsOneWidget);
+    expect(find.text('Nomor tidak valid'), findsOneWidget);
+
+    await tester.tap(find.text('10rb'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PulsaKonfirmasiScreen), findsNothing);
+    expect(find.text('Nomor tidak valid'), findsWidgets);
   });
 }

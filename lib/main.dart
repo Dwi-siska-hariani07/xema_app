@@ -33,10 +33,15 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Xema App',
       theme: ThemeData(
+        brightness: Brightness.light,
         scaffoldBackgroundColor: Colors.white,
         colorScheme: ColorScheme.fromSeed(
+          brightness: Brightness.light,
           seedColor: const Color(0xFF772096),
           primary: const Color(0xFF772096),
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          fillColor: Colors.white,
         ),
       ),
       home: const OnboardingScreen(),

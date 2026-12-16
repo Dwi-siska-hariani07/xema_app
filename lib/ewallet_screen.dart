@@ -5,8 +5,15 @@ import 'ewallet_dana_input_screen.dart';
 class EwalletItem {
   final String name;
   final String iconPath;
+  final int minDigits;
+  final int maxDigits;
 
-  const EwalletItem({required this.name, required this.iconPath});
+  const EwalletItem({
+    required this.name,
+    required this.iconPath,
+    this.minDigits = 10,
+    this.maxDigits = 13,
+  });
 }
 
 class EwalletScreen extends StatefulWidget {
@@ -17,24 +24,37 @@ class EwalletScreen extends StatefulWidget {
 }
 
 class _EwalletScreenState extends State<EwalletScreen> {
-  // Controller pencarian
   final TextEditingController _searchController = TextEditingController();
-
-  // Status keyboard virtual in-app untuk pencarian
-  bool _isSearchKeyboardOpen = false;
-
-  // Dompet yang sedang dipilih / diklik (misal 'DANA')
   String? _selectedWallet;
 
-  // Daftar lengkap E-Wallet resmi Figma
+  // Daftar lengkap E-Wallet resmi Figma beserta batas jumlah digit nomor
   final List<EwalletItem> _allWallets = const [
-    EwalletItem(name: 'DANA', iconPath: 'assets/images/ewallet_dana_icon.png'),
-    EwalletItem(name: 'GoPay', iconPath: 'assets/images/ewallet_gopay_icon.png'),
-    EwalletItem(name: 'ShopeePay', iconPath: 'assets/images/ewallet_shopee_icon.png'),
-    EwalletItem(name: 'Xema', iconPath: 'assets/images/ewallet_xema_icon.png'),
+    EwalletItem(
+      name: 'DANA',
+      iconPath: 'assets/images/ewallet_dana_icon.png',
+      minDigits: 10,
+      maxDigits: 13,
+    ),
+    EwalletItem(
+      name: 'GoPay',
+      iconPath: 'assets/images/ewallet_gopay_icon.png',
+      minDigits: 10,
+      maxDigits: 13,
+    ),
+    EwalletItem(
+      name: 'ShopeePay',
+      iconPath: 'assets/images/ewallet_shopee_icon.png',
+      minDigits: 10,
+      maxDigits: 13,
+    ),
+    EwalletItem(
+      name: 'Xema',
+      iconPath: 'assets/images/ewallet_xema_icon.png',
+      minDigits: 10,
+      maxDigits: 13,
+    ),
   ];
 
-  // Hasil pencarian
   List<EwalletItem> get _filteredWallets {
     final query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) {
@@ -43,27 +63,6 @@ class _EwalletScreenState extends State<EwalletScreen> {
     return _allWallets
         .where((item) => item.name.toLowerCase().contains(query))
         .toList();
-  }
-
-  void _onKeyPress(String char) {
-    setState(() {
-      _searchController.text += char;
-    });
-  }
-
-  void _onDelete() {
-    if (_searchController.text.isNotEmpty) {
-      setState(() {
-        _searchController.text =
-            _searchController.text.substring(0, _searchController.text.length - 1);
-      });
-    }
-  }
-
-  void _onClear() {
-    setState(() {
-      _searchController.clear();
-    });
   }
 
   @override
@@ -79,6 +78,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       body: SizedBox(
         width: size.width,
         height: size.height,
@@ -86,15 +86,11 @@ class _EwalletScreenState extends State<EwalletScreen> {
           fit: BoxFit.fill,
           alignment: Alignment.center,
           child: SizedBox(
-            // Kanvas presisi 1:1 Figma (393 x 852)
             width: 393,
             height: 852,
             child: Column(
               children: [
-                // =============================================================
-                // 1. HEADER UNGU FIGMA (Warna #CA31FF / #C63BF3)
-                // Berisi: Tombol Back, Judul "E-Wallet", dan Icon Dompet
-                // =============================================================
+                // 1. HEADER UNGU FIGMA (Asli tanpa ubah icon/warna)
                 Container(
                   width: 393,
                   height: 110,
@@ -110,7 +106,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
                             child: const Icon(
                               Icons.arrow_back,
                               size: 26,
-                              color: Color(0xFF52086B), // Warna ungu tema utama
+                              color: Color(0xFF52086B),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -119,12 +115,11 @@ class _EwalletScreenState extends State<EwalletScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF52086B), // Warna ungu tema utama
+                              color: const Color(0xFF52086B),
                             ),
                           ),
                         ],
                       ),
-                      // Icon dompet kanan atas
                       Image.asset(
                         'assets/images/ewallet_header_wallet.png',
                         width: 30,
@@ -135,63 +130,63 @@ class _EwalletScreenState extends State<EwalletScreen> {
                   ),
                 ),
 
-                // =============================================================
-                // 2. SEARCH BAR FIGMA ("Cari E-Wallet")
-                // =============================================================
+                // 2. SEARCH BAR FIGMA ("Cari E-Wallet") dengan Keyboard Standar HP Light
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _isSearchKeyboardOpen = true;
-                      });
-                    },
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD4D4D4), // Warna abu-abu search bar Figma
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.search_rounded,
-                            size: 22,
-                            color: Color(0xFF333333),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _searchController.text.isEmpty
-                                  ? 'Cari E-Wallet'
-                                  : _searchController.text,
-                              style: GoogleFonts.pochaevsk(
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4D4D4),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.search_rounded,
+                          size: 22,
+                          color: Color(0xFF333333),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _searchController,
+                            keyboardType: TextInputType.text,
+                            keyboardAppearance: Brightness.light,
+                            textInputAction: TextInputAction.search,
+                            onChanged: (_) => setState(() {}),
+                            style: GoogleFonts.pochaevsk(
+                              fontSize: 13.5,
+                              color: const Color(0xFF1E1E1E),
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Cari E-Wallet',
+                              hintStyle: GoogleFonts.pochaevsk(
                                 fontSize: 13.5,
-                                color: _searchController.text.isEmpty
-                                    ? const Color(0xFF555555)
-                                    : const Color(0xFF1E1E1E),
+                                color: const Color(0xFF555555),
                               ),
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
                             ),
                           ),
-                          if (_searchController.text.isNotEmpty)
-                            GestureDetector(
-                              onTap: _onClear,
-                              child: const Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: Color(0xFF555555),
-                              ),
+                        ),
+                        if (_searchController.text.isNotEmpty)
+                          GestureDetector(
+                            onTap: () =>
+                                setState(() => _searchController.clear()),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: Color(0xFF555555),
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
 
-                // =============================================================
-                // 3. DAFTAR E-WALLET & STATUS TIDAK DITEMUKAN
-                // =============================================================
+                // 3. DAFTAR E-WALLET (Asli tanpa teks tambahan)
                 Expanded(
                   child: filtered.isEmpty
                       ? Center(
@@ -233,36 +228,39 @@ class _EwalletScreenState extends State<EwalletScreen> {
 
                             return InkWell(
                               onTap: () async {
+                                FocusScope.of(context).unfocus();
                                 setState(() {
                                   _selectedWallet = wallet.name;
-                                  _isSearchKeyboardOpen = false;
                                 });
-                                // Jika yang dipilih DANA, lanjutkan ke halaman DANA (Input Nomor)
-                                if (wallet.name == 'DANA') {
-                                  await Future.delayed(const Duration(milliseconds: 250));
-                                  if (!context.mounted) return;
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const EwalletDanaInputScreen(),
+                                await Future.delayed(
+                                  const Duration(milliseconds: 180),
+                                );
+                                if (!context.mounted) return;
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => EwalletDanaInputScreen(
+                                      merchantName: wallet.name,
+                                      merchantIconPath: wallet.iconPath,
+                                      minDigits: wallet.minDigits,
+                                      maxDigits: wallet.maxDigits,
                                     ),
-                                  );
-                                  // Saat kembali ke layar ini, reset seleksi agar tidak ada warna abu-abu
-                                  if (mounted) {
-                                    setState(() {
-                                      _selectedWallet = null;
-                                    });
-                                  }
+                                  ),
+                                );
+                                if (mounted) {
+                                  setState(() {
+                                    _selectedWallet = null;
+                                  });
                                 }
                               },
                               child: Container(
                                 height: 60,
                                 width: 393,
-                                // Warna abu-abu #E8E8E8 jika sedang diklik/dipilih
                                 color: isSelected
                                     ? const Color(0xFFE8E8E8)
                                     : Colors.transparent,
-                                padding: const EdgeInsets.symmetric(horizontal: 22),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 22),
                                 child: Row(
                                   children: [
                                     Image.asset(
@@ -287,132 +285,8 @@ class _EwalletScreenState extends State<EwalletScreen> {
                           },
                         ),
                 ),
-
-                // =============================================================
-                // 4. KEYBOARD VIRTUAL PENCARIAN (In-App QWERTY)
-                // =============================================================
-                if (_isSearchKeyboardOpen)
-                  Container(
-                    width: 393,
-                    color: const Color(0xFFD6D7DC),
-                    padding: const EdgeInsets.only(top: 8, bottom: 20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Tombol Selesai di bar atas keyboard
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Ketik nama E-Wallet...',
-                                style: GoogleFonts.pochaevsk(
-                                  fontSize: 12,
-                                  color: const Color(0xFF555555),
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    _isSearchKeyboardOpen = false;
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFC736FE),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    'Selesai',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        // Baris 1 QWERTY
-                        _buildKeyboardRow(['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P']),
-                        const SizedBox(height: 6),
-                        // Baris 2 ASDFGHJKL
-                        _buildKeyboardRow(['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L']),
-                        const SizedBox(height: 6),
-                        // Baris 3 ZXCVBNM + Backspace
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            ...['Z', 'X', 'C', 'V', 'B', 'N', 'M'].map((ch) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                                child: _buildKeyBtn(ch, () => _onKeyPress(ch)),
-                              );
-                            }),
-                            const SizedBox(width: 4),
-                            _buildKeyBtn('⌫', _onDelete, isSpecial: true, width: 44),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        // Baris Spasi
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _buildKeyBtn('Spasi', () => _onKeyPress(' '), isSpecial: true, width: 140),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildKeyboardRow(List<String> keys) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: keys.map((k) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2.5),
-          child: _buildKeyBtn(k, () => _onKeyPress(k)),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildKeyBtn(String label, VoidCallback onTap, {bool isSpecial = false, double width = 32}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: width,
-        height: 42,
-        decoration: BoxDecoration(
-          color: isSpecial ? const Color(0xFFADB3BC) : Colors.white,
-          borderRadius: BorderRadius.circular(5),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 1,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: GoogleFonts.poppins(
-            fontSize: isSpecial ? 13 : 15,
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF1E1E1E),
           ),
         ),
       ),

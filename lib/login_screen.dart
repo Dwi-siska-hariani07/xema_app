@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'pin_screen.dart';
 import 'core/firebase_service.dart';
+import 'core/wallet_service.dart';
 import 'forget_password_screen.dart';
 import 'signup_screen.dart';
 
@@ -64,6 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
         password: password,
       );
       if (!mounted || credential.user == null) return;
+      WalletService.unblockPin();
       await openFirebasePinFlow(context, 'email');
     } catch (e) {
       if (!mounted) return;
@@ -82,6 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final credential = await FirebaseService.signInWithGoogle();
       if (credential == null || !mounted) return;
       if (!mounted || credential.user == null) return;
+      WalletService.unblockPin();
       await openFirebasePinFlow(context, 'google');
     } catch (e) {
       if (!mounted) return;
@@ -465,6 +468,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: TextField(
               controller: controller,
               keyboardType: keyboardType,
+              keyboardAppearance: Brightness.light,
               obscureText: isPassword && isObscured,
               style: GoogleFonts.rasa(
                 fontSize: 21,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../forget_password_screen.dart';
+import '../login_screen.dart';
 import 'api_service.dart';
 import 'app_icons.dart';
 import 'firebase_service.dart';
@@ -101,6 +102,11 @@ class _XemaPinViewState extends State<XemaPinView> {
       return;
     }
 
+    if (WalletService.isPinBlockedNotifier.value) {
+      _showBlockedVerificationDialog();
+      return;
+    }
+
     final pin = _pin;
     setState(() => _isSubmitting = true);
     String? error;
@@ -110,11 +116,23 @@ class _XemaPinViewState extends State<XemaPinView> {
           FirebaseService.currentUser != null || ApiService.authToken != null;
       final valid = useServer
           ? await ApiService.verifyTransactionPin(pin)
-          : WalletService.verifyPin(pin);
+          : WalletService.verifyPinWithLimit(pin);
+      if (useServer && !valid) {
+        WalletService.failedPinAttemptsNotifier.value++;
+        WalletService.isPinBlockedNotifier.value =
+            WalletService.failedPinAttemptsNotifier.value >=
+                WalletService.maxPinAttempts;
+      } else if (useServer && valid) {
+        WalletService.unblockPin();
+      }
       wrongPin = !valid;
-      if (wrongPin)
-        error =
-            widget.showWrongPinNotice ? 'PIN salah' : 'PIN transaksi salah.';
+      if (wrongPin) {
+        final attempts = WalletService.failedPinAttemptsNotifier.value;
+        final limit = WalletService.maxPinAttempts;
+        error = widget.showWrongPinNotice
+            ? 'PIN salah'
+            : 'PIN Anda salah ($attempts/$limit).';
+      }
     } catch (e) {
       error = e is StateError
           ? e.message.toString()
@@ -138,11 +156,92 @@ class _XemaPinViewState extends State<XemaPinView> {
             ),
           );
       }
+      if (wrongPin && WalletService.isPinBlockedNotifier.value) {
+        _showBlockedVerificationDialog();
+      }
       return;
     }
 
     HapticFeedback.mediumImpact();
     widget.onPinSuccess(pin);
+  }
+
+  Future<void> _showBlockedVerificationDialog() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.lock_person_rounded,
+                color: Color(0xFFC62828), size: 28),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Akun Diblokir Sementara',
+                style: GoogleFonts.poppins(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFC62828),
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Anda telah salah memasukkan PIN sebanyak 3 kali. Demi keamanan, silakan verifikasi akun Anda ulang untuk membuka blokir.',
+          style: GoogleFonts.poppins(fontSize: 13, color: Colors.black87),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogCtx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ForgetPasswordScreen(),
+                ),
+              );
+            },
+            child: Text(
+              'Verifikasi OTP / Reset',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF772096),
+              ),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFCA31FF),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () async {
+              await WalletService.signOutSession();
+              if (!dialogCtx.mounted) return;
+              Navigator.pop(dialogCtx);
+              if (!mounted) return;
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+            },
+            child: Text(
+              'Verifikasi Akun Ulang',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {

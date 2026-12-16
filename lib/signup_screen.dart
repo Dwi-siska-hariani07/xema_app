@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'core/firebase_service.dart';
+import 'core/wallet_service.dart';
 import 'login_screen.dart';
 import 'pin_screen.dart';
 import 'signup_verify_otp_screen.dart';
@@ -29,10 +30,7 @@ class SignUpValidator {
     if (normalized.isEmpty) {
       return 'Nomor HP wajib diisi';
     }
-    if (!RegExp(r'^08[0-9]{8,12}$').hasMatch(normalized)) {
-      return 'Gunakan nomor HP Indonesia yang valid (08xx, 10-14 digit)';
-    }
-    return null;
+    return WalletService.validateProviderPhone(normalized);
   }
 
   static String? validateEmail(String raw) {

@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'api_service.dart';
-import 'midtrans_webview_screen.dart';
 import 'wallet_service.dart';
 
-/// Layar Instruksi Pembayaran Bank Virtual Account / E-Wallet / Midtrans Sandbox.
-/// Digunakan saat user memilih metode Transfer Bank atau E-Wallet di menu PPOB.
+/// Layar Menunggu Pembayaran Virtual Account Bank / E-Wallet.
+/// Memantau status transaksi di backend secara berkala hingga pembayaran selesai.
 class BankPaymentInstructionScreen extends StatefulWidget {
   final String transactionType;
   final String title;
@@ -18,6 +17,15 @@ class BankPaymentInstructionScreen extends StatefulWidget {
   final int baseAmount;
   final int adminFee;
   final WidgetBuilder successReceiptBuilder;
+  final int? initialTransactionId;
+  final Future<String?> Function(int transactionId)? statusChecker;
+  final String? initialOrderId;
+  final String? initialReferenceNo;
+  final Future<PlnStatusResult?> Function(String orderId)? plnStatusChecker;
+  final Widget Function(BuildContext context, PlnStatusResult? settledResult)?
+      settledReceiptBuilder;
+  final ValueChanged<PlnStatusResult?>? onPlnSettled;
+  final Duration pollInterval;
 
   const BankPaymentInstructionScreen({
     super.key,
@@ -30,6 +38,14 @@ class BankPaymentInstructionScreen extends StatefulWidget {
     required this.baseAmount,
     this.adminFee = 1500,
     required this.successReceiptBuilder,
+    this.initialTransactionId,
+    this.statusChecker,
+    this.initialOrderId,
+    this.initialReferenceNo,
+    this.plnStatusChecker,
+    this.settledReceiptBuilder,
+    this.onPlnSettled,
+    this.pollInterval = const Duration(seconds: 3),
   });
 
   @override
@@ -41,10 +57,20 @@ class _BankPaymentInstructionScreenState
     extends State<BankPaymentInstructionScreen> {
   int _remainingSeconds = 15 * 60; // Batas waktu pembayaran 15 menit
   Timer? _timer;
-  bool _isConfirming = false;
+  Timer? _pollTimer;
   bool _isLoadingGateway = true;
-  String? _gatewayUrl;
+  bool _isPolling = false;
+  bool _isSettled = false;
+  int? _transactionId;
   String _vaNumber = '';
+  String _paymentRef = '';
+
+  static const Set<String> _ewalletChannels = {
+    'gopay',
+    'dana',
+    'ovo',
+    'shopeepay',
+  };
 
   static const Map<String, String> _bankPrefixes = {
     'bca': '8801',
@@ -61,6 +87,9 @@ class _BankPaymentInstructionScreenState
     'shopeepay': '1220',
   };
 
+  bool get _isEwallet =>
+      _ewalletChannels.contains(widget.channelCode.toLowerCase());
+
   @override
   void initState() {
     super.initState();
@@ -68,13 +97,26 @@ class _BankPaymentInstructionScreenState
       widget.channelCode,
       widget.targetNumber,
     );
+    _paymentRef = _generateEwalletReference(
+      widget.channelCode,
+      widget.targetNumber,
+    );
     _startCountdown();
     _initGatewayTransaction();
+  }
+
+  String _generateEwalletReference(String channel, String target) {
+    final cleanTarget = target.replaceAll(RegExp(r'[^0-9]'), '');
+    final suffix = cleanTarget.length >= 6
+        ? cleanTarget.substring(cleanTarget.length - 6)
+        : cleanTarget.padLeft(6, '0');
+    return 'XM-${channel.toUpperCase()}-$suffix';
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
@@ -98,11 +140,35 @@ class _BankPaymentInstructionScreenState
         setState(() => _remainingSeconds--);
       } else {
         timer.cancel();
+        _pollTimer?.cancel();
       }
     });
   }
 
   Future<void> _initGatewayTransaction() async {
+    if (widget.initialOrderId != null) {
+      setState(() {
+        if (widget.initialReferenceNo != null &&
+            widget.initialReferenceNo!.isNotEmpty) {
+          _paymentRef = widget.initialReferenceNo!;
+        } else {
+          _paymentRef = widget.initialOrderId!;
+        }
+        _isLoadingGateway = false;
+      });
+      _startPolling();
+      return;
+    }
+
+    if (widget.initialTransactionId != null) {
+      setState(() {
+        _transactionId = widget.initialTransactionId;
+        _isLoadingGateway = false;
+      });
+      _startPolling();
+      return;
+    }
+
     final result = await ApiService.submitTransaction(
       type: widget.transactionType,
       title: '${widget.title} (${widget.paymentMethodLabel})',
@@ -112,19 +178,132 @@ class _BankPaymentInstructionScreenState
       amount: widget.baseAmount,
       adminFee: widget.adminFee,
       metadata: {
-        'virtual_account': _vaNumber.replaceAll(' ', ''),
+        if (!_isEwallet) 'virtual_account': _vaNumber.replaceAll(' ', ''),
         'channel': widget.channelCode,
-        'gateway': 'midtrans_sandbox',
+        'await_payment': true,
       },
     );
 
     if (!mounted) return;
+    final tx = result?['transaction'] as Map<String, dynamic>?;
+    final serverMeta = tx?['metadata'];
+    String? serverVa;
+    if (serverMeta is Map && serverMeta['virtual_account'] != null) {
+      serverVa = serverMeta['virtual_account'].toString().trim();
+    }
+    final serverRef = tx?['reference_no']?.toString().trim();
+
     setState(() {
       _isLoadingGateway = false;
-      final tx = result?['transaction'] as Map<String, dynamic>?;
-      _gatewayUrl = tx?['payment_gateway_url']?.toString() ??
-          'https://app.sandbox.midtrans.com/snap/v2/vtweb/xema-${widget.channelCode}-${DateTime.now().millisecondsSinceEpoch}';
+      _transactionId = (tx?['id'] as num?)?.toInt();
+      if (serverVa != null && serverVa.isNotEmpty) {
+        _vaNumber = serverVa;
+      }
+      if (serverRef != null && serverRef.isNotEmpty) {
+        _paymentRef = serverRef;
+      }
     });
+
+    if (_transactionId != null) {
+      _startPolling();
+    }
+  }
+
+  bool get _hasActiveOrder =>
+      _transactionId != null || widget.initialOrderId != null;
+
+  void _startPolling() {
+    if (_isSettled || !_hasActiveOrder) return;
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(
+      widget.pollInterval,
+      (_) => _checkPaymentStatus(),
+    );
+  }
+
+  Future<void> _checkPaymentStatus() async {
+    if (!mounted ||
+        _isSettled ||
+        _isPolling ||
+        !_hasActiveOrder ||
+        _remainingSeconds <= 0) {
+      return;
+    }
+
+    _isPolling = true;
+    try {
+      if (widget.initialOrderId != null) {
+        final plnRes = await (widget.plnStatusChecker
+                ?.call(widget.initialOrderId!) ??
+            ApiService.plnTransactionStatus(widget.initialOrderId!));
+        if (!mounted || _isSettled || plnRes == null) return;
+        if (plnRes.status == 'SUCCESS') {
+          await _completePayment(plnResult: plnRes);
+        } else if (plnRes.status == 'FAILED' || plnRes.status == 'EXPIRED') {
+          _pollTimer?.cancel();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Pembayaran PLN dibatalkan atau kadaluarsa.',
+                style: GoogleFonts.poppins(fontSize: 13),
+              ),
+              backgroundColor: const Color(0xFFC62828),
+            ),
+          );
+        }
+        return;
+      }
+
+      final status = await (widget.statusChecker?.call(_transactionId!) ??
+          ApiService.fetchTransactionStatus(_transactionId!));
+      if (!mounted || _isSettled) return;
+
+      if (status == 'success') {
+        await _completePayment();
+      } else if (status == 'failed') {
+        _pollTimer?.cancel();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Pembayaran dibatalkan atau kadaluarsa.',
+              style: GoogleFonts.poppins(fontSize: 13),
+            ),
+            backgroundColor: const Color(0xFFC62828),
+          ),
+        );
+      }
+    } finally {
+      _isPolling = false;
+    }
+  }
+
+  Future<void> _completePayment({PlnStatusResult? plnResult}) async {
+    if (_isSettled) return;
+    _isSettled = true;
+    _timer?.cancel();
+    _pollTimer?.cancel();
+
+    widget.onPlnSettled?.call(plnResult);
+
+    if (ApiService.authToken != null) {
+      await ApiService.fetchTransactions();
+    } else {
+      WalletService.recordLocalTransactionOnly(
+        title:
+            '${widget.title}\n${widget.targetNumber} (${widget.paymentMethodLabel})',
+        totalAmount: widget.baseAmount + widget.adminFee,
+      );
+    }
+
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: widget.settledReceiptBuilder != null
+            ? (ctx) => widget.settledReceiptBuilder!(ctx, plnResult)
+            : widget.successReceiptBuilder,
+      ),
+    );
   }
 
   String _formatCountdown(int totalSec) {
@@ -148,33 +327,24 @@ class _BankPaymentInstructionScreenState
     );
   }
 
-  void _confirmPaid() {
-    if (_remainingSeconds <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kode pembayaran sudah kadaluarsa. Silakan ulangi transaksi.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isConfirming = true);
-    WalletService.recordLocalTransactionOnly(
-      title: '${widget.title}\n${widget.targetNumber} (${widget.paymentMethodLabel})',
-      totalAmount: widget.baseAmount + widget.adminFee,
-    );
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: widget.successReceiptBuilder),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final total = widget.baseAmount + widget.adminFee;
     final formattedTotal = 'Rp ${WalletService.formatRupiah(total)}';
+    final codeTitle =
+        _isEwallet ? 'ID Pembayaran / Referensi' : 'Nomor Virtual Account';
+    final copyLabel =
+        _isEwallet ? 'ID Pembayaran' : 'Nomor Virtual Account';
+    final displayCode = _isEwallet ? _paymentRef : _vaNumber;
+    final paymentSteps = _isEwallet
+        ? '1. Permintaan tagihan sebesar $formattedTotal telah diteruskan ke akun ${widget.paymentMethodLabel} Anda.\n'
+            '2. Buka notifikasi atau menu Tagihan di aplikasi ${widget.paymentMethodLabel}.\n'
+            '3. Pastikan ID Pembayaran $displayCode dan nominal sudah sesuai, lalu konfirmasi dengan PIN Anda.\n'
+            '4. Halaman ini akan otomatis diperbarui setelah pembayaran disetujui.'
+        : '1. Buka aplikasi Mobile Banking atau ATM ${widget.paymentMethodLabel}.\n'
+            '2. Pilih menu Transfer → Virtual Account / Pembayaran.\n'
+            '3. Masukkan kode $_vaNumber lalu pastikan nominal $formattedTotal.\n'
+            '4. Selesaikan pembayaran. Status transaksi akan otomatis diperbarui setelah terverifikasi.';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F1FA),
@@ -186,7 +356,7 @@ class _BankPaymentInstructionScreenState
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Kode Pembayaran Bank',
+          'Menunggu Pembayaran',
           style: GoogleFonts.robotoSlab(
             fontSize: 19,
             fontWeight: FontWeight.bold,
@@ -247,7 +417,7 @@ class _BankPaymentInstructionScreenState
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      'Midtrans Sandbox',
+                      _isEwallet ? 'E-Wallet' : 'Transfer Bank',
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -293,7 +463,7 @@ class _BankPaymentInstructionScreenState
                   ),
                   const Divider(height: 24),
                   Text(
-                    'Nomor Virtual Account / Kode Bayar',
+                    codeTitle,
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -318,19 +488,21 @@ class _BankPaymentInstructionScreenState
                       children: [
                         Expanded(
                           child: SelectableText(
-                            _vaNumber,
+                            displayCode,
                             style: GoogleFonts.robotoSlab(
-                              fontSize: 20,
+                              fontSize: _isEwallet ? 16 : 20,
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF1C0823),
-                              letterSpacing: 1.1,
+                              letterSpacing: _isEwallet ? 0.4 : 1.1,
                             ),
                           ),
                         ),
                         ElevatedButton.icon(
                           onPressed: () => _copyCode(
-                            'Kode Virtual Account',
-                            _vaNumber.replaceAll(' ', ''),
+                            copyLabel,
+                            _isEwallet
+                                ? displayCode
+                                : displayCode.replaceAll(' ', ''),
                           ),
                           icon: const Icon(Icons.copy_rounded, size: 16),
                           label: const Text('Salin'),
@@ -370,43 +542,10 @@ class _BankPaymentInstructionScreenState
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  if (_isLoadingGateway)
-                    const LinearProgressIndicator(color: Color(0xFFCA31FF))
-                  else if (_gatewayUrl != null)
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3F4F6),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.verified_user_rounded,
-                            color: Color(0xFF2E7D32),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Terhubung ke Midtrans Sandbox:\n$_gatewayUrl',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                color: const Color(0xFF374151),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.copy_rounded, size: 18),
-                            onPressed: () =>
-                                _copyCode('Link Midtrans', _gatewayUrl!),
-                          ),
-                        ],
-                      ),
-                    ),
+                  if (_isLoadingGateway) ...[
+                    const SizedBox(height: 14),
+                    const LinearProgressIndicator(color: Color(0xFFCA31FF)),
+                  ],
                 ],
               ),
             ),
@@ -430,10 +569,7 @@ class _BankPaymentInstructionScreenState
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '1. Buka aplikasi Mobile Banking / ATM ${widget.paymentMethodLabel}.\n'
-                    '2. Pilih menu Transfer → Virtual Account / Pembayaran.\n'
-                    '3. Masukkan kode $_vaNumber lalu pastikan nominal $formattedTotal.\n'
-                    '4. Selesaikan pembayaran lalu tekan tombol konfirmasi di bawah.',
+                    paymentSteps,
                     style: GoogleFonts.poppins(
                       fontSize: 12.5,
                       height: 1.55,
@@ -443,65 +579,53 @@ class _BankPaymentInstructionScreenState
                 ],
               ),
             ),
-            const SizedBox(height: 18),
-            if (!_isLoadingGateway && _gatewayUrl != null) ...[
-              SizedBox(
-                height: 50,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final paid = await Navigator.push<bool>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => MidtransWebViewScreen(
-                          paymentUrl: _gatewayUrl!,
-                          title: 'Midtrans · ${widget.paymentMethodLabel}',
-                        ),
-                      ),
-                    );
-                    if (paid == true && mounted) {
-                      _confirmPaid();
-                    }
-                  },
-                  icon: const Icon(Icons.payment_rounded, color: Color(0xFF52086B)),
-                  label: Text(
-                    'Buka Halaman Checkout Midtrans',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF52086B),
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFF772096), width: 1.5),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            SizedBox(
+            const SizedBox(height: 20),
+            Container(
               height: 52,
-              child: ElevatedButton(
-                onPressed: _isConfirming ? null : _confirmPaid,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFCA31FF),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(26),
+              decoration: BoxDecoration(
+                color: const Color(0xFFCA31FF),
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x40CA31FF),
+                    blurRadius: 8,
+                    offset: Offset(0, 3),
                   ),
-                ),
-                child: Text(
-                  _isConfirming
-                      ? 'Memverifikasi Pembayaran...'
-                      : 'Saya Sudah Transfer / Konfirmasi',
-                  style: GoogleFonts.robotoSlab(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.hourglass_top_rounded,
+                    color: Colors.white,
+                    size: 20,
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _remainingSeconds > 0
+                        ? 'Menunggu Pembayaran'
+                        : 'Pembayaran Kadaluarsa',
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _hasActiveOrder
+                  ? 'Halaman ini akan otomatis beralih setelah pembayaran terkonfirmasi oleh sistem.'
+                  : (!_isLoadingGateway
+                      ? 'Menunggu koneksi server untuk memverifikasi status pembayaran.'
+                      : 'Menyiapkan kode pembayaran...'),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                color: const Color(0xFF6B7280),
               ),
             ),
           ],

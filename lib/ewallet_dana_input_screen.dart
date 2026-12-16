@@ -1,41 +1,164 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
+import 'core/wallet_service.dart';
 import 'ewallet_dana_nominal_screen.dart';
 
 class EwalletDanaInputScreen extends StatefulWidget {
-  const EwalletDanaInputScreen({super.key});
+  final String merchantName;
+  final String merchantIconPath;
+  final int minDigits;
+  final int maxDigits;
+
+  const EwalletDanaInputScreen({
+    super.key,
+    this.merchantName = 'DANA',
+    this.merchantIconPath = 'assets/images/ewallet_dana_icon.png',
+    this.minDigits = 10,
+    this.maxDigits = 13,
+  });
 
   @override
   State<EwalletDanaInputScreen> createState() => _EwalletDanaInputScreenState();
 }
 
 class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
-  // Nomor handphone yang diketik
-  String _phoneNumber = '';
-  // State keyboard numerik: default terbuka, ditutup jika klik tombol centang ✓
-  bool _isKeyboardVisible = true;
+  final TextEditingController _phoneController = TextEditingController();
+  final FocusNode _phoneFocusNode = FocusNode();
+  bool _isInputFocused = false;
+  RecipientLookupResult? _lookupResult;
+  int _lookupNonce = 0;
 
-  void _onNumberTap(String number) {
-    if (_phoneNumber.length < 15) {
-      setState(() {
-        _phoneNumber += number;
-      });
-    }
-  }
-
-  void _onDeleteTap() {
-    if (_phoneNumber.isNotEmpty) {
-      setState(() {
-        _phoneNumber = _phoneNumber.substring(0, _phoneNumber.length - 1);
-      });
-    }
-  }
-
-  void _onCheckmarkTap() {
-    // Logika tombol lanjut setelah nomor handphone terisi
-    setState(() {
-      _isKeyboardVisible = false;
+  @override
+  void initState() {
+    super.initState();
+    _phoneFocusNode.addListener(() {
+      if (mounted) {
+        setState(() {
+          _isInputFocused = _phoneFocusNode.hasFocus;
+        });
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _phoneFocusNode.dispose();
+    super.dispose();
+  }
+
+  String get _digitsOnly =>
+      WalletService.normalizePhoneDigits(_phoneController.text);
+
+  Future<void> _onPhoneChanged(String value) async {
+    setState(() {});
+    final digits = WalletService.normalizePhoneDigits(value);
+    if (digits.length < 4) {
+      if (_lookupResult != null) {
+        setState(() => _lookupResult = null);
+      }
+      return;
+    }
+
+    final spec = WalletService.operatorSpecForPhone(digits);
+    if (spec == null) {
+      setState(() {
+        _lookupResult = const RecipientLookupResult(
+          found: false,
+          validPrefix: false,
+          message: 'Nomor ini tidak ditemukan',
+        );
+      });
+      return;
+    }
+
+    if (digits.length > spec.maxDigits) {
+      setState(() {
+        _lookupResult = const RecipientLookupResult(
+          found: false,
+          validPrefix: true,
+          message: 'Nomor ini tidak ditemukan',
+        );
+      });
+      return;
+    }
+
+    if (digits.length < spec.minDigits) {
+      if (_lookupResult != null) {
+        setState(() => _lookupResult = null);
+      }
+      return;
+    }
+
+    final reqId = ++_lookupNonce;
+    final res = await ApiService.lookupRecipient(
+      rawPhone: digits,
+      merchant: widget.merchantName,
+    );
+    if (!mounted || reqId != _lookupNonce) return;
+    setState(() => _lookupResult = res);
+  }
+
+  void _showErrorNotice(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+          content: Text(msg, style: GoogleFonts.poppins(fontSize: 12.5)),
+          backgroundColor: const Color(0xFFC62828),
+        ),
+      );
+  }
+
+  Future<void> _onContinue() async {
+    FocusScope.of(context).unfocus();
+    final digits = _digitsOnly;
+    final spec = WalletService.operatorSpecForPhone(digits);
+    if (spec == null) {
+      _showErrorNotice(
+        digits.length < 4
+            ? 'Nomor ${widget.merchantName} minimal ${widget.minDigits} digit.'
+            : 'Nomor ini tidak ditemukan',
+      );
+      return;
+    }
+    if (digits.length < spec.minDigits) {
+      _showErrorNotice('Nomor ${widget.merchantName} minimal ${spec.minDigits} digit.');
+      return;
+    }
+    if (digits.length > spec.maxDigits) {
+      _showErrorNotice('Nomor ini tidak ditemukan');
+      return;
+    }
+
+    final res = await ApiService.lookupRecipient(
+      rawPhone: digits,
+      merchant: widget.merchantName,
+    );
+    if (!mounted) return;
+    setState(() => _lookupResult = res);
+
+    if (!res.found || res.maskedName == null) {
+      _showErrorNotice(res.message);
+      return;
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EwalletDanaNominalScreen(
+          phoneNumber: digits,
+          merchantName: widget.merchantName,
+          merchantIconPath: widget.merchantIconPath,
+          recipientMaskedName: res.maskedName!,
+        ),
+      ),
+    );
   }
 
   @override
@@ -44,6 +167,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       body: SizedBox(
         width: size.width,
         height: size.height,
@@ -51,7 +175,6 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
           fit: BoxFit.fill,
           alignment: Alignment.center,
           child: SizedBox(
-            // Kanvas presisi 1:1 Figma (393 x 852)
             width: 393,
             height: 852,
             child: Stack(
@@ -59,15 +182,13 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // =============================================================
                     // 1. HEADER UNGU FIGMA
-                    // Berisi: Tombol Back (Ungu Tua #52086B), Judul "E-Wallet" (Ungu Tua #52086B), Icon Dompet Ungu Tua
-                    // =============================================================
                     Container(
                       width: 393,
                       height: 110,
                       color: const Color(0xFFC736FE),
-                      padding: const EdgeInsets.only(top: 45, left: 16, right: 18),
+                      padding:
+                          const EdgeInsets.only(top: 45, left: 16, right: 18),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -92,7 +213,6 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                               ),
                             ],
                           ),
-                          // Icon dompet ungu tua
                           Image.asset(
                             'assets/images/ewallet_header_wallet.png',
                             width: 30,
@@ -105,11 +225,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
 
                     const SizedBox(height: 20),
 
-                    // =============================================================
-                    // 2. KOTAK 1: NAMA MERCHANT (DANA)
-                    // Saat keyboard aktif: border highlight biru muda Figma
-                    // Saat keyboard tutup / DANA1: border abu-abu halus / shadow subtle Figma
-                    // =============================================================
+                    // 2. KOTAK 1: NAMA MERCHANT (Asli Figma)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
@@ -131,10 +247,10 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: _isKeyboardVisible
-                                    ? const Color(0xFF00A2FD) // Highlight biru frame DANA
-                                    : const Color(0xFFE2E2E2), // Frame DANA1
-                                width: _isKeyboardVisible ? 2.5 : 1.5,
+                                color: _isInputFocused
+                                    ? const Color(0xFF00A2FD)
+                                    : const Color(0xFFE2E2E2),
+                                width: _isInputFocused ? 2.5 : 1.5,
                               ),
                               boxShadow: const [
                                 BoxShadow(
@@ -148,14 +264,14 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                             child: Row(
                               children: [
                                 Image.asset(
-                                  'assets/images/ewallet_dana_icon.png',
+                                  widget.merchantIconPath,
                                   width: 32,
                                   height: 32,
                                   fit: BoxFit.contain,
                                 ),
                                 const SizedBox(width: 14),
                                 Text(
-                                  'DANA',
+                                  widget.merchantName,
                                   style: GoogleFonts.poppins(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -171,17 +287,14 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
 
                     const SizedBox(height: 24),
 
-                    // =============================================================
-                    // 3. KOTAK 2: NOMOR HANDPHONE / REKENING
-                    // Klik pada kotak akan memunculkan kembali keyboard jika tertutup
-                    // =============================================================
+                    // 3. KOTAK 2: NOMOR HANDPHONE (Keyboard Standar HP Tema Light)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Nama Merchant',
+                            'Nomor Handphone',
                             style: GoogleFonts.poppins(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -189,156 +302,106 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          GestureDetector(
-                            onTap: () {
-                              if (!_isKeyboardVisible) {
-                                setState(() {
-                                  _isKeyboardVisible = true;
-                                });
-                              }
-                            },
-                            child: Container(
-                              width: 345,
-                              height: 54,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: const Color(0xFFD6D6D6),
-                                  width: 1.5,
-                                ),
-                              ),
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      _phoneNumber.isEmpty ? '' : _phoneNumber,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF1E1E1E),
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ),
-                                  // Icon buku kontak ungu
-                                  Image.asset(
-                                    'assets/images/ewallet_contact_icon.png',
-                                    width: 22,
-                                    height: 22,
-                                    fit: BoxFit.contain,
-                                  ),
-                                ],
+                          Container(
+                            width: 345,
+                            height: 54,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFD6D6D6),
+                                width: 1.5,
                               ),
                             ),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _phoneController,
+                                    focusNode: _phoneFocusNode,
+                                    keyboardType: TextInputType.phone,
+                                    keyboardAppearance: Brightness.light,
+                                    textInputAction: TextInputAction.done,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(15),
+                                    ],
+                                    onChanged: _onPhoneChanged,
+                                    onSubmitted: (_) => _onContinue(),
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF1E1E1E),
+                                      letterSpacing: 0.5,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                                Image.asset(
+                                  'assets/images/ewallet_contact_icon.png',
+                                  width: 22,
+                                  height: 22,
+                                  fit: BoxFit.contain,
+                                ),
+                              ],
+                            ),
                           ),
+                          if (_lookupResult != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _lookupResult!.found &&
+                                      _lookupResult!.maskedName != null
+                                  ? 'Nama penerima: ${_lookupResult!.maskedName}'
+                                  : _lookupResult!.message,
+                              style: GoogleFonts.poppins(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: _lookupResult!.found
+                                    ? const Color(0xFF52086B)
+                                    : const Color(0xFFC62828),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ],
                 ),
 
-                // =============================================================
-                // 4. TOMBOL "Lanjutkan" (Gambar 3 / Frame DANA1)
-                // Muncul saat keyboard hilang setelah klik tombol centang ✓
-                // =============================================================
-                if (!_isKeyboardVisible)
-                  Positioned(
-                    bottom: 60,
-                    left: 28,
-                    right: 28,
-                    child: SizedBox(
-                      height: 50,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          // Aksi Lanjutkan ke tahap DANA2 berikutnya (pilih nominal)
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => EwalletDanaNominalScreen(
-                                phoneNumber: _phoneNumber,
-                              ),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFCA31FF), // Warna ungu tombol Figma #CA31FF
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                // 4. TOMBOL "Lanjutkan" (Asli Figma)
+                Positioned(
+                  bottom: 60,
+                  left: 28,
+                  right: 28,
+                  child: SizedBox(
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _onContinue,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFCA31FF),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Text(
-                          'Lanjutkan',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
+                      ),
+                      child: Text(
+                        'Lanjutkan',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                         ),
                       ),
                     ),
                   ),
-
-                // =============================================================
-                // 5. KEYPAD NUMERIK 4x4 (Gambar 2 / Figma Frame DANA)
-                // Didesain lebih proporsional & compact (tidak terlalu besar)
-                // =============================================================
-                if (_isKeyboardVisible)
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    height: 260, // Ukuran lebih compact sesuai gambar 2
-                    child: Container(
-                      color: const Color(0xFFD9D9D9), // Background abu-abu keypad Figma
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          // Row 1: 1, 2, 3, -
-                          _buildKeypadRow([
-                            _buildKeyBtn('1', () => _onNumberTap('1')),
-                            _buildKeyBtn('2', () => _onNumberTap('2')),
-                            _buildKeyBtn('3', () => _onNumberTap('3')),
-                            _buildKeyBtn('-', () => _onNumberTap('-')),
-                          ]),
-                          // Row 2: 4, 5, 6, [bracket dash]
-                          _buildKeypadRow([
-                            _buildKeyBtn('4', () => _onNumberTap('4')),
-                            _buildKeyBtn('5', () => _onNumberTap('5')),
-                            _buildKeyBtn('6', () => _onNumberTap('6')),
-                            _buildCustomDashBtn(),
-                          ]),
-                          // Row 3: 7, 8, 9, ⌫
-                          _buildKeypadRow([
-                            _buildKeyBtn('7', () => _onNumberTap('7')),
-                            _buildKeyBtn('8', () => _onNumberTap('8')),
-                            _buildKeyBtn('9', () => _onNumberTap('9')),
-                            _buildActionIconBtn(
-                              icon: Icons.backspace_outlined,
-                              size: 19,
-                              onTap: _onDeleteTap,
-                            ),
-                          ]),
-                          // Row 4: ' , 0 , . , ✓
-                          _buildKeypadRow([
-                            _buildKeyBtn("'", () => _onNumberTap("'")),
-                            _buildKeyBtn('0', () => _onNumberTap('0')),
-                            _buildKeyBtn('.', () => _onNumberTap('.')),
-                            _buildActionIconBtn(
-                              icon: Icons.check_rounded,
-                              size: 24,
-                              onTap: _onCheckmarkTap,
-                            ),
-                          ]),
-                        ],
-                      ),
-                    ),
-                  ),
+                ),
               ],
             ),
           ),
@@ -346,120 +409,4 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
       ),
     );
   }
-
-  Widget _buildKeypadRow(List<Widget> buttons) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: buttons,
-    );
-  }
-
-  Widget _buildKeyBtn(String value, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 78,
-        height: 44, // Tinggi proporsional lebih compact
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 2,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          value,
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF1E1E1E),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionIconBtn({
-    required IconData icon,
-    required double size,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 78,
-        height: 44,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 2,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Icon(
-          icon,
-          size: size,
-          color: const Color(0xFF1E1E1E),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCustomDashBtn() {
-    return GestureDetector(
-      onTap: () => _onNumberTap('_'),
-      child: Container(
-        width: 78,
-        height: 44,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 2,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: CustomPaint(
-          size: const Size(16, 6),
-          painter: _BottomBracketPainter(),
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomBracketPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF1E1E1E)
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.square
-      ..style = PaintingStyle.stroke;
-
-    final path = Path();
-    path.moveTo(0, 0);
-    path.lineTo(0, size.height);
-    path.lineTo(size.width, size.height);
-    path.lineTo(size.width, 0);
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -22,6 +22,11 @@ class WalletService {
   static final ValueNotifier<String> userPhoneNotifier = ValueNotifier<String>('0851 2343 5656');
   static final ValueNotifier<String> userAddressNotifier = ValueNotifier<String>('');
   static String _userPin = '123456';
+  static const int maxPinAttempts = 3;
+  static const int freeAdminQuotaLimit = 10;
+  static final ValueNotifier<int> failedPinAttemptsNotifier = ValueNotifier<int>(0);
+  static final ValueNotifier<bool> isPinBlockedNotifier = ValueNotifier<bool>(false);
+  static final ValueNotifier<int> usedFreeAdminCountNotifier = ValueNotifier<int>(0);
 
   static List<Map<String, dynamic>> _defaultNotifications() => [
         {
@@ -95,11 +100,197 @@ class WalletService {
   static void setUserPin(String pin) {
     if (pin.length == 6) {
       _userPin = pin;
+      unblockPin();
     }
+  }
+
+  static void unblockPin() {
+    failedPinAttemptsNotifier.value = 0;
+    isPinBlockedNotifier.value = false;
   }
 
   static bool verifyPin(String enteredPin) {
     return enteredPin.length == 6 && enteredPin == _userPin;
+  }
+
+  /// Validasi PIN terpusat dengan batas maksimal 3x percobaan salah.
+  /// Jika salah >= 3 kali, akun otomatis diblokir sampai verifikasi ulang.
+  static bool verifyPinWithLimit(String enteredPin) {
+    if (isPinBlockedNotifier.value) return false;
+    if (verifyPin(enteredPin)) {
+      failedPinAttemptsNotifier.value = 0;
+      return true;
+    }
+    failedPinAttemptsNotifier.value += 1;
+    if (failedPinAttemptsNotifier.value >= maxPinAttempts) {
+      isPinBlockedNotifier.value = true;
+    }
+    return false;
+  }
+
+  static int get remainingFreeAdminQuota =>
+      (freeAdminQuotaLimit - usedFreeAdminCountNotifier.value)
+          .clamp(0, freeAdminQuotaLimit);
+
+  static int calculateEwalletAdminFee() => remainingFreeAdminQuota > 0 ? 0 : 500;
+
+  static int calculateBankTransferAdminFee() =>
+      remainingFreeAdminQuota > 0 ? 0 : 2000;
+
+  static String normalizePhoneDigits(String raw) {
+    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('62')) {
+      digits = '0${digits.substring(2)}';
+    }
+    return digits;
+  }
+
+  /// Menyamarkan nama menggunakan 'x' sesuai pola contoh: "annisa" -> "annxxx".
+  static String maskNameWithX(String rawName) {
+    final words = rawName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return 'Penxxxxx';
+    return words.map((word) {
+      if (word.length <= 1) return '${word}xx';
+      if (word.length <= 3) {
+        return '${word[0]}${'x' * (word.length - 1)}';
+      }
+      if (word.length == 4) {
+        return '${word.substring(0, 2)}xx';
+      }
+      return '${word.substring(0, 3)}${'x' * (word.length - 3)}';
+    }).join(' ');
+  }
+
+  /// Standar panjang digit nomor seluler Indonesia sesuai jenis provider/operator.
+  static ({String operatorName, int minDigits, int maxDigits})?
+      operatorSpecForPhone(String rawPhone) {
+    final digits = normalizePhoneDigits(rawPhone);
+    if (digits.length < 4) return null;
+    final prefix4 = digits.substring(0, 4);
+    const specMap = <String, ({String operatorName, int minDigits, int maxDigits})>{
+      // Telkomsel (standar 10-12 digit; by.U 0851 sampai 13 digit)
+      '0811': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0812': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0813': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0821': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0822': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0823': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0852': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0853': (operatorName: 'Telkomsel', minDigits: 10, maxDigits: 12),
+      '0851': (operatorName: 'by.U / Telkomsel', minDigits: 10, maxDigits: 13),
+      // Indosat Ooredoo (standar 10-12 digit)
+      '0814': (operatorName: 'Indosat', minDigits: 10, maxDigits: 12),
+      '0815': (operatorName: 'Indosat', minDigits: 10, maxDigits: 12),
+      '0816': (operatorName: 'Indosat', minDigits: 10, maxDigits: 12),
+      '0855': (operatorName: 'Indosat', minDigits: 10, maxDigits: 12),
+      '0856': (operatorName: 'Indosat', minDigits: 10, maxDigits: 12),
+      '0857': (operatorName: 'Indosat', minDigits: 10, maxDigits: 12),
+      '0858': (operatorName: 'Indosat', minDigits: 10, maxDigits: 12),
+      // XL Axiata (standar 10-12 digit)
+      '0817': (operatorName: 'XL', minDigits: 10, maxDigits: 12),
+      '0818': (operatorName: 'XL', minDigits: 10, maxDigits: 12),
+      '0819': (operatorName: 'XL', minDigits: 10, maxDigits: 12),
+      '0859': (operatorName: 'XL', minDigits: 10, maxDigits: 12),
+      '0877': (operatorName: 'XL', minDigits: 10, maxDigits: 12),
+      '0878': (operatorName: 'XL', minDigits: 10, maxDigits: 12),
+      // AXIS (standar sampai 13 digit)
+      '0831': (operatorName: 'AXIS', minDigits: 10, maxDigits: 13),
+      '0832': (operatorName: 'AXIS', minDigits: 10, maxDigits: 13),
+      '0833': (operatorName: 'AXIS', minDigits: 10, maxDigits: 13),
+      '0838': (operatorName: 'AXIS', minDigits: 10, maxDigits: 13),
+      // Tri / 3 (standar sampai 13 digit)
+      '0895': (operatorName: 'Tri', minDigits: 10, maxDigits: 13),
+      '0896': (operatorName: 'Tri', minDigits: 10, maxDigits: 13),
+      '0897': (operatorName: 'Tri', minDigits: 10, maxDigits: 13),
+      '0898': (operatorName: 'Tri', minDigits: 10, maxDigits: 13),
+      '0899': (operatorName: 'Tri', minDigits: 10, maxDigits: 13),
+      // Smartfren (standar 10-12 digit)
+      '0881': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0882': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0883': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0884': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0885': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0886': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0887': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0888': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+      '0889': (operatorName: 'Smartfren', minDigits: 10, maxDigits: 12),
+    };
+    return specMap[prefix4];
+  }
+
+  /// Validasi prefix 4 digit operator seluler resmi di Indonesia.
+  static bool isValidIndonesianMobilePrefix(String rawPhone) =>
+      operatorSpecForPhone(rawPhone) != null;
+
+  /// Validasi nomor HP terpusat sesuai standar panjang digit per provider Indonesia.
+  /// Mengembalikan `null` jika valid, atau `'Nomor tidak valid'` jika melanggar ketentuan.
+  static String? validateProviderPhone(String rawPhone) {
+    final digits = normalizePhoneDigits(rawPhone);
+    if (digits.isEmpty) {
+      return 'Silakan masukkan nomor handphone terlebih dahulu';
+    }
+    final spec = operatorSpecForPhone(digits);
+    if (spec == null) {
+      return 'Nomor tidak valid';
+    }
+    if (digits.length < spec.minDigits || digits.length > spec.maxDigits) {
+      return 'Nomor tidak valid';
+    }
+    return null;
+  }
+
+  /// Mengenali nama pemilik nomor tujuan berdasarkan direktori lokal atau standar provider Indonesia.
+  /// Untuk DANA/GoPay/ShopeePay tidak dibatasi harus ada di database selama nomor & panjang digit sesuai provider.
+  static String? lookupLocalRecipientName(
+    String rawPhone, {
+    String merchant = 'DANA',
+  }) {
+    final normalized = normalizePhoneDigits(rawPhone);
+    final spec = operatorSpecForPhone(normalized);
+    if (spec == null) return null;
+    if (normalized.length < spec.minDigits ||
+        normalized.length > spec.maxDigits) {
+      return null;
+    }
+
+    final myNormalized = normalizePhoneDigits(userPhoneNotifier.value);
+    if (normalized.isNotEmpty && normalized == myNormalized) {
+      return userNameNotifier.value;
+    }
+
+    if (merchant.toLowerCase() == 'xema') {
+      const xemaLocalAccounts = <String, String>{
+        '085123435656': 'Lisa Arunia',
+      };
+      return xemaLocalAccounts[normalized];
+    }
+
+    const sandboxDirectory = <String, String>{
+      '082273013438': 'Annisa Liandes',
+      '085189898989': 'Annisa Liandes',
+      '081234567890': 'Rina Putri',
+      '085711223344': 'Budi Santoso',
+    };
+    if (sandboxDirectory.containsKey(normalized)) {
+      return sandboxDirectory[normalized]!;
+    }
+
+    const fallbackNames = <String>[
+      'Annisa Rahma',
+      'Dewi Lestari',
+      'Nadia Pratama',
+      'Bagas Saputra',
+      'Fajar Nugroho',
+      'Tasya Amanda',
+      'Rizky Maulana',
+      'Putri Wulandari',
+    ];
+    final hash = normalized.codeUnits.fold<int>(0, (acc, c) => acc + c);
+    return fallbackNames[hash % fallbackNames.length];
   }
 
   static double get saldo => saldoNotifier.value;
@@ -126,6 +317,10 @@ class WalletService {
     userPhoneNotifier.value = '0851 2343 5656';
     userAddressNotifier.value = '';
     _userPin = '123456';
+    failedPinAttemptsNotifier.value = 0;
+    isPinBlockedNotifier.value = false;
+    usedFreeAdminCountNotifier.value = 0;
+    plnBayarLagiNotifier.value = _defaultPlnBayarLagi();
     transactionsNotifier.value = [
       {
         'month': 'Oktober 2026',
@@ -321,6 +516,9 @@ class WalletService {
   }) {
     final lowerMethod = paymentMethod.toLowerCase();
     final isWallet = lowerMethod.contains('saldo xema') || lowerMethod == 'xema';
+    if (type == 'ewallet' || type == 'transfer') {
+      usedFreeAdminCountNotifier.value += 1;
+    }
     recordLocalTransactionOnly(
       title: targetNumber.isEmpty ? title : '$title\n$targetNumber',
       totalAmount: totalAmount,
@@ -328,7 +526,7 @@ class WalletService {
       isIncome: isIncome,
     );
 
-    final baseAmount = (totalAmount - adminFee).clamp(1000, totalAmount);
+    final baseAmount = (totalAmount - adminFee).clamp(1, totalAmount);
     unawaited(
       ApiService.submitTransaction(
         type: type,
@@ -361,6 +559,57 @@ class WalletService {
       isIncome: true,
     );
     return true;
+  }
+
+  /// Daftar riwayat "Bayar lagi" untuk PLN Token & Tagihan.
+  static final ValueNotifier<List<Map<String, String>>> plnBayarLagiNotifier =
+      ValueNotifier<List<Map<String, String>>>(_defaultPlnBayarLagi());
+
+  static List<Map<String, String>> _defaultPlnBayarLagi() => [
+        {
+          'idpel': '45994543223',
+          'tipeLayanan': 'PRABAYAR',
+          'label': 'PLN Token . LISA ARUNIA',
+        },
+        {
+          'idpel': '171880022135',
+          'tipeLayanan': 'PASCABAYAR',
+          'label': 'PLN Tagihan . LI** AR*****',
+        },
+      ];
+
+  /// Menyamarkan nama pelanggan PLN (contoh: "LISA ARUNIA" -> "LI** AR****").
+  static String maskCustomerName(String rawName) {
+    final words =
+        rawName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return 'X***';
+    return words.map((word) {
+      if (word.length <= 1) return '*';
+      if (word.length <= 2) return '${word[0]}*';
+      final keep = word.length >= 5 ? 2 : 1;
+      final stars = (word.length - keep) < 3 ? 3 : (word.length - keep);
+      return '${word.substring(0, keep)}${'*' * stars}';
+    }).join(' ');
+  }
+
+  /// Menyimpan IDPEL ke daftar "Bayar lagi" PLN sesuai jenis layanan.
+  static void recordPlnBayarLagi({
+    required String idpel,
+    required String tipeLayanan,
+    required String label,
+  }) {
+    final normalizedType = tipeLayanan.toUpperCase();
+    final current = List<Map<String, String>>.from(plnBayarLagiNotifier.value);
+    current.removeWhere(
+      (item) =>
+          item['idpel'] == idpel && item['tipeLayanan'] == normalizedType,
+    );
+    current.insert(0, {
+      'idpel': idpel,
+      'tipeLayanan': normalizedType,
+      'label': label,
+    });
+    plnBayarLagiNotifier.value = current;
   }
 
   /// Membersihkan seluruh sesi pengguna lokal & Firebase saat Log Out.
