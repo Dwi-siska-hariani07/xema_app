@@ -350,13 +350,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            'G',
-                            style: GoogleFonts.poppins(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFFDB4437),
-                            ),
+                          Image.asset(
+                            'assets/icons/google_g.png',
+                            width: 18,
+                            height: 18,
+                            excludeFromSemantics: true,
                           ),
                           const SizedBox(width: 10),
                           Text(
