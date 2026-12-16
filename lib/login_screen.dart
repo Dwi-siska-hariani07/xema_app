@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'beranda_screen.dart';
-import 'core/api_service.dart';
+import 'pin_screen.dart';
 import 'core/firebase_service.dart';
 import 'forget_password_screen.dart';
 import 'signup_screen.dart';
@@ -64,23 +63,11 @@ class _LoginScreenState extends State<LoginScreen> {
         email: email,
         password: password,
       );
-      final user = credential.user;
-      if (user != null) {
-        await ApiService.syncFirebaseUser(
-          firebaseUid: user.uid,
-          email: user.email ?? email,
-          name: user.displayName,
-          authProvider: 'email',
-        );
-      }
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const BerandaScreen()),
-      );
+      if (!mounted || credential.user == null) return;
+      await openFirebasePinFlow(context, 'email');
     } catch (e) {
       if (!mounted) return;
-      _showError(FirebaseService.mapAuthError(e));
+      _showError(e is StateError ? e.message.toString() : FirebaseService.mapAuthError(e));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -94,23 +81,11 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final credential = await FirebaseService.signInWithGoogle();
       if (credential == null || !mounted) return;
-      final user = credential.user;
-      if (user != null) {
-        await ApiService.syncFirebaseUser(
-          firebaseUid: user.uid,
-          email: user.email ?? '',
-          name: user.displayName,
-          authProvider: 'google',
-        );
-      }
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const BerandaScreen()),
-      );
+      if (!mounted || credential.user == null) return;
+      await openFirebasePinFlow(context, 'google');
     } catch (e) {
       if (!mounted) return;
-      _showError(FirebaseService.mapAuthError(e));
+      _showError(e is StateError ? e.message.toString() : FirebaseService.mapAuthError(e));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

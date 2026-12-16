@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xema_app/signup_screen.dart';
+import 'package:xema_app/signup_verify_otp_screen.dart';
+import 'package:xema_app/profile_screen.dart';
+import 'package:xema_app/pin_screen.dart';
+import 'package:xema_app/core/api_service.dart';
 
 void main() {
   group('SignUpValidator unit tests', () {
     test('normalizes Indonesian phone prefixes and validates digits', () {
-      expect(SignUpValidator.normalizePhone('+62 812-3456-7890'), '081234567890');
+      expect(
+          SignUpValidator.normalizePhone('+62 812-3456-7890'), '081234567890');
       expect(SignUpValidator.normalizePhone('628123456789'), '08123456789');
       expect(SignUpValidator.validatePhone('081234567890'), isNull);
       expect(SignUpValidator.validatePhone('+6281234567890'), isNull);
@@ -37,7 +43,8 @@ void main() {
     });
 
     test('validates password strength and confirmation match', () {
-      expect(SignUpValidator.validatePassword('1234567'), 'Password minimal 8 karakter');
+      expect(SignUpValidator.validatePassword('1234567'),
+          'Password minimal 8 karakter');
       expect(
         SignUpValidator.validatePassword('abcdefgh'),
         'Password harus mengandung kombinasi huruf dan angka',
@@ -56,11 +63,8 @@ void main() {
   });
 
   group('SignUpScreen widget tests', () {
-    setUp(() {
-      RegisteredAccountStore.latestAccount = null;
-    });
-
-    testWidgets('renders 5 Figma fields without old UTS extra fields', (WidgetTester tester) async {
+    testWidgets('renders 5 Figma fields without old UTS extra fields',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(393, 852);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -92,7 +96,9 @@ void main() {
       expect(find.text('Upload Pas Foto Wajah'), findsNothing);
     });
 
-    testWidgets('shows validation errors on empty submit and navigates when valid', (WidgetTester tester) async {
+    testWidgets(
+        'shows validation errors on empty submit and navigates when valid',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(393, 852);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -139,10 +145,78 @@ void main() {
       await tester.tap(find.text('Daftar Sekarang'));
       await tester.pumpAndSettle();
 
-      expect(RegisteredAccountStore.latestAccount, isNotNull);
-      expect(RegisteredAccountStore.latestAccount!.phone, '081234567890');
-      expect(RegisteredAccountStore.latestAccount!.email, 'siska@xema.id');
+      expect(ApiService.authToken, isNull);
       expect(find.text('OTP Verification Route'), findsOneWidget);
+    });
+
+    testWidgets('wrong demo OTP does not advance to profile', (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: SignupVerifyOtpScreen(
+          email: 'draft@example.com',
+          onComplete: (_, __, ___) async =>
+              fail('OTP must not activate an account'),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 6; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit9);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Kode demo salah. Coba lagi.'), findsOneWidget);
+      expect(find.byType(ProfileScreen), findsNothing);
+
+      for (final key in [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit5,
+        LogicalKeyboardKey.digit6,
+      ]) {
+        await tester.sendKeyEvent(key);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(ApiService.authToken, isNull);
+    });
+
+    testWidgets(
+        'account completion requires matching PIN and explicit continue',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final submitted = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        home: PinScreen(onComplete: (pin) async => submitted.add(pin)),
+      ));
+      await tester.pumpAndSettle();
+
+      Future<void> enter(LogicalKeyboardKey digit) async {
+        for (var i = 0; i < 6; i++) {
+          await tester.sendKeyEvent(digit);
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+      }
+
+      await enter(LogicalKeyboardKey.digit1);
+      expect(submitted, isEmpty);
+      await enter(LogicalKeyboardKey.digit2);
+      expect(submitted, isEmpty);
+      expect(find.text('Kedua PIN berbeda. Buat kembali PIN kamu.'),
+          findsOneWidget);
+      await enter(LogicalKeyboardKey.digit3);
+      await enter(LogicalKeyboardKey.digit3);
+      expect(submitted, ['333333']);
+      expect(find.text('Ke Beranda'), findsOneWidget);
     });
   });
 }

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../forget_password_screen.dart';
+import 'api_service.dart';
 import 'app_icons.dart';
+import 'firebase_service.dart';
 import 'wallet_service.dart';
 
 /// Komponen Konfirmasi PIN terpusat agar bentuk keypad, ukuran tombol,
@@ -11,6 +13,8 @@ class XemaPinView extends StatefulWidget {
   final String title;
   final String subtitle;
   final bool isSetupPin;
+  final bool saveSetupPin;
+  final bool showWrongPinNotice;
   final bool showDigitsInDots;
   final VoidCallback onBack;
   final ValueChanged<String> onPinSuccess;
@@ -21,6 +25,8 @@ class XemaPinView extends StatefulWidget {
     this.title = 'Konfirmasi PIN',
     this.subtitle = 'Masukkan 6-digit PIN Transaksi kamu',
     this.isSetupPin = false,
+    this.saveSetupPin = true,
+    this.showWrongPinNotice = false,
     this.showDigitsInDots = true,
     required this.onBack,
     required this.onPinSuccess,
@@ -79,7 +85,7 @@ class _XemaPinViewState extends State<XemaPinView> {
     });
   }
 
-  void _submitPin() {
+  Future<void> _submitPin() async {
     if (_isSubmitting) return;
     if (_pin.length < 6) {
       setState(() {
@@ -90,24 +96,53 @@ class _XemaPinViewState extends State<XemaPinView> {
 
     if (widget.isSetupPin) {
       _isSubmitting = true;
-      WalletService.setUserPin(_pin);
+      if (widget.saveSetupPin) WalletService.setUserPin(_pin);
       widget.onPinSuccess(_pin);
       return;
     }
 
-    if (!WalletService.verifyPin(_pin)) {
+    final pin = _pin;
+    setState(() => _isSubmitting = true);
+    String? error;
+    var wrongPin = false;
+    try {
+      final useServer =
+          FirebaseService.currentUser != null || ApiService.authToken != null;
+      final valid = useServer
+          ? await ApiService.verifyTransactionPin(pin)
+          : WalletService.verifyPin(pin);
+      wrongPin = !valid;
+      if (wrongPin)
+        error =
+            widget.showWrongPinNotice ? 'PIN salah' : 'PIN transaksi salah.';
+    } catch (e) {
+      error = e is StateError
+          ? e.message.toString()
+          : 'PIN belum bisa diperiksa. Periksa koneksi dan coba lagi.';
+    }
+    if (!mounted) return;
+    if (error != null) {
       HapticFeedback.heavyImpact();
       setState(() {
-        _errorMessage =
-            'PIN salah. Gunakan PIN yang dibuat saat daftar (default: 123456).';
+        _errorMessage = error;
         _pin = '';
+        _isSubmitting = false;
       });
+      if (wrongPin && widget.showWrongPinNotice) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..removeCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('PIN salah. Masukkan kembali PIN transaksi kamu.'),
+              backgroundColor: Color(0xFFB3261E),
+            ),
+          );
+      }
       return;
     }
 
-    _isSubmitting = true;
     HapticFeedback.mediumImpact();
-    widget.onPinSuccess(_pin);
+    widget.onPinSuccess(pin);
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
@@ -141,11 +176,13 @@ class _XemaPinViewState extends State<XemaPinView> {
       _addDigit(digitMap[key]!);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
       _deleteDigit();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
       _submitPin();
       return KeyEventResult.handled;
     }
@@ -169,7 +206,8 @@ class _XemaPinViewState extends State<XemaPinView> {
                 return SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
                     child: IntrinsicHeight(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -252,8 +290,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                                               style: GoogleFonts.poppins(
                                                 fontSize: 28,
                                                 fontWeight: FontWeight.bold,
-                                                color:
-                                                    const Color(0xFF1C0823),
+                                                color: const Color(0xFF1C0823),
                                               ),
                                             )
                                           : Container(

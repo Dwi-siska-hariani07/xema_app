@@ -6,11 +6,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 class MidtransWebViewScreen extends StatefulWidget {
   final String paymentUrl;
   final String title;
+  final String confirmLabel;
 
   const MidtransWebViewScreen({
     super.key,
     required this.paymentUrl,
     this.title = 'Midtrans Sandbox Checkout',
+    this.confirmLabel = 'Selesai & Konfirmasi Pembayaran',
   });
 
   @override
@@ -99,7 +101,7 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
             onPressed: () => Navigator.pop(context, true),
             icon: const Icon(Icons.check_circle_outline_rounded),
             label: Text(
-              'Selesai & Konfirmasi Pembayaran',
+              widget.confirmLabel,
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,

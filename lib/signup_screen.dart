@@ -1,31 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'beranda_screen.dart';
 import 'core/api_service.dart';
 import 'core/firebase_service.dart';
-import 'core/wallet_service.dart';
 import 'login_screen.dart';
+import 'pin_screen.dart';
 import 'signup_verify_otp_screen.dart';
-
-/// Menyimpan sementara data pendaftaran terakhir untuk kebutuhan simulasi alur auth.
-class RegisteredAccountData {
-  final String phone;
-  final String email;
-  final DateTime birthDate;
-  final String password;
-
-  const RegisteredAccountData({
-    required this.phone,
-    required this.email,
-    required this.birthDate,
-    required this.password,
-  });
-}
-
-class RegisteredAccountStore {
-  static RegisteredAccountData? latestAccount;
-}
 
 /// Kumpulan fungsi validasi dan normalisasi otomatis untuk form Sign Up.
 class SignUpValidator {
@@ -287,59 +267,61 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     setState(() => _isSubmitting = true);
 
-    final normalizedPhone = SignUpValidator.normalizePhone(_phoneController.text);
+    final phone = SignUpValidator.normalizePhone(_phoneController.text);
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final birthDate = _selectedDate!;
+    String? createdUid;
+    var verificationSent = false;
 
-    if (FirebaseService.isReady) {
-      try {
-        final credential = await FirebaseService.registerWithEmail(
-          email: _emailController.text,
-          password: _passwordController.text,
-        );
-        final user = credential.user;
-        if (user != null) {
-          await ApiService.syncFirebaseUser(
-            firebaseUid: user.uid,
-            email: user.email ?? _emailController.text.trim(),
-            phone: normalizedPhone,
-            authProvider: 'email',
-            birthDate: _selectedDate,
-          );
-        }
-      } catch (e) {
-        if (!mounted) return;
-        setState(() => _isSubmitting = false);
-        _showSnackBar(FirebaseService.mapAuthError(e), isError: true);
-        return;
-      }
+    try {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: widget.nextScreenBuilder ??
+              (_) => SignupVerifyOtpScreen(
+                email: email,
+                onComplete: (pin, name, address) async {
+                  if (createdUid == null) {
+                    ApiService.authToken = null;
+                    final credential = await FirebaseService.registerWithEmail(
+                      email: email,
+                      password: password,
+                    );
+                    createdUid = credential.user?.uid;
+                    if (createdUid == null) {
+                      throw StateError('Akun Firebase belum bisa dibuat.');
+                    }
+                  }
+                  final user = FirebaseService.currentUser;
+                  if (user == null || user.uid != createdUid) {
+                    throw StateError('Silakan masuk untuk melanjutkan aktivasi akun.');
+                  }
+                  await user.reload();
+                  final refreshed = FirebaseService.currentUser!;
+                  if (!refreshed.emailVerified && !verificationSent) {
+                    await refreshed.sendEmailVerification();
+                    verificationSent = true;
+                  }
+                  await FirebaseService.requireVerifiedEmail(sendIfUnverified: false);
+                  final status = await ApiService.syncFirebaseSession(
+                    pin: pin,
+                    name: name,
+                    address: address,
+                    phone: phone,
+                    birthDate: birthDate,
+                    authProvider: 'email',
+                  );
+                  if (status != 'success') {
+                    throw StateError('Pendaftaran belum bisa diselesaikan.');
+                  }
+                },
+              ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
-
-    RegisteredAccountStore.latestAccount = RegisteredAccountData(
-      phone: normalizedPhone,
-      email: _emailController.text.trim(),
-      birthDate: _selectedDate!,
-      password: _passwordController.text,
-    );
-    WalletService.setUserProfile(
-      email: _emailController.text.trim(),
-      phone: normalizedPhone,
-    );
-
-    if (!mounted) return;
-    _showSnackBar(
-      'Pendaftaran berhasil! Mengirim kode OTP ke $normalizedPhone',
-      isError: false,
-    );
-
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: widget.nextScreenBuilder ?? (context) => const SignupVerifyOtpScreen(),
-      ),
-    );
   }
 
   Future<void> _onGoogleSignUp() async {
@@ -348,24 +330,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
     try {
       final credential = await FirebaseService.signInWithGoogle();
       if (credential == null || !mounted) return;
-      final user = credential.user;
-      if (user != null) {
-        await ApiService.syncFirebaseUser(
-          firebaseUid: user.uid,
-          email: user.email ?? '',
-          name: user.displayName,
-          authProvider: 'google',
-        );
-      }
-      if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const BerandaScreen()),
-        (route) => false,
-      );
+      if (credential.user == null) return;
+      await openFirebasePinFlow(context, 'google');
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar(FirebaseService.mapAuthError(e), isError: true);
+      _showSnackBar(e is StateError ? e.message.toString() : FirebaseService.mapAuthError(e), isError: true);
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
