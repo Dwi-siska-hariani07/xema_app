@@ -95,7 +95,7 @@ class AdminController extends Controller
 
             Transaction::create([
                 'user_id' => $user->id,
-                'reference_no' => 'XM-ADMIN-' . date('YmdHis') . '-' . Str::upper(Str::random(4)),
+                'reference_no' => 'XM-ADMIN-'.date('YmdHis').'-'.Str::upper(Str::random(4)),
                 'type' => 'topup',
                 'title' => 'Top Up Saldo via Admin Dashboard',
                 'target_number' => $user->phone ?? $user->email,
@@ -194,19 +194,25 @@ class AdminController extends Controller
 
         if (! empty($validated['user_id'])) {
             $target = User::findOrFail($validated['user_id']);
-            $fcmService->sendToUser($target, $validated['title'], $validated['body'], $validated['type']);
-        } else {
-            PushNotification::create([
-                'user_id' => null,
-                'title' => $validated['title'],
-                'body' => $validated['body'],
-                'type' => $validated['type'],
-                'is_read' => false,
-                'fcm_status' => 'sent',
-            ]);
+            $notification = $fcmService->sendToUser($target, $validated['title'], $validated['body'], $validated['type']);
+
+            return match ($notification->fcm_status) {
+                'sent' => back()->with('success', 'Firebase menerima push notification. Pesan juga tersimpan di Inbox.'),
+                'simulated' => back()->with('success', 'Pesan masuk ke Inbox. Perangkat pengguna belum memiliki token FCM.'),
+                default => back()->withErrors(['notification' => 'Push notification gagal dikirim. Pesan tetap tersimpan di Inbox.']),
+            };
         }
 
-        return back()->with('success', 'Notifikasi berhasil dikirim dan dicatat ke database.');
+        PushNotification::create([
+            'user_id' => null,
+            'title' => $validated['title'],
+            'body' => $validated['body'],
+            'type' => $validated['type'],
+            'is_read' => false,
+            'fcm_status' => 'inbox_only',
+        ]);
+
+        return back()->with('success', 'Pesan masuk ke Inbox semua pengguna.');
     }
 
     public function ewallets(Request $request): View

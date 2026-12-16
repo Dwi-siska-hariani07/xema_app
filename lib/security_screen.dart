@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'core/xema_pin_view.dart';
+import 'pin_screen.dart';
 import 'edit_profile_screen.dart';
 
 class SecurityScreen extends StatelessWidget {
@@ -14,37 +16,17 @@ class SecurityScreen extends StatelessWidget {
           backgroundColor: Colors.white,
           body: SafeArea(
             child: XemaPinView(
+              showWrongPinNotice: true,
               title: 'Konfirmasi PIN Lama',
               subtitle: 'Masukkan 6-digit PIN kamu saat ini',
               onBack: () => Navigator.pop(pinCtx),
-              onPinSuccess: (_) {
+              onPinSuccess: (oldPin) {
                 Navigator.pushReplacement(
                   pinCtx,
                   MaterialPageRoute(
-                    builder: (setupCtx) => Scaffold(
-                      backgroundColor: Colors.white,
-                      body: SafeArea(
-                        child: XemaPinView(
-                          title: 'Buat PIN Baru',
-                          subtitle: 'Masukkan 6-digit PIN keamanan baru kamu',
-                          isSetupPin: true,
-                          onBack: () => Navigator.pop(setupCtx),
-                          onPinSuccess: (_) {
-                            Navigator.pop(setupCtx);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'PIN transaksi berhasil diperbarui.',
-                                    style: GoogleFonts.robotoSlab(),
-                                  ),
-                                  backgroundColor: const Color(0xFF28A745),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      ),
+                    builder: (setupCtx) => PinScreen(
+                      onComplete: (newPin) => ApiService.updatePin(oldPin, newPin),
+                      onFinished: () => Navigator.pop(setupCtx),
                     ),
                   ),
                 );

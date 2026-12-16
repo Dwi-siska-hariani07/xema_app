@@ -51,56 +51,102 @@ class ApiService {
     String authProvider = 'email',
     DateTime? birthDate,
   }) async {
-    WalletService.setUserProfile(
-      name: name,
-      email: email,
-      phone: phone,
-    );
-    if (!FirebaseService.isReady) return false;
-
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/firebase-sync'),
-            headers: _headers(),
-            body: jsonEncode({
-              'firebase_uid': firebaseUid,
-              'email': email,
-              'name': name,
-              'phone': phone,
-              'auth_provider': authProvider,
-              'fcm_token': FirebaseService.currentFcmToken,
-              if (birthDate != null)
-                'birth_date':
-                    '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-${birthDate.day.toString().padLeft(2, '0')}',
-            }),
-          )
-          .timeout(const Duration(seconds: 5));
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        authToken = data['token'] as String?;
-
-        final user = data['user'] as Map<String, dynamic>?;
-        if (user != null) {
-          WalletService.setUserProfile(
-            name: user['name']?.toString(),
-            email: user['email']?.toString(),
-            phone: user['phone']?.toString(),
-          );
-        }
-        final wallet = user?['wallet'] as Map<String, dynamic>?;
-        if (wallet != null) {
-          _applyWalletSnapshot(wallet);
-        }
-        await fetchTransactions();
-        await fetchNotifications();
-        return true;
-      }
+      return await syncFirebaseSession(
+        name: name,
+        phone: phone,
+        authProvider: authProvider,
+        birthDate: birthDate,
+      ) == 'success';
     } catch (e) {
-      debugPrint('ApiService syncFirebaseUser fallback (offline/server off): $e');
+      debugPrint('ApiService syncFirebaseUser: $e');
+      return false;
     }
-    return false;
+  }
+
+  static Future<String> syncFirebaseSession({
+    String? name,
+    String? phone,
+    String? pin,
+    String? address,
+    String? authProvider,
+    DateTime? birthDate,
+  }) async {
+    final idToken = await FirebaseService.currentUser?.getIdToken();
+    if (idToken == null) throw StateError('Silakan login kembali.');
+
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/auth/firebase-sync'),
+          headers: _headers(authenticated: true),
+          body: jsonEncode({
+            'firebase_id_token': idToken,
+            'name': name,
+            'phone': phone,
+            'pin': pin,
+            'address': address,
+            'auth_provider': authProvider,
+            'fcm_token': FirebaseService.currentFcmToken,
+            if (birthDate != null)
+              'birth_date':
+                  '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-${birthDate.day.toString().padLeft(2, '0')}',
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final status = data['status'];
+    if (response.statusCode == 409 && status == 'pin_setup') {
+      return status as String;
+    }
+    if (response.statusCode != 200 || status != 'success') {
+      throw StateError(data['message']?.toString() ?? 'Akun Xema belum bisa diaktifkan.');
+    }
+
+    authToken = data['token'] as String? ?? authToken;
+    if (authToken == null) throw StateError('Sesi Xema tidak tersedia.');
+    final user = data['user'] as Map<String, dynamic>?;
+    WalletService.setUserProfile(
+      name: user?['name']?.toString(),
+      email: user?['email']?.toString(),
+      phone: user?['phone']?.toString(),
+      address: user?['address']?.toString(),
+    );
+    final wallet = user?['wallet'] as Map<String, dynamic>?;
+    if (wallet != null) _applyWalletSnapshot(wallet);
+    await Future.wait([fetchTransactions(), fetchNotifications()]);
+    return 'success';
+  }
+
+  static Future<bool> verifyTransactionPin(String pin) async {
+    if (authToken == null) throw StateError('Silakan login kembali.');
+
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/auth/pin/verify'),
+          headers: _headers(authenticated: true),
+          body: jsonEncode({'pin': pin}),
+        )
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode == 200) return true;
+    if (response.statusCode == 422) return false;
+    if (response.statusCode == 401) throw StateError('Silakan login kembali.');
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    throw StateError(data['message']?.toString() ?? 'PIN belum bisa diperiksa.');
+  }
+
+  static Future<void> updatePin(String currentPin, String newPin) async {
+    final response = await http
+        .patch(
+          Uri.parse('$baseUrl/auth/pin'),
+          headers: _headers(authenticated: true),
+          body: jsonEncode({'current_pin': currentPin, 'new_pin': newPin}),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      throw StateError(data['message']?.toString() ?? 'PIN belum bisa diperbarui.');
+    }
   }
 
   /// Mengambil daftar riwayat transaksi terbaru dari database `db_xema`.
@@ -117,32 +163,33 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-        final rawRows = decoded['data'] as List<dynamic>? ?? [];
-        final rows = rawRows.where((row) {
-          final map = row as Map<String, dynamic>;
-          final status = (map['status'] ?? 'success').toString().toLowerCase();
-          return status == 'success';
-        }).toList();
+        final rows = decoded['data'] as List<dynamic>? ?? [];
         final adminTxCount = rows.where((row) {
           final map = row as Map<String, dynamic>;
           final type = (map['type'] ?? '').toString();
-          return type == 'ewallet' || type == 'transfer';
+          return (type == 'ewallet' || type == 'transfer') &&
+              (map['status'] ?? 'success').toString().toLowerCase() == 'success';
         }).length;
         WalletService.usedFreeAdminCountNotifier.value = adminTxCount;
-        if (rows.isEmpty) return;
 
         final items = rows.map<Map<String, dynamic>>((row) {
           final map = row as Map<String, dynamic>;
           final type = (map['type'] ?? '').toString();
           final isIncome = type == 'topup' || type == 'jual_emas';
+          final paymentStatus = (map['status'] ?? 'success').toString().toLowerCase();
+          final isPending = const ['pending', 'processing', 'waiting_payment'].contains(paymentStatus);
+          final unsettled = paymentStatus != 'success';
           final total = (map['total_amount'] as num? ?? 0).toInt();
           return {
-            'status': isIncome ? 'Dana Masuk' : 'Dana Keluar',
+            'status': unsettled
+                ? (isPending ? 'Menunggu pembayaran' : 'Pembayaran gagal')
+                : (isIncome ? 'Dana Masuk' : 'Dana Keluar'),
             'title': (map['title'] ?? 'Transaksi Xema').toString(),
             'date': (map['created_at'] ?? '').toString().split('T').first,
             'amount':
-                '${isIncome ? '+' : '-'}Rp ${WalletService.formatRupiah(total)}',
+                '${unsettled ? '' : (isIncome ? '+' : '-')}Rp ${WalletService.formatRupiah(total)}',
             'isIncome': isIncome,
+            'isPending': isPending,
           };
         }).toList();
 
@@ -155,6 +202,99 @@ class ApiService {
       }
     } catch (e) {
       debugPrint('ApiService fetchTransactions error: $e');
+    }
+  }
+
+  static Future<Map<String, dynamic>?> fetchTransferRules() async {
+    if (authToken == null) return null;
+
+    try {
+      final response = await http
+          .get(Uri.parse('$baseUrl/transfer-rules'), headers: _headers(authenticated: true))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchTransferRules: $e');
+    }
+    return null;
+  }
+
+  static Future<({Map<String, dynamic>? transaction, String? error})>
+      submitBankTransfer({
+    required String bank,
+    required String accountNumber,
+    required int amount,
+    required int adminFee,
+    required String pin,
+    required String requestId,
+  }) async {
+    if (authToken == null) {
+      return (transaction: null, error: 'Silakan login kembali.');
+    }
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/transactions'),
+            headers: _headers(authenticated: true),
+            body: jsonEncode({
+              'type': 'transfer',
+              'provider': bank,
+              'target_number': accountNumber,
+              'amount': amount,
+              'quoted_admin_fee': adminFee,
+              'pin': pin,
+              'request_id': requestId,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        _applyWalletSnapshot(data['wallet'] as Map<String, dynamic>);
+        await fetchTransactions();
+        await fetchNotifications();
+        return (transaction: data['transaction'] as Map<String, dynamic>, error: null);
+      }
+      if ([401, 409, 422, 429].contains(response.statusCode)) {
+        final errors = data['errors'] as Map<String, dynamic>?;
+        final firstError = errors == null || errors.isEmpty ? null : errors.values.first;
+        return (
+          transaction: null,
+          error: firstError is List && firstError.isNotEmpty
+              ? firstError.first.toString()
+              : data['message']?.toString() ?? 'Transfer belum tercatat.',
+        );
+      }
+    } catch (e) {
+      debugPrint('ApiService submitBankTransfer: $e');
+    }
+    return (
+      transaction: null,
+      error: 'Status transfer belum diketahui. Coba lagi dengan tujuan dan nominal yang sama.',
+    );
+  }
+
+  static Future<String> checkMidtransTopup({String? reference}) async {
+    if (authToken == null) return 'unavailable';
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/topups/midtrans/check'),
+            headers: _headers(authenticated: true),
+            body: jsonEncode({'reference': reference}),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return 'unavailable';
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final wallet = data['wallet'] as Map<String, dynamic>?;
+      if (wallet != null) _applyWalletSnapshot(wallet);
+      await Future.wait([fetchTransactions(), fetchNotifications()]);
+      return data['status'] as String? ?? 'unavailable';
+    } catch (e) {
+      debugPrint('ApiService checkMidtransTopup: $e');
+      return 'unavailable';
     }
   }
 
@@ -187,7 +327,7 @@ class ApiService {
               'metadata': metadata,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(Duration(seconds: paymentMethod == 'Midtrans Sandbox Gateway' ? 12 : 5));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;

@@ -1,14 +1,17 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'core/api_service.dart';
-import 'core/firebase_service.dart';
-import 'core/wallet_service.dart';
 import 'pin_screen.dart';
-import 'signup_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final String email;
+  final Future<void> Function(String pin, String name, String address)
+      onComplete;
+
+  const ProfileScreen({
+    super.key,
+    required this.email,
+    required this.onComplete,
+  });
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -32,26 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    // Isi otomatis Gmail dari pendaftaran / Firebase Auth agar konsisten
-    final registeredEmail = RegisteredAccountStore.latestAccount?.email ?? '';
-    final firebaseEmail = FirebaseService.currentUser?.email ?? '';
-    final activeEmail = WalletService.userEmail.isNotEmpty
-        ? WalletService.userEmail
-        : (registeredEmail.isNotEmpty ? registeredEmail : firebaseEmail);
-    if (activeEmail.isNotEmpty) {
-      _gmailController.text = activeEmail;
-    }
-
-    final currentName = WalletService.userName;
-    if (currentName.isNotEmpty && currentName != 'LISA ARUNIA') {
-      _nameController.text = currentName;
-    } else if ((FirebaseService.currentUser?.displayName ?? '').isNotEmpty) {
-      _nameController.text = FirebaseService.currentUser!.displayName!;
-    }
-
-    if (WalletService.userAddress.isNotEmpty) {
-      _addressController.text = WalletService.userAddress;
-    }
+    _gmailController.text = widget.email;
   }
 
   @override
@@ -82,25 +66,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
-    WalletService.setUserProfile(
-      name: name,
-      email: email,
-      address: address,
-    );
-
-    final fbUser = FirebaseService.currentUser;
-    if (fbUser != null) {
-      unawaited(
-        ApiService.syncFirebaseUser(
-          firebaseUid: fbUser.uid,
-          email: email,
-          name: name,
-          phone: WalletService.userPhone,
-          authProvider: 'email',
-        ),
-      );
-    }
-
     setState(() {
       _showSuccessPopup = true;
     });
@@ -124,7 +89,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const PinScreen(),
+        builder: (_) => PinScreen(
+          onComplete: (pin) => widget.onComplete(
+            pin,
+            _nameController.text.trim(),
+            _addressController.text.trim(),
+          ),
+        ),
       ),
     );
   }
@@ -156,6 +127,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       alignment: Alignment.center,
       child: TextField(
         controller: controller,
+        readOnly: controller == _gmailController,
         keyboardType: keyboardType,
         textInputAction: textInputAction,
         onSubmitted: onSubmitted,
@@ -232,11 +204,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        'Personal Details',
-                        style: GoogleFonts.pochaevsk(
-                          fontSize: 30,
-                          color: titlePurple,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Personal Details',
+                            style: GoogleFonts.pochaevsk(
+                              fontSize: 30,
+                              color: titlePurple,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -379,7 +357,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 24),
                           Text(
-                            'Success',
+                            'Lanjutkan pendaftaran',
                             style: GoogleFonts.poppins(
                               fontSize: 20,
                               fontWeight: FontWeight.bold,

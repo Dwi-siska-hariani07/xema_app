@@ -1,7 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'core/api_service.dart';
 import 'core/app_icons.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_pin_view.dart';
@@ -18,13 +21,13 @@ class _TransferScreenState extends State<TransferScreen> {
   // Support Input Keyboard Fisik Laptop / PC & Mobile
   bool _isKonfirmasiOpen = false;
   VoidCallback? _konfirmasiOnSubmit;
-  int _lastTransferAdminFee = 0;
 
   @override
   void initState() {
     super.initState();
     // Handler untuk menangkap ketikan keyboard laptop secara otomatis
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    _loadTransferRules();
   }
 
   @override
@@ -34,7 +37,7 @@ class _TransferScreenState extends State<TransferScreen> {
   }
 
   bool _handleHardwareKey(KeyEvent event) {
-    if (_currentStep == 4) {
+    if (_currentStep == 4 || _isSubmittingTransfer) {
       return false;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -44,14 +47,25 @@ class _TransferScreenState extends State<TransferScreen> {
     final key = event.logicalKey;
     final char = event.character;
 
+    if (_isKonfirmasiOpen) {
+      if (key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.numpadEnter) {
+        _handleHardwareSubmit();
+        return true;
+      }
+      return false;
+    }
+
     // Backspace / Delete
-    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
       _handleHardwareDelete();
       return true;
     }
 
     // Enter / Numpad Enter (Lanjutkan / Konfirmasi / OK)
-    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
       _handleHardwareSubmit();
       return true;
     }
@@ -63,7 +77,9 @@ class _TransferScreenState extends State<TransferScreen> {
     }
 
     // Titik '.'
-    if (key == LogicalKeyboardKey.period || key == LogicalKeyboardKey.numpadDecimal || char == '.') {
+    if (key == LogicalKeyboardKey.period ||
+        key == LogicalKeyboardKey.numpadDecimal ||
+        char == '.') {
       _handleHardwareDigit('.');
       return true;
     }
@@ -75,7 +91,9 @@ class _TransferScreenState extends State<TransferScreen> {
     }
 
     // Minus '-'
-    if (key == LogicalKeyboardKey.minus || key == LogicalKeyboardKey.numpadSubtract || char == '-') {
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract ||
+        char == '-') {
       _handleHardwareDigit('-');
       return true;
     }
@@ -138,17 +156,9 @@ class _TransferScreenState extends State<TransferScreen> {
         _selectBank(_popularBanks[intVal - 1]);
       }
     } else if (_currentStep == 2) {
-      if (_inputAccountNumber.length < 20) {
-        setState(() => _inputAccountNumber += digit);
-      }
+      _addAccountDigit(digit);
     } else if (_currentStep == 3) {
-      if (digit == '.' || digit == ',' || digit == '-') return;
-      if (_amount.length < 9) {
-        setState(() {
-          _isNominalKeypadOpen = true;
-          _amount += digit;
-        });
-      }
+      _addAmountDigit(digit);
     }
   }
 
@@ -176,29 +186,18 @@ class _TransferScreenState extends State<TransferScreen> {
     }
 
     if (_currentStep == 2) {
-      if (!_showPenerimaSheet) {
-        if (_inputAccountNumber.isEmpty) {
-          _inputAccountNumber = _selectedBankCode;
-        }
-        setState(() => _showPenerimaSheet = true);
+      if (_showPenerimaSheet) {
+        _confirmAccount();
       } else {
-        setState(() {
-          _showPenerimaSheet = false;
-          _currentStep = 3;
-        });
+        _reviewAccount();
       }
     } else if (_currentStep == 3) {
-      if (_amount.isEmpty || int.tryParse(_amount) == 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Masukkan nominal transfer terlebih dahulu')),
-        );
-        return;
-      }
-      _showKonfirmasiTransferSheet();
+      _handleLanjutkanTransfer();
     } else if (_currentStep == 5) {
       setState(() => _currentStep = 1);
     }
   }
+
   // Navigation Flow State:
   // 1: Pilih Bank (Figma #103:296)
   // 2: Input No Rekening per Bank (Figma #246:49)
@@ -211,10 +210,25 @@ class _TransferScreenState extends State<TransferScreen> {
   // Selected Bank Details (Dynamically reflects whichever bank was tapped)
   String _selectedBankName = 'BSI';
   String _selectedBankFullName = 'Bank Syariah Indonesia (BSI)';
-  String _selectedBankCode = '7243567687';
   String _selectedBankLogo = AppIcons.logoBsi;
   String _inputAccountNumber = '';
-  final String _recipientName = 'Zavella Meica';
+  static final _digitPattern = RegExp(r'^[0-9]$');
+  static final _allDigitsPattern = RegExp(r'^[0-9]+$');
+  Map<String, dynamic>? _transferRules;
+  bool _isLoadingRules = false;
+  bool _isSubmittingTransfer = false;
+  String? _requestId;
+  String? _requestDetails;
+  Map<String, dynamic>? _receipt;
+
+  String get _recipientName => 'Rekening tujuan';
+  List<dynamic>? get _bankRules =>
+      (_transferRules?['banks'] as Map<String, dynamic>?)?[_selectedBankName]
+          as List<dynamic>?;
+  int? get _adminFee => _transferRules?['admin_fee'] as int?;
+  int? get _minimumAmount => (_bankRules != null && _bankRules!.length > 2
+      ? _bankRules![2]
+      : _transferRules?['minimum_amount']) as int?;
   String _amount = '';
   bool _isNominalKeypadOpen = false;
 
@@ -229,49 +243,41 @@ class _TransferScreenState extends State<TransferScreen> {
     {
       'name': 'BAS',
       'fullName': 'Bank Aceh Syariah',
-      'acc': '5018273645',
       'logo': AppIcons.logoBas,
     },
     {
       'name': 'BRI',
       'fullName': 'Bank BRI',
-      'acc': '0019018273645',
       'logo': AppIcons.logoBri,
     },
     {
       'name': 'BSI',
       'fullName': 'Bank Syariah Indonesia (BSI)',
-      'acc': '7243567687',
       'logo': AppIcons.logoBsi,
     },
     {
       'name': 'BNI',
       'fullName': 'Bank BNI',
-      'acc': '0981726354',
       'logo': AppIcons.logoBni,
     },
     {
       'name': 'BTN',
       'fullName': 'Bank BTN',
-      'acc': '0001827364501',
       'logo': AppIcons.logoBtn,
     },
     {
       'name': 'MANDIRI',
       'fullName': 'Bank Mandiri',
-      'acc': '1370019283748',
       'logo': AppIcons.logoMandiri,
     },
     {
       'name': 'BCA',
       'fullName': 'Bank BCA',
-      'acc': '8801928374',
       'logo': AppIcons.logoBca,
     },
     {
       'name': 'SeaBank',
       'fullName': 'SeaBank',
-      'acc': '9018273645',
       'logo': AppIcons.logoSeaBank,
     },
   ];
@@ -281,97 +287,81 @@ class _TransferScreenState extends State<TransferScreen> {
     {
       'name': 'Bank Aceh Syariah',
       'fullName': 'Bank Aceh Syariah',
-      'acc': '5018273645',
       'logo': AppIcons.logoBankAceh,
     },
     {
       'name': 'Bank Banten',
       'fullName': 'Bank Banten',
-      'acc': '1382910283',
       'logo': AppIcons.logoBankBanten,
     },
     {
       'name': 'Bank Bengkulu',
       'fullName': 'Bank Bengkulu',
-      'acc': '1482910284',
       'logo': AppIcons.logoBankBengkulu,
     },
     {
       'name': 'Bank Jabar & Banten (BJB)',
       'fullName': 'Bank Jabar & Banten (BJB)',
-      'acc': '1102910285',
       'logo': AppIcons.logoBankBjb,
     },
     {
       'name': 'Bank Jambi',
       'fullName': 'Bank Jambi',
-      'acc': '1582910286',
       'logo': AppIcons.logoBankJambi,
     },
     {
       'name': 'Bank Jateng',
       'fullName': 'Bank Jateng',
-      'acc': '1682910287',
       'logo': AppIcons.logoBankJateng,
     },
     {
       'name': 'Bank Jatim',
       'fullName': 'Bank Jatim',
-      'acc': '1782910288',
       'logo': AppIcons.logoBankJatim,
     },
     {
       'name': 'Bank Kalbar',
       'fullName': 'Bank Kalbar',
-      'acc': '1882910289',
       'logo': AppIcons.logoBankKalbar,
     },
     {
       'name': 'Bank Kalsel',
       'fullName': 'Bank Kalsel',
-      'acc': '1982910290',
       'logo': AppIcons.logoBankKalsel,
     },
     {
       'name': 'Bank Lampung',
       'fullName': 'Bank Lampung',
-      'acc': '2082910291',
       'logo': AppIcons.logoBankLampung,
     },
     {
       'name': 'Bank Maluku Malut',
       'fullName': 'Bank Maluku Malut',
-      'acc': '2182910292',
       'logo': AppIcons.logoBankMaluku,
     },
     {
       'name': 'Bank NTT',
       'fullName': 'Bank NTT',
-      'acc': '2282910293',
       'logo': AppIcons.logoBankNtt,
     },
     {
       'name': 'Bank Papua',
       'fullName': 'Bank Papua',
-      'acc': '2382910294',
       'logo': AppIcons.logoBankPapua,
     },
     {
       'name': 'Bank Pembangunan Daerah Bali',
       'fullName': 'Bank Pembangunan Daerah Bali',
-      'acc': '2482910295',
       'logo': AppIcons.logoBankBali,
     },
     {
       'name': 'Bank Sulteng',
       'fullName': 'Bank Sulteng',
-      'acc': '2582910296',
       'logo': AppIcons.logoBankSulteng,
     },
     {
       'name': 'Bank Sumut',
       'fullName': 'Bank Sumut',
-      'acc': '2682910297',
       'logo': AppIcons.logoBankSumut,
     },
   ];
@@ -403,11 +393,13 @@ class _TransferScreenState extends State<TransferScreen> {
     setState(() {
       _selectedBankName = bank['name']!;
       _selectedBankFullName = bank['fullName'] ?? bank['name']!;
-      _selectedBankCode = bank['acc']!;
       _selectedBankLogo = bank['logo']!;
       _inputAccountNumber = '';
+      _amount = '';
+      _isNominalKeypadOpen = false;
       _showPenerimaSheet = false;
-      _currentStep = 2; // Pindah ke Frame Input No Rekening Bank Terpilih (#246:49)
+      _currentStep =
+          2; // Pindah ke Frame Input No Rekening Bank Terpilih (#246:49)
     });
   }
 
@@ -416,7 +408,7 @@ class _TransferScreenState extends State<TransferScreen> {
     return PopScope(
       canPop: _currentStep == 1,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop || _isSubmittingTransfer) return;
         if (_currentStep == 4) {
           setState(() {
             _currentStep = 3;
@@ -438,8 +430,11 @@ class _TransferScreenState extends State<TransferScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: _currentStep == 5 ? const Color(0xFFF8EAFF) : Colors.white,
-        appBar: (_currentStep == 4 || _currentStep == 5) ? null : _buildCustomNavbar(),
+        backgroundColor:
+            _currentStep == 5 ? const Color(0xFFF8EAFF) : Colors.white,
+        appBar: (_currentStep == 4 || _currentStep == 5)
+            ? null
+            : _buildCustomNavbar(),
         body: SafeArea(
           top: _currentStep != 5,
           child: _buildBody(),
@@ -462,7 +457,8 @@ class _TransferScreenState extends State<TransferScreen> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Color(0xFF300742), size: 26),
+                  icon: const Icon(Icons.arrow_back,
+                      color: Color(0xFF300742), size: 26),
                   onPressed: () {
                     if (_currentStep == 2 && _showPenerimaSheet) {
                       setState(() => _showPenerimaSheet = false);
@@ -550,7 +546,8 @@ class _TransferScreenState extends State<TransferScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: row1.map((bank) => _buildPopularBankItem(bank)).toList(),
+              children:
+                  row1.map((bank) => _buildPopularBankItem(bank)).toList(),
             ),
           ),
 
@@ -562,7 +559,8 @@ class _TransferScreenState extends State<TransferScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: row2.map((bank) => _buildPopularBankItem(bank)).toList(),
+              children:
+                  row2.map((bank) => _buildPopularBankItem(bank)).toList(),
             ),
           ),
 
@@ -601,7 +599,8 @@ class _TransferScreenState extends State<TransferScreen> {
               return InkWell(
                 onTap: () => _selectBank(bank),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   child: Row(
                     children: [
                       Container(
@@ -619,7 +618,8 @@ class _TransferScreenState extends State<TransferScreen> {
                           ],
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 6),
                           child: Center(
                             child: AppIcons.buildImageOrIcon(
                               bank['logo']!,
@@ -797,7 +797,9 @@ class _TransferScreenState extends State<TransferScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              _inputAccountNumber.isEmpty ? '|' : '$_inputAccountNumber|',
+                              _inputAccountNumber.isEmpty
+                                  ? '|'
+                                  : '$_inputAccountNumber|',
                               style: GoogleFonts.poppins(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w600,
@@ -808,8 +810,10 @@ class _TransferScreenState extends State<TransferScreen> {
                           ),
                           if (_inputAccountNumber.isNotEmpty)
                             GestureDetector(
-                              onTap: () => setState(() => _inputAccountNumber = ''),
-                              child: const Icon(Icons.close, color: Colors.black54, size: 22),
+                              onTap: () =>
+                                  setState(() => _inputAccountNumber = ''),
+                              child: const Icon(Icons.close,
+                                  color: Colors.black54, size: 22),
                             ),
                         ],
                       ),
@@ -822,12 +826,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
             // Tombol Lanjutkan Full-Width Persis di Atas Keyboard Sesuai Figma #246:49
             InkWell(
-              onTap: () {
-                if (_inputAccountNumber.isEmpty) {
-                  _inputAccountNumber = _selectedBankCode;
-                }
-                setState(() => _showPenerimaSheet = true);
-              },
+              onTap: _reviewAccount,
               child: Container(
                 width: double.infinity,
                 height: 56,
@@ -846,23 +845,14 @@ class _TransferScreenState extends State<TransferScreen> {
 
             // Keyboard 4-Kolom Tombol Abu-abu (#D9D9D9) Persis Figma Frame #246:49
             _buildFigma4ColKeypad(
-              onDigit: (digit) {
-                if (_inputAccountNumber.length < 16) {
-                  setState(() => _inputAccountNumber += digit);
-                }
-              },
+              onDigit: _addAccountDigit,
               onDelete: () {
                 if (_inputAccountNumber.isNotEmpty) {
-                  setState(() => _inputAccountNumber =
-                      _inputAccountNumber.substring(0, _inputAccountNumber.length - 1));
+                  setState(() => _inputAccountNumber = _inputAccountNumber
+                      .substring(0, _inputAccountNumber.length - 1));
                 }
               },
-              onSubmit: () {
-                if (_inputAccountNumber.isEmpty) {
-                  _inputAccountNumber = _selectedBankCode;
-                }
-                setState(() => _showPenerimaSheet = true);
-              },
+              onSubmit: _reviewAccount,
             ),
           ],
         ),
@@ -879,7 +869,7 @@ class _TransferScreenState extends State<TransferScreen> {
             ),
           ),
 
-          // Bottom Sheet Panel "Penerima" + Card Zavella Meica + Tombol "Konfirmasi" + Keypad
+          // Bottom Sheet Panel "Penerima" + kartu rekening tujuan + Tombol "Konfirmasi" + Keypad
           Positioned(
             left: 0,
             right: 0,
@@ -887,7 +877,8 @@ class _TransferScreenState extends State<TransferScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(30)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.15),
@@ -915,16 +906,18 @@ class _TransferScreenState extends State<TransferScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Card Penerima (Avatar Recipient + Zavella Meica + BSI 7243567687)
+                  // Card Penerima (avatar dan rekening tujuan)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 14),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE5E5E5), width: 1.2),
+                        border: Border.all(
+                            color: const Color(0xFFE5E5E5), width: 1.2),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.06),
@@ -947,7 +940,7 @@ class _TransferScreenState extends State<TransferScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _recipientName, // 'Zavella Meica'
+                                  _recipientName,
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
@@ -970,7 +963,7 @@ class _TransferScreenState extends State<TransferScreen> {
                                         ),
                                       ),
                                       Text(
-                                        _selectedBankCode,
+                                        _inputAccountNumber,
                                         style: GoogleFonts.poppins(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w600,
@@ -992,12 +985,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
                   // Tombol Konfirmasi Full-Width Persis di Atas Keyboard Sesuai Figma #558:911
                   InkWell(
-                    onTap: () {
-                      setState(() {
-                        _showPenerimaSheet = false;
-                        _currentStep = 3; // Lanjut ke Frame Tujuan Transfer & Input Nominal
-                      });
-                    },
+                    onTap: _confirmAccount,
                     child: Container(
                       width: double.infinity,
                       height: 56,
@@ -1016,23 +1004,14 @@ class _TransferScreenState extends State<TransferScreen> {
 
                   // Keyboard 4-Kolom di Bawah Tombol Konfirmasi
                   _buildFigma4ColKeypad(
-                    onDigit: (digit) {
-                      if (_inputAccountNumber.length < 16) {
-                        setState(() => _inputAccountNumber += digit);
-                      }
-                    },
+                    onDigit: _addAccountDigit,
                     onDelete: () {
                       if (_inputAccountNumber.isNotEmpty) {
-                        setState(() => _inputAccountNumber =
-                            _inputAccountNumber.substring(0, _inputAccountNumber.length - 1));
+                        setState(() => _inputAccountNumber = _inputAccountNumber
+                            .substring(0, _inputAccountNumber.length - 1));
                       }
                     },
-                    onSubmit: () {
-                      setState(() {
-                        _showPenerimaSheet = false;
-                        _currentStep = 3;
-                      });
-                    },
+                    onSubmit: _confirmAccount,
                   ),
                 ],
               ),
@@ -1051,8 +1030,7 @@ class _TransferScreenState extends State<TransferScreen> {
   // - Tombol Lanjutkan full-width menempel persis di atas keyboard 4-kolom
   // =========================================================================
   Widget _buildTujuanTransferNominalView() {
-    final displayAccount =
-        _inputAccountNumber.isEmpty ? _selectedBankCode : _inputAccountNumber;
+    final displayAccount = _inputAccountNumber;
 
     return Column(
       children: [
@@ -1065,7 +1043,8 @@ class _TransferScreenState extends State<TransferScreen> {
               children: [
                 // 1. Kartu Penerima (Figma Frame #152:856)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -1079,7 +1058,7 @@ class _TransferScreenState extends State<TransferScreen> {
                   ),
                   child: Row(
                     children: [
-                      // Avatar bulat Zavella Meica persis ukuran item Figma (42 x 42)
+                      // Avatar bulat penerima persis ukuran item Figma (42 x 42)
                       AppIcons.buildImageOrIcon(
                         AppIcons.avatarRecipient,
                         width: 42,
@@ -1091,7 +1070,7 @@ class _TransferScreenState extends State<TransferScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _recipientName, // 'Zavella Meica'
+                              _recipientName,
                               style: GoogleFonts.robotoSlab(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -1136,7 +1115,9 @@ class _TransferScreenState extends State<TransferScreen> {
 
                 // 2. Input Nominal (Label Roboto Slab + Box Abu-abu Figma dengan Teks Putih)
                 Text(
-                  'Masukkan Nominal',
+                  _minimumAmount == null
+                      ? 'Masukkan Nominal'
+                      : 'Masukkan Nominal (min. Rp ${_formatCurrency(_minimumAmount.toString())})',
                   style: GoogleFonts.robotoSlab(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -1174,7 +1155,9 @@ class _TransferScreenState extends State<TransferScreen> {
                         ),
                         Expanded(
                           child: Text(
-                            _amount.isEmpty ? '|' : '${_formatCurrency(_amount)}|',
+                            _amount.isEmpty
+                                ? '|'
+                                : '${_formatCurrency(_amount)}|',
                             style: GoogleFonts.poppins(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -1185,7 +1168,8 @@ class _TransferScreenState extends State<TransferScreen> {
                         if (_amount.isNotEmpty)
                           GestureDetector(
                             onTap: () => setState(() => _amount = ''),
-                            child: const Icon(Icons.close, color: Colors.white, size: 20),
+                            child: const Icon(Icons.close,
+                                color: Colors.white, size: 20),
                           ),
                       ],
                     ),
@@ -1206,7 +1190,8 @@ class _TransferScreenState extends State<TransferScreen> {
                 const SizedBox(height: 8),
 
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -1241,25 +1226,30 @@ class _TransferScreenState extends State<TransferScreen> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                Text(
-                                  'Rp ',
-                                  style: GoogleFonts.robotoSlab(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Rp ',
+                                    style: GoogleFonts.robotoSlab(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  _userBalance,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black,
+                                  Text(
+                                    _userBalance,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.black,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -1334,14 +1324,11 @@ class _TransferScreenState extends State<TransferScreen> {
 
           // Keypad 4-Kolom
           _buildFigma4ColKeypad(
-            onDigit: (digit) {
-              if (_amount.length < 9) {
-                setState(() => _amount += digit);
-              }
-            },
+            onDigit: _addAmountDigit,
             onDelete: () {
               if (_amount.isNotEmpty) {
-                setState(() => _amount = _amount.substring(0, _amount.length - 1));
+                setState(
+                    () => _amount = _amount.substring(0, _amount.length - 1));
               }
             },
             onSubmit: _handleLanjutkanTransfer,
@@ -1351,11 +1338,114 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 
+  Future<void> _loadTransferRules() async {
+    if (_isLoadingRules || _transferRules != null) return;
+    _isLoadingRules = true;
+    final rules = await ApiService.fetchTransferRules();
+    if (!mounted) return;
+    setState(() {
+      _isLoadingRules = false;
+      _transferRules = rules;
+    });
+  }
+
+  void _showTransferMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _addAccountDigit(String digit) {
+    final maxDigits = _bankRules?[1] as int? ?? 16;
+    if (_digitPattern.hasMatch(digit) &&
+        _inputAccountNumber.length < maxDigits) {
+      setState(() => _inputAccountNumber += digit);
+    }
+  }
+
+  bool _validateAccount() {
+    final limits = _bankRules;
+    if (limits == null) {
+      _showTransferMessage(
+          'Aturan transfer belum tersedia. Periksa koneksi dan coba lagi.');
+      return false;
+    }
+
+    final minDigits = limits[0] as int;
+    final maxDigits = limits[1] as int;
+    if (!_allDigitsPattern.hasMatch(_inputAccountNumber) ||
+        _inputAccountNumber.length < minDigits ||
+        _inputAccountNumber.length > maxDigits) {
+      final length =
+          minDigits == maxDigits ? '$minDigits' : '$minDigits–$maxDigits';
+      _showTransferMessage(
+          'Masukkan nomor rekening $_selectedBankName ($length digit).');
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _reviewAccount() async {
+    final selectedBank = _selectedBankName;
+    await _loadTransferRules();
+    if (!mounted || _currentStep != 2 || selectedBank != _selectedBankName)
+      return;
+    if (_validateAccount()) setState(() => _showPenerimaSheet = true);
+  }
+
+  void _confirmAccount() {
+    if (!_validateAccount()) return;
+    setState(() {
+      _showPenerimaSheet = false;
+      _currentStep = 3;
+    });
+  }
+
+  void _addAmountDigit(String digit) {
+    if (!_digitPattern.hasMatch(digit)) return;
+    final next = int.tryParse('$_amount$digit');
+    if (next == null) return;
+    setState(() {
+      _isNominalKeypadOpen = true;
+      _amount = next.toString();
+    });
+  }
+
   void _handleLanjutkanTransfer() {
-    if (_amount.isEmpty || int.tryParse(_amount) == 0) {
-      _amount = '100000'; // Default nominal transfer Figma
+    final amount = int.tryParse(_amount);
+    final minimum = _minimumAmount;
+    final adminFee = _adminFee;
+    if (minimum == null || adminFee == null) {
+      _showTransferMessage('Aturan transfer belum tersedia.');
+      return;
+    }
+    if (amount == null || amount < minimum) {
+      _showTransferMessage(
+        'Minimal transfer Rp ${_formatCurrency(minimum.toString())}.',
+      );
+      return;
+    }
+    if (amount > 0x7fffffffffffffff - adminFee ||
+        (_requestDetails != _transferDetails(amount) &&
+            WalletService.saldo - adminFee < amount)) {
+      _showTransferMessage(
+          'Saldo Xema tidak mencukupi untuk nominal dan biaya admin.');
+      return;
     }
     _showKonfirmasiTransferSheet();
+  }
+
+  String _transferDetails(int amount) =>
+      '$_selectedBankName|$_inputAccountNumber|$amount';
+
+  String _newTransferRequestId() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex =
+        bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
   Widget _buildFigma4ColKeypad({
@@ -1465,12 +1555,13 @@ class _TransferScreenState extends State<TransferScreen> {
   // FRAME 4: MODAL KONFIRMASI TRANSFER (FIGMA #578:1675)
   // - Logo User (BUKAN Bank)
   // - Tanpa garis divider terlihat
-  // - Nominal, Biaya Admin Rp 0, Total
+  // - Nominal, Biaya Admin, Total
   // - Tombol Konfirmasi Magenta (#BD38FC)
   // =========================================================================
   void _showKonfirmasiTransferSheet() {
-    final displayAccount =
-        _inputAccountNumber.isEmpty ? _selectedBankCode : _inputAccountNumber;
+    final adminFee = _adminFee!;
+    final totalAmount = int.parse(_amount) + adminFee;
+    final displayAccount = _inputAccountNumber;
 
     // Pastikan tombol Lanjutkan di background terangkat tinggi menutupi Rekening Sumber sesuai Figma #578:1675
     setState(() {
@@ -1479,6 +1570,8 @@ class _TransferScreenState extends State<TransferScreen> {
 
     _isKonfirmasiOpen = true;
     _konfirmasiOnSubmit = () {
+      if (!_isKonfirmasiOpen) return;
+      _isKonfirmasiOpen = false;
       Navigator.pop(context);
       setState(() {
         _currentStep = 4;
@@ -1489,7 +1582,9 @@ class _TransferScreenState extends State<TransferScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.25), // Background tertutup bayangan/scrim tanpa blur sesuai Figma
+      barrierColor: Colors.black.withValues(
+          alpha:
+              0.25), // Background tertutup bayangan/scrim tanpa blur sesuai Figma
       builder: (context) {
         return Container(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
@@ -1525,7 +1620,8 @@ class _TransferScreenState extends State<TransferScreen> {
 
               // Detail Penerima: Kartu Ungu Muda (#F3D8FF) dengan Ikon User Bulat Resmi Figma
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF3D8FF),
                   borderRadius: BorderRadius.circular(16),
@@ -1596,15 +1692,11 @@ class _TransferScreenState extends State<TransferScreen> {
               _buildKonfirmasiRow('Nominal', 'Rp ${_formatCurrency(_amount)}'),
               const SizedBox(height: 16),
               _buildKonfirmasiRow(
-                'Biaya Admin',
-                WalletService.calculateBankTransferAdminFee() == 0
-                    ? 'Gratis (${WalletService.remainingFreeAdminQuota}/10x)'
-                    : 'Rp ${_formatCurrency(WalletService.calculateBankTransferAdminFee().toString())}',
-              ),
+                  'Biaya Admin', 'Rp ${_formatCurrency(adminFee.toString())}'),
               const SizedBox(height: 16),
               _buildKonfirmasiRow(
                 'Total',
-                'Rp ${_formatCurrency(((int.tryParse(_amount) ?? 0) + WalletService.calculateBankTransferAdminFee()).toString())}',
+                'Rp ${_formatCurrency(totalAmount.toString())}',
                 isBold: true,
               ),
 
@@ -1616,35 +1708,7 @@ class _TransferScreenState extends State<TransferScreen> {
                   width: 260,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () {
-                      final amountInt = int.tryParse(_amount) ?? 0;
-                      final bankAdminFee =
-                          WalletService.calculateBankTransferAdminFee();
-                      final totalDebit = amountInt + bankAdminFee;
-                      if (amountInt <= 0) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Masukkan nominal transfer terlebih dahulu.'),
-                            backgroundColor: Color(0xFFC62828),
-                          ),
-                        );
-                        return;
-                      }
-                      if (WalletService.saldo < totalDebit) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Saldo Xema Wallet tidak mencukupi untuk transfer ini.'),
-                            backgroundColor: Color(0xFFC62828),
-                          ),
-                        );
-                        return;
-                      }
-                      Navigator.pop(context); // Tutup konfirmasi modal sheet
-                      setState(() {
-                        _lastTransferAdminFee = bankAdminFee;
-                        _currentStep = 4; // Transisi full screen ke Frame Konfirmasi PIN (#180:1255)
-                      });
-                    },
+                    onPressed: _konfirmasiOnSubmit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFCA31FF),
                       shape: RoundedRectangleBorder(
@@ -1674,7 +1738,8 @@ class _TransferScreenState extends State<TransferScreen> {
     });
   }
 
-      Widget _buildKonfirmasiRow(String label, String value, {bool isBold = false}) {
+  Widget _buildKonfirmasiRow(String label, String value,
+      {bool isBold = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1705,35 +1770,50 @@ class _TransferScreenState extends State<TransferScreen> {
   }
 
   Widget _buildKonfirmasiPinView() {
+    if (_isSubmittingTransfer) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return XemaPinView(
+      showWrongPinNotice: true,
       onBack: () {
-        setState(() {
-          _currentStep = 3;
-        });
+        if (_isSubmittingTransfer) return;
+        setState(() => _currentStep = 3);
       },
-      onPinSuccess: (_) {
-        final amountInt = int.tryParse(_amount) ?? 0;
-        final displayAccount =
-            _inputAccountNumber.isEmpty ? _selectedBankCode : _inputAccountNumber;
-        if (amountInt > 0) {
-          WalletService.recordLocalAndSyncTransaction(
-            type: 'transfer',
-            title: 'Transfer $_selectedBankName ke $_recipientName',
-            targetNumber: displayAccount,
-            provider: _selectedBankName,
-            paymentMethod: 'Saldo Xema Wallet',
-            totalAmount: amountInt + _lastTransferAdminFee,
-            adminFee: _lastTransferAdminFee,
-          );
-        }
-        setState(() {
-          _currentStep = 5;
-        });
-      },
+      onPinSuccess: _submitBankTransfer,
     );
   }
-  
-    // =========================================================================
+
+  Future<void> _submitBankTransfer(String pin) async {
+    if (_isSubmittingTransfer) return;
+    final amount = int.parse(_amount);
+    final details = _transferDetails(amount);
+    if (_requestDetails != details) {
+      _requestDetails = details;
+      _requestId = _newTransferRequestId();
+    }
+    setState(() => _isSubmittingTransfer = true);
+    final result = await ApiService.submitBankTransfer(
+      bank: _selectedBankName,
+      accountNumber: _inputAccountNumber,
+      amount: amount,
+      adminFee: _adminFee!,
+      pin: pin,
+      requestId: _requestId!,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isSubmittingTransfer = false;
+      _receipt = result.transaction;
+      _currentStep = result.transaction == null ? 3 : 5;
+      if (result.transaction != null) {
+        _requestDetails = null;
+        _requestId = null;
+      }
+    });
+    if (result.error != null) _showTransferMessage(result.error!);
+  }
+
+  // =========================================================================
   // FRAME 5: RESI BUKTI TRANSAKSI (FIGMA FRAME #403:1048)
   // - Background layar putih bersih & Header ungu #D373FC dengan popper art & share icon
   // - Kartu Struk Resi dengan pewarnaan bg rectangle otentik Figma #F6E1FF & shadow ungu lembut
@@ -1741,14 +1821,13 @@ class _TransferScreenState extends State<TransferScreen> {
   // - Badge Ceklis Sukses Lingkaran Magenta #CA31FF
   // - Data Transaksi Lengkap (Nomor Referensi, Tanggal, Sumber Dana XEMA)
   // - Bagian 'SUKSES!' [Font: Roboto Slab 28sp Magenta dengan glow shadow]
-  // - Data Penerima (Zavella Meica, No Rekening, Bank BSI)
-  // - Rincian Transfer: Nominal & Biaya Admin 'Gratis' (#FE4D55 Coral Red)
+  // - Data rekening tujuan dan bank
+  // - Rincian Transfer: Nominal & Biaya Admin
   // - TOTAL: Huruf Roboto Slab Bold 22sp & Angka Poppins Bold 24sp
   // - Tombol OK di bagian bawah: Stadium Pill Magenta #CA31FF dengan border outline hitam solid 2px
   // =========================================================================
   Widget _buildResiBuktiView() {
-    final displayAccount =
-        _inputAccountNumber.isEmpty ? _selectedBankCode : _inputAccountNumber;
+    final displayAccount = _inputAccountNumber;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -1776,8 +1855,10 @@ class _TransferScreenState extends State<TransferScreen> {
             // 2. Kanvas Konten Utama Presisi Figma Frame #403:1048
             Positioned.fill(
               child: SafeArea(
-                top: false, // Memastikan warna ungu mengalir utuh ke status bar atas
-                bottom: true, // Menjaga batas aman tombol OK terhadap navigation bar
+                top:
+                    false, // Memastikan warna ungu mengalir utuh ke status bar atas
+                bottom:
+                    true, // Menjaga batas aman tombol OK terhadap navigation bar
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return Align(
@@ -1787,8 +1868,8 @@ class _TransferScreenState extends State<TransferScreen> {
                         alignment: Alignment.topCenter,
                         child: SizedBox(
                           width: 393,
-                          height: 852,
                           child: Stack(
+                            alignment: Alignment.topCenter,
                             clipBehavior: Clip.none,
                             children: [
                               // Header Ungu dengan Art Party Popper & Tombol Share (Figma #403:1048)
@@ -1834,205 +1915,201 @@ class _TransferScreenState extends State<TransferScreen> {
                                 ),
                               ),
 
-                              // Kartu Struk Resi / Group 26 Otentik Figma (#403:1055, x=25, w=351, y=178, h=588)
-                              Positioned(
-                                top: 178,
-                                left: 25,
-                                width: 351,
-                                height: 588,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF6E1FF),
-                                    borderRadius: BorderRadius.circular(28),
-                                    boxShadow: [
-                                      // Bayangan Ungu Otentik Figma Frame #403:1048 (glow lavender kaya pekat)
-                                      BoxShadow(
-                                        color: const Color(0xFFCA31FF).withValues(alpha: 0.45),
-                                        blurRadius: 24,
-                                        spreadRadius: 2,
-                                        offset: const Offset(0, 8),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: 178),
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                        left: 25, right: 17),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF6E1FF),
+                                        borderRadius: BorderRadius.circular(28),
+                                        boxShadow: [
+                                          // Bayangan Ungu Otentik Figma Frame #403:1048 (glow lavender kaya pekat)
+                                          BoxShadow(
+                                            color: const Color(0xFFCA31FF)
+                                                .withValues(alpha: 0.45),
+                                            blurRadius: 24,
+                                            spreadRadius: 2,
+                                            offset: const Offset(0, 8),
+                                          ),
+                                          BoxShadow(
+                                            color: const Color(0xFFCA31FF)
+                                                .withValues(alpha: 0.20),
+                                            blurRadius: 8,
+                                            spreadRadius: 0,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
                                       ),
-                                      BoxShadow(
-                                        color: const Color(0xFFCA31FF).withValues(alpha: 0.20),
-                                        blurRadius: 8,
-                                        spreadRadius: 0,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
-                                    children: [
-                                      const SizedBox(height: 20),
-                                      // Badge Ceklis Sukses Lingkaran Otentik Figma
-                                      AppIcons.buildImageOrIcon(
-                                        AppIcons.icReceiptCheck,
-                                        width: 67,
-                                        height: 67,
-                                        fallbackIcon: Icons.check_circle,
-                                        fallbackColor: const Color(0xFFCA31FF),
-                                      ),
-                                      const SizedBox(height: 12),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          const SizedBox(height: 20),
+                                          // Badge Ceklis Sukses Lingkaran Otentik Figma
+                                          AppIcons.buildImageOrIcon(
+                                            AppIcons.icReceiptCheck,
+                                            width: 67,
+                                            height: 67,
+                                            fallbackIcon: Icons.check_circle,
+                                            fallbackColor:
+                                                const Color(0xFFCA31FF),
+                                          ),
+                                          const SizedBox(height: 12),
 
-                                      // Header: Bukti Transaksi [Font: Rasa, Bold 26sp]
-                                      Text(
-                                        'Bukti Transaksi',
-                                        textAlign: TextAlign.center,
-                                        style: GoogleFonts.rasa(
-                                          fontSize: 26,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.black,
-                                        ),
-                                      ),
-
-                                      const SizedBox(height: 22),
-
-                                      // Bagian 1: Data Transaksi
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                                        child: Column(
-                                          children: [
-                                            _buildReceiptRow('Nomor  Referensi', '45499730898', isNumber: true),
-                                            const SizedBox(height: 10),
-                                            _buildReceiptRow('Tanggal Transaksi', '1 Okt 2026  09:18:67 WIB', isNumber: true),
-                                            const SizedBox(height: 10),
-                                            _buildReceiptRow(
-                                              'Sumber Dana (XEMA):',
-                                              '$_userSenderName\n$_userSenderPhone',
-                                              isSender: true,
+                                          // Header: Bukti Transaksi [Font: Rasa, Bold 26sp]
+                                          Text(
+                                            'Bukti Transfer Demo',
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.rasa(
+                                              fontSize: 26,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.black,
                                             ),
-                                          ],
-                                        ),
-                                      ),
+                                          ),
 
-                                      const SizedBox(height: 18),
-                                      const Divider(color: Color(0xFFD8C7E2), height: 1, thickness: 1),
-                                      const SizedBox(height: 16),
+                                          const SizedBox(height: 22),
 
-                                      // Bagian 2: SUKSES! dengan glow effect
-                                      Text(
-                                        'SUKSES!',
-                                        textAlign: TextAlign.center,
-                                        style: GoogleFonts.robotoSlab(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.bold,
-                                          color: const Color(0xFFCA31FF),
-                                          shadows: [
-                                            Shadow(
-                                              color: const Color(0xFFCA31FF).withValues(alpha: 0.38),
-                                              blurRadius: 12,
-                                              offset: const Offset(0, 2),
+                                          // Bagian 1: Data Transaksi
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 20),
+                                            child: Column(
+                                              children: [
+                                                _buildReceiptRow(
+                                                    'Nomor  Referensi',
+                                                    _receipt?['reference_no']
+                                                            ?.toString() ??
+                                                        '—',
+                                                    isNumber: true),
+                                                const SizedBox(height: 10),
+                                                _buildReceiptRow(
+                                                    'Tanggal Transaksi',
+                                                    _receiptDate,
+                                                    isNumber: true),
+                                                const SizedBox(height: 10),
+                                                _buildReceiptRow(
+                                                  'Sumber Dana (XEMA):',
+                                                  '$_userSenderName\n$_userSenderPhone',
+                                                  isSender: true,
+                                                ),
+                                              ],
                                             ),
-                                          ],
-                                        ),
-                                      ),
+                                          ),
 
-                                      const SizedBox(height: 14),
+                                          const SizedBox(height: 18),
+                                          const Divider(
+                                              color: Color(0xFFD8C7E2),
+                                              height: 1,
+                                              thickness: 1),
+                                          const SizedBox(height: 16),
 
-                                      // Nama Penerima & Detail Akun
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                                        child: Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              'Nama Penerima',
-                                              style: GoogleFonts.robotoSlab(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.black,
-                                              ),
+                                          // Bagian 2: SUKSES! dengan glow effect
+                                          Text(
+                                            'SUKSES!',
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.robotoSlab(
+                                              fontSize: 28,
+                                              fontWeight: FontWeight.bold,
+                                              color: const Color(0xFFCA31FF),
+                                              shadows: [
+                                                Shadow(
+                                                  color: const Color(0xFFCA31FF)
+                                                      .withValues(alpha: 0.38),
+                                                  blurRadius: 12,
+                                                  offset: const Offset(0, 2),
+                                                ),
+                                              ],
                                             ),
-                                            const SizedBox(width: 12),
-                                            Flexible(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.end,
-                                                children: [
-                                                  Text.rich(
-                                                    TextSpan(
-                                                      children: [
-                                                        TextSpan(
-                                                          text: '$_recipientName (',
-                                                          style: GoogleFonts.robotoSlab(
-                                                            fontSize: 14,
-                                                            fontWeight: FontWeight.bold,
-                                                            color: Colors.black,
-                                                          ),
-                                                        ),
-                                                        TextSpan(
-                                                          text: displayAccount,
-                                                          style: GoogleFonts.poppins(
-                                                            fontSize: 14,
-                                                            fontWeight: FontWeight.bold,
-                                                            color: Colors.black,
-                                                          ),
-                                                        ),
-                                                        TextSpan(
-                                                          text: ')',
-                                                          style: GoogleFonts.robotoSlab(
-                                                            fontSize: 14,
-                                                            fontWeight: FontWeight.bold,
-                                                            color: Colors.black,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    textAlign: TextAlign.right,
-                                                  ),
-                                                  const SizedBox(height: 2),
-                                                  Text(
-                                                    _selectedBankFullName,
-                                                    textAlign: TextAlign.right,
-                                                    style: GoogleFonts.robotoSlab(
-                                                      fontSize: 13,
-                                                      fontWeight: FontWeight.w600,
-                                                      color: Colors.black,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                          ),
 
-                                      const SizedBox(height: 18),
-                                      const Divider(color: Color(0xFFD8C7E2), height: 1, thickness: 1),
-                                      const SizedBox(height: 16),
+                                          const SizedBox(height: 14),
 
-                                      // Bagian 3: Nominal Transfer & Biaya Admin
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                                        child: Column(
-                                          children: [
-                                            Row(
-                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          // Nama Penerima & Detail Akun
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 20),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
                                               children: [
                                                 Text(
-                                                  'Nominal  Transfer',
+                                                  'Nama Penerima',
                                                   style: GoogleFonts.robotoSlab(
                                                     fontSize: 14,
                                                     fontWeight: FontWeight.bold,
                                                     color: Colors.black,
                                                   ),
                                                 ),
-                                                Text.rich(
-                                                  TextSpan(
+                                                const SizedBox(width: 12),
+                                                Flexible(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.end,
                                                     children: [
-                                                      TextSpan(
-                                                        text: 'Rp ',
-                                                        style: GoogleFonts.robotoSlab(
-                                                          fontSize: 14,
-                                                          fontWeight: FontWeight.bold,
-                                                          color: Colors.black,
+                                                      Text.rich(
+                                                        TextSpan(
+                                                          children: [
+                                                            TextSpan(
+                                                              text:
+                                                                  '$_recipientName (',
+                                                              style: GoogleFonts
+                                                                  .robotoSlab(
+                                                                fontSize: 14,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                color: Colors
+                                                                    .black,
+                                                              ),
+                                                            ),
+                                                            TextSpan(
+                                                              text:
+                                                                  displayAccount,
+                                                              style: GoogleFonts
+                                                                  .poppins(
+                                                                fontSize: 14,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                color: Colors
+                                                                    .black,
+                                                              ),
+                                                            ),
+                                                            TextSpan(
+                                                              text: ')',
+                                                              style: GoogleFonts
+                                                                  .robotoSlab(
+                                                                fontSize: 14,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                color: Colors
+                                                                    .black,
+                                                              ),
+                                                            ),
+                                                          ],
                                                         ),
+                                                        textAlign:
+                                                            TextAlign.right,
                                                       ),
-                                                      TextSpan(
-                                                        text: _formatCurrency(_amount),
-                                                        style: GoogleFonts.poppins(
-                                                          fontSize: 15,
-                                                          fontWeight: FontWeight.bold,
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        _selectedBankFullName,
+                                                        textAlign:
+                                                            TextAlign.right,
+                                                        style: GoogleFonts
+                                                            .robotoSlab(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w600,
                                                           color: Colors.black,
                                                         ),
                                                       ),
@@ -2041,117 +2118,209 @@ class _TransferScreenState extends State<TransferScreen> {
                                                 ),
                                               ],
                                             ),
-                                            const SizedBox(height: 10),
-                                            Row(
-                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          ),
+
+                                          const SizedBox(height: 18),
+                                          const Divider(
+                                              color: Color(0xFFD8C7E2),
+                                              height: 1,
+                                              thickness: 1),
+                                          const SizedBox(height: 16),
+
+                                          // Bagian 3: Nominal Transfer & Biaya Admin
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 20),
+                                            child: Column(
+                                              children: [
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Text(
+                                                      'Nominal  Transfer',
+                                                      style: GoogleFonts
+                                                          .robotoSlab(
+                                                        fontSize: 14,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: Colors.black,
+                                                      ),
+                                                    ),
+                                                    Flexible(
+                                                        child: Text.rich(
+                                                      textAlign:
+                                                          TextAlign.right,
+                                                      TextSpan(
+                                                        children: [
+                                                          TextSpan(
+                                                            text: 'Rp ',
+                                                            style: GoogleFonts
+                                                                .robotoSlab(
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              color:
+                                                                  Colors.black,
+                                                            ),
+                                                          ),
+                                                          TextSpan(
+                                                            text: _formatCurrency(
+                                                                _receipt![
+                                                                        'amount']
+                                                                    .toString()),
+                                                            style: GoogleFonts
+                                                                .poppins(
+                                                              fontSize: 15,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              color:
+                                                                  Colors.black,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    )),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 10),
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Text(
+                                                      'Biaya Admin',
+                                                      style: GoogleFonts
+                                                          .robotoSlab(
+                                                        fontSize: 14,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: Colors.black,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      'Rp ${_formatCurrency(_receipt!['admin_fee'].toString())}',
+                                                      style: GoogleFonts
+                                                          .robotoSlab(
+                                                        fontSize: 15,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: const Color(
+                                                            0xFFFE4D55),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+
+                                          const SizedBox(height: 18),
+                                          const Divider(
+                                              color: Color(0xFFB8A9BF),
+                                              height: 1.5,
+                                              thickness: 1.5),
+                                          const SizedBox(height: 18),
+
+                                          // Bagian 4: TOTAL
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 20),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
                                               children: [
                                                 Text(
-                                                  'Biaya Admin',
+                                                  'TOTAL',
                                                   style: GoogleFonts.robotoSlab(
-                                                    fontSize: 14,
+                                                    fontSize: 22,
                                                     fontWeight: FontWeight.bold,
                                                     color: Colors.black,
                                                   ),
                                                 ),
-                                                Text(
-                                                  _lastTransferAdminFee == 0
-                                                      ? 'Gratis'
-                                                      : 'Rp ${_formatCurrency(_lastTransferAdminFee.toString())}',
-                                                  style: GoogleFonts.robotoSlab(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: const Color(0xFFFE4D55),
+                                                Flexible(
+                                                    child: Text.rich(
+                                                  textAlign: TextAlign.right,
+                                                  TextSpan(
+                                                    children: [
+                                                      TextSpan(
+                                                        text: 'Rp ',
+                                                        style: GoogleFonts
+                                                            .robotoSlab(
+                                                          fontSize: 22,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: Colors.black,
+                                                        ),
+                                                      ),
+                                                      TextSpan(
+                                                        text: _formatCurrency(
+                                                            _receipt![
+                                                                    'total_amount']
+                                                                .toString()),
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                          fontSize: 24,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: Colors.black,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                ),
+                                                )),
                                               ],
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                          const SizedBox(height: 16),
+                                        ],
                                       ),
-
-                                      const SizedBox(height: 18),
-                                      const Divider(color: Color(0xFFB8A9BF), height: 1.5, thickness: 1.5),
-                                      const SizedBox(height: 18),
-
-                                      // Bagian 4: TOTAL
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              'TOTAL',
-                                              style: GoogleFonts.robotoSlab(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.black,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14),
+                                    child: SizedBox(
+                                      height: 48,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFCA31FF),
+                                          borderRadius:
+                                              BorderRadius.circular(24),
+                                          border: Border.all(
+                                              color: Colors.black, width: 2.0),
+                                        ),
+                                        child: Material(
+                                          color: Colors.transparent,
+                                          child: InkWell(
+                                            borderRadius:
+                                                BorderRadius.circular(24),
+                                            onTap: () {
+                                              setState(() => _currentStep = 1);
+                                            },
+                                            child: Center(
+                                              child: Text(
+                                                'OK',
+                                                style: GoogleFonts.robotoSlab(
+                                                  fontSize: 20,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.white,
+                                                ),
                                               ),
                                             ),
-                                            Text.rich(
-                                              TextSpan(
-                                                children: [
-                                                  TextSpan(
-                                                    text: 'Rp ',
-                                                    style: GoogleFonts.robotoSlab(
-                                                      fontSize: 22,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: Colors.black,
-                                                    ),
-                                                  ),
-                                                  TextSpan(
-                                                    text: _formatCurrency(
-                                                      ((int.tryParse(_amount) ?? 0) + _lastTransferAdminFee)
-                                                          .toString(),
-                                                    ),
-                                                    style: GoogleFonts.poppins(
-                                                      fontSize: 24,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: Colors.black,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-
-                              // Tombol OK di paling bawah (y=784, h=48, bottom margin=20 pt)
-                              Positioned(
-                                top: 784,
-                                left: 14,
-                                right: 14,
-                                height: 48,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFCA31FF),
-                                    borderRadius: BorderRadius.circular(24),
-                                    border: Border.all(color: Colors.black, width: 2.0),
-                                  ),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(24),
-                                      onTap: () {
-                                        setState(() => _currentStep = 1);
-                                      },
-                                      child: Center(
-                                        child: Text(
-                                          'OK',
-                                          style: GoogleFonts.robotoSlab(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(height: 20),
+                                ],
                               ),
                             ],
                           ),
@@ -2168,7 +2337,15 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 
-  Widget _buildReceiptRow(String label, String value, {bool isNumber = false, bool isSender = false}) {
+  String get _receiptDate {
+    final date = DateTime.tryParse(_receipt?['created_at']?.toString() ?? '');
+    return date == null
+        ? '—'
+        : DateFormat('dd/MM/yyyy HH:mm').format(date.toLocal());
+  }
+
+  Widget _buildReceiptRow(String label, String value,
+      {bool isNumber = false, bool isSender = false}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,

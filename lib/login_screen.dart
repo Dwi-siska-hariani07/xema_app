@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'beranda_screen.dart';
-import 'core/api_service.dart';
+import 'pin_screen.dart';
 import 'core/firebase_service.dart';
 import 'core/wallet_service.dart';
 import 'forget_password_screen.dart';
@@ -65,24 +64,12 @@ class _LoginScreenState extends State<LoginScreen> {
         email: email,
         password: password,
       );
-      final user = credential.user;
+      if (!mounted || credential.user == null) return;
       WalletService.unblockPin();
-      if (user != null) {
-        await ApiService.syncFirebaseUser(
-          firebaseUid: user.uid,
-          email: user.email ?? email,
-          name: user.displayName,
-          authProvider: 'email',
-        );
-      }
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const BerandaScreen()),
-      );
+      await openFirebasePinFlow(context, 'email');
     } catch (e) {
       if (!mounted) return;
-      _showError(FirebaseService.mapAuthError(e));
+      _showError(e is StateError ? e.message.toString() : FirebaseService.mapAuthError(e));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -96,24 +83,12 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final credential = await FirebaseService.signInWithGoogle();
       if (credential == null || !mounted) return;
-      final user = credential.user;
+      if (!mounted || credential.user == null) return;
       WalletService.unblockPin();
-      if (user != null) {
-        await ApiService.syncFirebaseUser(
-          firebaseUid: user.uid,
-          email: user.email ?? '',
-          name: user.displayName,
-          authProvider: 'google',
-        );
-      }
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const BerandaScreen()),
-      );
+      await openFirebasePinFlow(context, 'google');
     } catch (e) {
       if (!mounted) return;
-      _showError(FirebaseService.mapAuthError(e));
+      _showError(e is StateError ? e.message.toString() : FirebaseService.mapAuthError(e));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -375,13 +350,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            'G',
-                            style: GoogleFonts.poppins(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFFDB4437),
-                            ),
+                          Image.asset(
+                            'assets/icons/google_g.png',
+                            width: 18,
+                            height: 18,
+                            excludeFromSemantics: true,
                           ),
                           const SizedBox(width: 10),
                           Text(

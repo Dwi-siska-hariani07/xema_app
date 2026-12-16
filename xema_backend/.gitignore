@@ -29,3 +29,6 @@ Thumbs.db
 # Firebase & Third-Party Keys (Jangan pernah commit ke GitHub)
 storage/app/*firebase*.json
 .env
+
+/database/*.sqlite*
+/storage/app/*.json

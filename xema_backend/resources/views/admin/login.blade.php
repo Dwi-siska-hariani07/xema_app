@@ -107,30 +107,6 @@
             transform: translateY(-1px);
             opacity: 0.95;
         }
-        .demo-box {
-            background: #faf5ff;
-            border: 1px dashed #d8b4fe;
-            border-radius: 14px;
-            padding: 12px 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .btn-autofill {
-            background: #58097A;
-            color: #ffffff;
-            border: none;
-            font-weight: 600;
-            font-size: 0.8rem;
-            padding: 7px 14px;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-        .btn-autofill:hover {
-            background: #7e22ce;
-            color: #ffffff;
-        }
     </style>
 </head>
 <body>
@@ -194,7 +170,7 @@
                             <label for="email" class="form-label fw-semibold small text-dark">Email Administrator</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                                <input id="email" type="email" name="email" value="{{ old('email', 'admin@xema.id') }}" class="form-control" placeholder="admin@xema.id" required autofocus>
+                                <input id="email" type="email" name="email" value="{{ old('email') }}" class="form-control" placeholder="Email admin" required autofocus>
                             </div>
                         </div>
 
@@ -214,13 +190,6 @@
                         </button>
                     </form>
 
-                    <div class="demo-box">
-                        <div class="small">
-                            <div class="text-muted" style="font-size: 0.74rem;">Akun Demo Dosen / Admin:</div>
-                            <strong class="text-dark">admin@xema.id</strong> / <code style="color: #9333ea;">AdminXema123</code>
-                        </div>
-                        <button type="button" class="btn-autofill" id="autoFillBtn">Isi Otomatis</button>
-                    </div>
                 </div>
             </div>
         </div>
@@ -239,10 +208,6 @@
             }
         });
 
-        document.getElementById('autoFillBtn').addEventListener('click', function () {
-            document.getElementById('email').value = 'admin@xema.id';
-            document.getElementById('password').value = 'AdminXema123';
-        });
     </script>
 </body>
 </html>

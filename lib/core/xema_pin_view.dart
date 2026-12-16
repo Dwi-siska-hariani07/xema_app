@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../forget_password_screen.dart';
 import '../login_screen.dart';
+import 'api_service.dart';
 import 'app_icons.dart';
+import 'firebase_service.dart';
 import 'wallet_service.dart';
 
 /// Komponen Konfirmasi PIN terpusat agar bentuk keypad, ukuran tombol,
@@ -12,6 +14,8 @@ class XemaPinView extends StatefulWidget {
   final String title;
   final String subtitle;
   final bool isSetupPin;
+  final bool saveSetupPin;
+  final bool showWrongPinNotice;
   final bool showDigitsInDots;
   final VoidCallback onBack;
   final ValueChanged<String> onPinSuccess;
@@ -22,6 +26,8 @@ class XemaPinView extends StatefulWidget {
     this.title = 'Konfirmasi PIN',
     this.subtitle = 'Masukkan 6-digit PIN Transaksi kamu',
     this.isSetupPin = false,
+    this.saveSetupPin = true,
+    this.showWrongPinNotice = false,
     this.showDigitsInDots = true,
     required this.onBack,
     required this.onPinSuccess,
@@ -80,7 +86,7 @@ class _XemaPinViewState extends State<XemaPinView> {
     });
   }
 
-  void _submitPin() {
+  Future<void> _submitPin() async {
     if (_isSubmitting) return;
     if (_pin.length < 6) {
       setState(() {
@@ -91,7 +97,7 @@ class _XemaPinViewState extends State<XemaPinView> {
 
     if (widget.isSetupPin) {
       _isSubmitting = true;
-      WalletService.setUserPin(_pin);
+      if (widget.saveSetupPin) WalletService.setUserPin(_pin);
       widget.onPinSuccess(_pin);
       return;
     }
@@ -101,30 +107,63 @@ class _XemaPinViewState extends State<XemaPinView> {
       return;
     }
 
-    if (!WalletService.verifyPinWithLimit(_pin)) {
+    final pin = _pin;
+    setState(() => _isSubmitting = true);
+    String? error;
+    var wrongPin = false;
+    try {
+      final useServer =
+          FirebaseService.currentUser != null || ApiService.authToken != null;
+      final valid = useServer
+          ? await ApiService.verifyTransactionPin(pin)
+          : WalletService.verifyPinWithLimit(pin);
+      if (useServer && !valid) {
+        WalletService.failedPinAttemptsNotifier.value++;
+        WalletService.isPinBlockedNotifier.value =
+            WalletService.failedPinAttemptsNotifier.value >=
+                WalletService.maxPinAttempts;
+      } else if (useServer && valid) {
+        WalletService.unblockPin();
+      }
+      wrongPin = !valid;
+      if (wrongPin) {
+        final attempts = WalletService.failedPinAttemptsNotifier.value;
+        final limit = WalletService.maxPinAttempts;
+        error = widget.showWrongPinNotice
+            ? 'PIN salah'
+            : 'PIN Anda salah ($attempts/$limit).';
+      }
+    } catch (e) {
+      error = e is StateError
+          ? e.message.toString()
+          : 'PIN belum bisa diperiksa. Periksa koneksi dan coba lagi.';
+    }
+    if (!mounted) return;
+    if (error != null) {
       HapticFeedback.heavyImpact();
-      final attempts = WalletService.failedPinAttemptsNotifier.value;
-      final remaining =
-          (WalletService.maxPinAttempts - attempts).clamp(0, WalletService.maxPinAttempts);
       setState(() {
+        _errorMessage = error;
         _pin = '';
-        if (WalletService.isPinBlockedNotifier.value) {
-          _errorMessage =
-              'PIN Anda salah 3 kali. Akun diblokir otomatis, silakan verifikasi akun ulang.';
-        } else {
-          _errorMessage =
-              'PIN Anda salah ($attempts/${WalletService.maxPinAttempts}). Sisa $remaining percobaan lagi.';
-        }
+        _isSubmitting = false;
       });
-      if (WalletService.isPinBlockedNotifier.value) {
+      if (wrongPin && widget.showWrongPinNotice) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..removeCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('PIN salah. Masukkan kembali PIN transaksi kamu.'),
+              backgroundColor: Color(0xFFB3261E),
+            ),
+          );
+      }
+      if (wrongPin && WalletService.isPinBlockedNotifier.value) {
         _showBlockedVerificationDialog();
       }
       return;
     }
 
-    _isSubmitting = true;
     HapticFeedback.mediumImpact();
-    widget.onPinSuccess(_pin);
+    widget.onPinSuccess(pin);
   }
 
   Future<void> _showBlockedVerificationDialog() async {
@@ -136,7 +175,8 @@ class _XemaPinViewState extends State<XemaPinView> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(Icons.lock_person_rounded, color: Color(0xFFC62828), size: 28),
+            const Icon(Icons.lock_person_rounded,
+                color: Color(0xFFC62828), size: 28),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -235,11 +275,13 @@ class _XemaPinViewState extends State<XemaPinView> {
       _addDigit(digitMap[key]!);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
       _deleteDigit();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
       _submitPin();
       return KeyEventResult.handled;
     }
@@ -263,7 +305,8 @@ class _XemaPinViewState extends State<XemaPinView> {
                 return SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
                     child: IntrinsicHeight(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -346,8 +389,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                                               style: GoogleFonts.poppins(
                                                 fontSize: 28,
                                                 fontWeight: FontWeight.bold,
-                                                color:
-                                                    const Color(0xFF1C0823),
+                                                color: const Color(0xFF1C0823),
                                               ),
                                             )
                                           : Container(

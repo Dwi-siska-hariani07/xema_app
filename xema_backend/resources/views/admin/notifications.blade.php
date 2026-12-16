@@ -20,10 +20,10 @@
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Target Pengguna</label>
                         <select name="user_id" class="form-select form-select-sm rounded-3">
-                            <option value="">Semua Pengguna (Broadcast)</option>
+                            <option value="">Inbox Semua Pengguna</option>
                             @foreach ($users as $u)
                                 <option value="{{ $u->id }}">
-                                    {{ $u->name }} ({{ $u->fcm_token ? 'FCM Aktif' : 'Simulasi DB' }})
+                                    {{ $u->name }} ({{ $u->fcm_token ? 'Token FCM tersedia' : 'Inbox saja' }})
                                 </option>
                             @endforeach
                         </select>

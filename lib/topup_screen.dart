@@ -27,12 +27,12 @@ class _TopUpScreenState extends State<TopUpScreen> {
 
   // State pilihan metode
   String? _selectedMethodName;
-  String _selectedVaNumber = '1120 8227 3013 438';
+  String _selectedVaNumber = '';
   String _selectedMethodLogo = AppIcons.logoBri;
   bool _isRetail = false;
 
   // State dropdown Transfer Bank
-  bool _isTransferBankExpanded = true;
+  bool _isTransferBankExpanded = false;
 
   // State input nominal Indomaret
   int _indomaretAmount = 0;
@@ -226,21 +226,16 @@ class _TopUpScreenState extends State<TopUpScreen> {
                 ),
               ),
 
-              // Ikon Kanan: Plus dalam Kotak Otentik Figma
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Pusat bantuan & instruksi isi saldo XEMA'),
-                      backgroundColor: Color(0xFF300742),
-                    ),
-                  );
-                },
-                child: Image.asset(
-                  AppIcons.icTopupNavbar,
-                  width: 32,
-                  height: 32,
-                  fit: BoxFit.contain,
+              Tooltip(
+                message: 'Top Up Otomatis (Midtrans)',
+                child: InkWell(
+                  onTap: _showMidtransTopUpDialog,
+                  child: Image.asset(
+                    AppIcons.icTopupNavbar,
+                    width: 32,
+                    height: 32,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ],
@@ -248,6 +243,19 @@ class _TopUpScreenState extends State<TopUpScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _checkMidtransTopUp({String? reference}) async {
+    final status = await ApiService.checkMidtransTopup(reference: reference);
+    if (!mounted) return;
+    final message = switch (status) {
+      'success' => 'Pembayaran terverifikasi. Saldo Xema bertambah.',
+      'failed' => 'Pembayaran batal, gagal, atau kedaluwarsa. Saldo tetap sama.',
+      'pending' => 'Menunggu pembayaran. Cek lagi dari menu Midtrans.',
+      'none' => 'Tidak ada top-up yang menunggu pembayaran.',
+      _ => 'Status pembayaran belum bisa diperiksa. Coba lagi dari menu Midtrans.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _showMidtransTopUpDialog() {
@@ -292,6 +300,13 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 20),
+                TextButton(
+                  onPressed: isSubmitting ? null : () {
+                    Navigator.pop(ctx);
+                    _checkMidtransTopUp();
+                  },
+                  child: const Text('Cek top-up tertunda'),
+                ),
                 ElevatedButton(
                   onPressed: isSubmitting
                       ? null
@@ -310,30 +325,25 @@ class _TopUpScreenState extends State<TopUpScreen> {
                           final tx =
                               res?['transaction'] as Map<String, dynamic>?;
                           final url = tx?['payment_gateway_url']?.toString();
-                          if (res == null) {
-                            WalletService.saldoNotifier.value += selectedAmount;
-                          }
-                          if (url != null && url.isNotEmpty && mounted) {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => MidtransWebViewScreen(
-                                  paymentUrl: url,
-                                  title: 'Top Up Midtrans Sandbox',
-                                ),
-                              ),
-                            );
-                          }
-                          if (mounted) {
+                          final reference = tx?['reference_no'] as String?;
+                          if (!mounted) return;
+                          if (reference == null || url == null || url.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Top Up Rp ${WalletService.formatRupiah(selectedAmount)} tercatat!',
-                                ),
-                                backgroundColor: const Color(0xFF52086B),
-                              ),
+                              const SnackBar(content: Text('Checkout Midtrans belum bisa dibuka.')),
                             );
+                            return;
                           }
+                          await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MidtransWebViewScreen(
+                                paymentUrl: url,
+                                title: 'Top Up Midtrans Sandbox',
+                                confirmLabel: 'Kembali dan cek pembayaran',
+                              ),
+                            ),
+                          );
+                          if (mounted) await _checkMidtransTopUp(reference: reference);
                         },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFCA31FF),
@@ -376,77 +386,14 @@ class _TopUpScreenState extends State<TopUpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Banner Top Up Otomatis Midtrans Sandbox
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF52086B), Color(0xFF9C27B0)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    const CircleAvatar(
-                      backgroundColor: Colors.white24,
-                      child: Icon(Icons.payment_rounded, color: Colors.white),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Top Up Otomatis (Midtrans)',
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            'Bayar instan pakai QRIS, GoPay, BCA/BRI/Mandiri VA',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11.5,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _showMidtransTopUpDialog,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF52086B),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                      child: Text(
-                        'Isi Saldo',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               // Header Accordion: Transfer Bank
               InkWell(
                 onTap: () {
                   setState(() {
                     _isTransferBankExpanded = !_isTransferBankExpanded;
+                    if (!_isTransferBankExpanded && !_isRetail) {
+                      _selectedMethodName = null;
+                    }
                   });
                 },
                 child: Container(
@@ -479,8 +426,8 @@ class _TopUpScreenState extends State<TopUpScreen> {
                       ),
                       Icon(
                         _isTransferBankExpanded
-                            ? Icons.keyboard_arrow_down
-                            : Icons.keyboard_arrow_up,
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
                         color: Colors.black,
                         size: 26,
                       ),
@@ -892,9 +839,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _selectedMethodName == 'Bank lainnya'
-                            ? 'Transfer dari bank mana pun melalui ATM atau m-Banking dengan memasukkan kode bank 013 dan nomor Virtual Account di atas. Saldo XEMA akan langsung masuk secara instan tanpa konfirmasi manual.'
-                            : 'Transfer ke nomor Virtual Account di atas menggunakan ${_selectedMethodName ?? "Bank BRI"}. Saldo akan langsung masuk tanpa konfirmasi manual.',
+                        'Nomor Virtual Account ini untuk demo Xema. Pembayaran sandbox tersedia melalui ikon tambah.',
                         style: GoogleFonts.robotoSlab(
                           fontSize: 15,
                           height: 1.45,
@@ -904,7 +849,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        '* Minimal 10.000',
+                        '* Minimal Rp10.000',
                         style: GoogleFonts.robotoSlab(
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
@@ -919,28 +864,11 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ),
         ),
 
-        // 4. Tombol Konfirmasi / Selesai (Tambah Saldo & Sinkron db_xema)
         _buildBottomOkButton(onTap: () {
-          final method = _selectedMethodName ?? 'Transfer Bank';
-          WalletService.recordLocalAndSyncTransaction(
-            type: 'topup',
-            title: 'Top Up via $method',
-            targetNumber: _selectedVaNumber.replaceAll(' ', ''),
-            provider: method,
-            paymentMethod: method,
-            totalAmount: 100000,
-            adminFee: 0,
-            isIncome: true,
-          );
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Simulasi Top Up Rp 100.000 via $method berhasil ditambahkan!'),
-              backgroundColor: const Color(0xFF300742),
-            ),
-          );
           setState(() {
             _currentStep = TopUpStep.pilihMetode;
             _selectedMethodName = null;
+            _isTransferBankExpanded = false;
           });
         }),
       ],
@@ -1141,7 +1069,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
           WalletService.recordLocalAndSyncTransaction(
             type: 'topup',
             title: 'Top Up via $method',
-            targetNumber: _selectedVaNumber.replaceAll(' ', ''),
+            targetNumber: (methodData['phone'] ?? '').replaceAll(' ', ''),
             provider: method,
             paymentMethod: method,
             totalAmount: 100000,

@@ -180,6 +180,20 @@ class FirebaseService {
     }
   }
 
+  static Future<void> requireVerifiedEmail({bool sendIfUnverified = true}) async {
+    await currentUser?.reload();
+    final user = currentUser;
+    if (user == null) throw StateError('Silakan login kembali.');
+    if (user.emailVerified) {
+      await user.getIdToken(true);
+      return;
+    }
+    if (sendIfUnverified) await user.sendEmailVerification();
+    throw StateError(
+      'Email belum terverifikasi. Buka tautan verifikasi Firebase di email, lalu coba lagi.',
+    );
+  }
+
   /// Mengirim email reset kata sandi melalui Firebase Authentication.
   static Future<void> sendPasswordResetEmail(String email) async {
     if (!isReady) return;

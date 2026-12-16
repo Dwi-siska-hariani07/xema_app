@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'core/app_colors.dart';
 import 'core/wallet_service.dart';
 
@@ -20,6 +21,7 @@ class _HistoryScreenState extends State<HistoryScreen>
     super.initState();
     // Default: Tab 1 (Selesai), Tab 0 (Pending)
     _tabController = TabController(length: 2, vsync: this, initialIndex: 1);
+    ApiService.fetchTransactions();
   }
 
   @override
@@ -154,7 +156,8 @@ class _HistoryScreenState extends State<HistoryScreen>
             child: TabBar(
               controller: _tabController,
               labelColor: const Color(0xFF54086D),
-              unselectedLabelColor: const Color(0xFF54086D).withValues(alpha: 0.65),
+              unselectedLabelColor:
+                  const Color(0xFF54086D).withValues(alpha: 0.65),
               indicatorColor: const Color(0xFF54086D),
               indicatorWeight: 2.5,
               indicatorSize: TabBarIndicatorSize.label,
@@ -186,6 +189,24 @@ class _HistoryPendingTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<Map<String, dynamic>>>(
+      valueListenable: WalletService.transactionsNotifier,
+      builder: (context, groups, _) {
+        final pending = groups
+            .expand((group) => group['items'] as List<Map<String, dynamic>>)
+            .where((item) => item['isPending'] == true)
+            .toList();
+        if (pending.isEmpty) return _buildEmptyState();
+        return ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          children:
+              pending.map((item) => _TransactionCard(item: item)).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildEmptyState() {
     return Center(
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -275,14 +296,19 @@ class _HistoryCompletedTab extends StatelessWidget {
     return ValueListenableBuilder<List<Map<String, dynamic>>>(
       valueListenable: WalletService.transactionsNotifier,
       builder: (context, groups, _) {
+        final completedGroups = groups.where((group) {
+          final items = group['items'] as List<Map<String, dynamic>>;
+          return items.any((item) => item['isPending'] != true);
+        }).toList();
         return ListView.builder(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          itemCount: groups.length,
+          itemCount: completedGroups.length,
           itemBuilder: (context, index) {
-            final group = groups[index];
+            final group = completedGroups[index];
             final month = group['month'] as String;
-            final items = group['items'] as List<Map<String, dynamic>>;
+            final items = (group['items'] as List<Map<String, dynamic>>)
+                .where((item) => item['isPending'] != true);
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,7 +361,7 @@ class _TransactionCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      height: 114, // Exact Figma height: 114px
+      constraints: const BoxConstraints(minHeight: 114),
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
@@ -364,7 +390,8 @@ class _TransactionCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Status Transaksi (Figma: Roboto Slab Bold 17.5, #000000)
-              Text(
+              Flexible(
+                  child: Text(
                 status,
                 style: GoogleFonts.robotoSlab(
                   fontSize: 17.5,
@@ -373,11 +400,13 @@ class _TransactionCard extends StatelessWidget {
                   letterSpacing: 0,
                   height: 1.0,
                 ),
-              ),
+              )),
 
               // Nominal Transaksi (Figma: Roboto Slab Bold 17, #000000)
-              Text(
+              Flexible(
+                  child: Text(
                 amount,
+                textAlign: TextAlign.right,
                 style: GoogleFonts.robotoSlab(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
@@ -385,7 +414,7 @@ class _TransactionCard extends StatelessWidget {
                   letterSpacing: 0,
                   height: 1.0,
                 ),
-              ),
+              )),
             ],
           ),
 

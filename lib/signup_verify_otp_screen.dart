@@ -5,13 +5,22 @@ import 'package:google_fonts/google_fonts.dart';
 import 'profile_screen.dart';
 
 class SignupVerifyOtpScreen extends StatefulWidget {
-  const SignupVerifyOtpScreen({super.key});
+  final String email;
+  final Future<void> Function(String pin, String name, String address)
+      onComplete;
+
+  const SignupVerifyOtpScreen({
+    super.key,
+    required this.email,
+    required this.onComplete,
+  });
 
   @override
   State<SignupVerifyOtpScreen> createState() => _SignupVerifyOtpScreenState();
 }
 
 class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
+  static const _demoOtp = '123456';
   String _otpCode = '';
   int _remainingSeconds = 60;
   Timer? _countdownTimer;
@@ -99,7 +108,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
   void _onResend() {
     setState(() => _otpCode = '');
     _startTimer();
-    _showNotice('Kode OTP baru dikirim! Gunakan 6 digit angka (contoh: 123456).');
+    _showNotice('Waktu kode demo diperbarui. Gunakan $_demoOtp.');
   }
 
   void _onSubmit() {
@@ -115,11 +124,21 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
       return;
     }
 
+    if (_otpCode != _demoOtp) {
+      setState(() => _otpCode = '');
+      _showNotice('Kode demo salah. Coba lagi.', isError: true);
+      return;
+    }
+
     _countdownTimer?.cancel();
-    Navigator.pushAndRemoveUntil(
+    Navigator.pushReplacement<void, void>(
       context,
-      MaterialPageRoute(builder: (context) => const ProfileScreen()),
-      (route) => false,
+      MaterialPageRoute(
+        builder: (_) => ProfileScreen(
+          email: widget.email,
+          onComplete: widget.onComplete,
+        ),
+      ),
     );
   }
 
@@ -154,11 +173,13 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
       _onKeyPress(digitMap[key]!);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
       _onDelete();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
       _onSubmit();
       return KeyEventResult.handled;
     }
@@ -212,19 +233,25 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            'Verify OTP',
-                            style: GoogleFonts.pochaevsk(
-                              fontSize: 32,
-                              fontWeight: FontWeight.normal,
-                              color: textDarkPurple,
-                              shadows: const [
-                                BoxShadow(
-                                  color: Color(0x40000000),
-                                  offset: Offset(0, 4),
-                                  blurRadius: 4,
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Verify OTP',
+                                style: GoogleFonts.pochaevsk(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.normal,
+                                  color: textDarkPurple,
+                                  shadows: const [
+                                    BoxShadow(
+                                      color: Color(0x40000000),
+                                      offset: Offset(0, 4),
+                                      blurRadius: 4,
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ],
@@ -249,7 +276,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                       child: Column(
                         children: [
                           Text(
-                            'Ketik 6 digit kode OTP lewat keyboard atau tombol angka di bawah (demo: 123456).',
+                            'Masukkan kode demo $_demoOtp. Verifikasi email dilakukan setelah membuat PIN.',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.rasa(
                               fontSize: 16.5,
@@ -336,30 +363,33 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                       top: 508,
                       left: 0,
                       right: 0,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            "Didn't receive any code? ",
-                            style: GoogleFonts.pochaevsk(
-                              fontSize: 15,
-                              color: textDescription,
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: _onResend,
-                            child: Text(
-                              isExpired
-                                  ? 'Resend Sekarang'
-                                  : 'Resend (${_formatTimer(_remainingSeconds)})',
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              "Didn't receive any code? ",
                               style: GoogleFonts.pochaevsk(
                                 fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: linkPurple,
+                                color: textDescription,
                               ),
                             ),
-                          ),
-                        ],
+                            GestureDetector(
+                              onTap: _onResend,
+                              child: Text(
+                                isExpired
+                                    ? 'Resend Sekarang'
+                                    : 'Resend (${_formatTimer(_remainingSeconds)})',
+                                style: GoogleFonts.pochaevsk(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: linkPurple,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     Positioned(
@@ -401,8 +431,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                               icon: Icons.check_rounded,
                               onTap: _onSubmit,
                               isAction: true,
-                              isHighlighted:
-                                  _otpCode.length == 6 && !isExpired,
+                              isHighlighted: _otpCode.length == 6 && !isExpired,
                             ),
                           ]),
                         ],
