@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Models\Wallet;
+use App\Services\TransactionPin;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+
+class AuthController extends Controller
+{
+    /**
+     * Sinkronisasi akun Firebase (Email/Password atau Google Sign-In) ke tabel users & wallets MySQL.
+     */
+    public function firebaseSync(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'firebase_id_token' => 'required|string|max:8192',
+            'pin' => ['nullable', 'string', 'regex:/^[0-9]{6}$/D'],
+            'name' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:20',
+            'auth_provider' => 'nullable|string|in:email,google',
+            'fcm_token' => 'nullable|string',
+            'birth_date' => 'nullable|date',
+            'address' => 'nullable|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+        ]);
+
+        $apiKey = config('services.firebase.auth_api_key');
+        abort_unless(is_string($apiKey) && $apiKey !== '', 503, 'Verifikasi Firebase belum dikonfigurasi.');
+
+        try {
+            $response = Http::connectTimeout(3)->timeout(7)
+                ->withQueryParameters(['key' => $apiKey])
+                ->post('https://identitytoolkit.googleapis.com/v1/accounts:lookup', [
+                    'idToken' => $validated['firebase_id_token'],
+                ]);
+        } catch (ConnectionException) {
+            abort(503, 'Firebase belum bisa dijangkau.');
+        }
+
+        abort_if($response->serverError() || $response->status() === 429, 503, 'Firebase belum bisa dijangkau.');
+        $identity = $response->json('users.0');
+        abort_unless($response->successful() && is_array($identity) && ! empty($identity['localId']) && ! empty($identity['email']), 401, 'Sesi Firebase tidak valid.');
+        abort_unless(($identity['emailVerified'] ?? false) === true, 403, 'Verifikasi email terlebih dahulu.');
+
+        $uid = $identity['localId'];
+        $email = strtolower($identity['email']);
+        $sessionUser = $request->bearerToken() ? auth('sanctum')->user() : null;
+
+        $result = DB::transaction(function () use ($validated, $uid, $email, $sessionUser) {
+            $user = User::where('firebase_uid', $uid)->lockForUpdate()->first();
+
+            if (! $user) {
+                $user = User::where('email', $email)->lockForUpdate()->first();
+                abort_if($user && $user->firebase_uid && $user->firebase_uid !== $uid, 409, 'Email terikat ke akun lain.');
+            }
+
+            abort_if($user && $user->role !== 'user', 403, 'Akun ini tidak dapat dipakai di aplikasi Xema.');
+            $hasSession = $user && $user->firebase_uid === $uid && $sessionUser?->id === $user->id && $user->pin_hash;
+            $pin = $validated['pin'] ?? null;
+            if (! $user?->pin_hash && $pin === null) {
+                return ['status' => 'pin_setup'];
+            }
+
+            $user ??= new User([
+                'name' => explode('@', $email)[0],
+                'email' => $email,
+                'role' => 'user',
+            ]);
+
+            $profile = collect($validated)->only([
+                'name', 'phone', 'auth_provider', 'fcm_token', 'birth_date',
+                'address', 'latitude', 'longitude',
+            ])->filter(fn ($value) => $value !== null)->all();
+
+            $user->fill($profile);
+            $user->firebase_uid = $uid;
+            $user->email_verified_at ??= now();
+            $settingUpPin = ! $user->pin_hash && $pin !== null;
+            if ($settingUpPin) {
+                $user->pin_hash = Hash::make($pin);
+            }
+            $user->save();
+            if ($settingUpPin) {
+                $user->tokens()->delete();
+            }
+
+            Wallet::firstOrCreate(
+                ['user_id' => $user->id],
+                ['balance' => 1500000, 'xema_points' => 2500, 'gold_grams' => 0]
+            );
+
+            return [
+                'user' => $user->load('wallet'),
+                'token' => $hasSession ? null : $user->createToken('xema-mobile')->plainTextToken,
+            ];
+        }, 3);
+
+        if (isset($result['status'])) {
+            return response()->json($result, 409);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Sinkronisasi akun Firebase berhasil.',
+            'token' => $result['token'],
+            'user' => $result['user'],
+        ]);
+    }
+
+    /**
+     * Login langsung menggunakan email & password database (berguna juga untuk testing Postman).
+     */
+    public function login(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'password' => 'required|string',
+            'fcm_token' => 'nullable|string',
+        ]);
+
+        $user = User::with('wallet')->where('email', $validated['email'])->first();
+
+        if (! $user || empty($user->password) || ! Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Email atau password tidak sesuai.',
+            ], 401);
+        }
+
+        if (! empty($validated['fcm_token'])) {
+            $user->update(['fcm_token' => $validated['fcm_token']]);
+        }
+
+        $token = $user->createToken('xema-mobile')->plainTextToken;
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Login berhasil.',
+            'token' => $token,
+            'user' => $user,
+        ]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user()->load('wallet');
+
+        return response()->json([
+            'status' => 'success',
+            'user' => $user,
+        ]);
+    }
+
+    public function verifyPin(Request $request, TransactionPin $transactionPin): JsonResponse
+    {
+        $validated = $request->validate([
+            'pin' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+        ]);
+
+        $transactionPin->verify($request->user(), $validated['pin']);
+
+        return response()->json(['status' => 'success']);
+    }
+
+    public function updatePin(Request $request, TransactionPin $transactionPin): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_pin' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+            'new_pin' => ['required', 'string', 'regex:/^[0-9]{6}$/D', 'different:current_pin'],
+        ]);
+
+        DB::transaction(function () use ($request, $validated, $transactionPin) {
+            $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $transactionPin->verify($user, $validated['current_pin']);
+            $user->update(['pin_hash' => Hash::make($validated['new_pin'])]);
+        });
+
+        return response()->json(['status' => 'success']);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()?->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Logout berhasil.',
+        ]);
+    }
+}
