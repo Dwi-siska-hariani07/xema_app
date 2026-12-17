@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'transfer_screen.dart';
 import 'topup_screen.dart';
 import 'ppob_screen.dart';
-import 'game_screen.dart';
+import 'core/game_catalog.dart';
+import 'top_up_game_diamonds_screen.dart';
 import 'gold_screen.dart';
 import 'ewallet_dana_input_screen.dart';
 import 'ewallet_screen.dart';
@@ -329,7 +330,11 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const GameScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const TopUpGameDiamondsScreen(
+                                    game: GameCatalog.mlbb,
+                                  ),
+                                ),
                               ),
                             ),
 
@@ -341,7 +346,11 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const GameScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const TopUpGameDiamondsScreen(
+                                    game: GameCatalog.freeFire,
+                                  ),
+                                ),
                               ),
                             ),
 
@@ -353,7 +362,11 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const GameScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const TopUpGameDiamondsScreen(
+                                    game: GameCatalog.pubg,
+                                  ),
+                                ),
                               ),
                             ),
 
@@ -365,7 +378,11 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (90 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const GameScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const TopUpGameDiamondsScreen(
+                                    game: GameCatalog.roblox,
+                                  ),
+                                ),
                               ),
                             ),
 

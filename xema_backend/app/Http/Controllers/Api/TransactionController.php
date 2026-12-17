@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\Wallet;
 use App\Services\FcmService;
+use App\Services\TransactionEmailService;
 use App\Services\TransactionPin;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -31,10 +32,10 @@ class TransactionController extends Controller
         ]);
     }
 
-    public function store(Request $request, FcmService $fcmService, TransactionPin $transactionPin): JsonResponse
+    public function store(Request $request, FcmService $fcmService, TransactionPin $transactionPin, TransactionEmailService $emailService): JsonResponse
     {
         if ($request->input('type') === 'transfer') {
-            return $this->storeBankTransfer($request, $fcmService, $transactionPin);
+            return $this->storeBankTransfer($request, $fcmService, $transactionPin, $emailService);
         }
 
         $validated = $request->validate([
@@ -152,6 +153,7 @@ class TransactionController extends Controller
                 "{$validated['title']} senilai Rp {$formattedAmount} berhasil diproses.",
                 'transaction'
             );
+            $emailService->sendIfOutgoing($user, $result['transaction']);
         }
 
         return response()->json([
@@ -185,7 +187,7 @@ class TransactionController extends Controller
         ]);
     }
 
-    public static function settlePending(Transaction $transaction, FcmService $fcmService): Transaction
+    public static function settlePending(Transaction $transaction, FcmService $fcmService, ?TransactionEmailService $emailService = null): Transaction
     {
         $settledNow = false;
         DB::transaction(function () use ($transaction, &$settledNow) {
@@ -211,6 +213,7 @@ class TransactionController extends Controller
                 "{$fresh->title} senilai Rp {$formattedAmount} berhasil dibayar.",
                 'transaction'
             );
+            ($emailService ?? app(TransactionEmailService::class))->sendIfOutgoing($fresh->user, $fresh);
         }
 
         return $fresh ?? $transaction;
@@ -225,7 +228,7 @@ class TransactionController extends Controller
         ]);
     }
 
-    private function storeBankTransfer(Request $request, FcmService $fcmService, TransactionPin $transactionPin): JsonResponse
+    private function storeBankTransfer(Request $request, FcmService $fcmService, TransactionPin $transactionPin, TransactionEmailService $emailService): JsonResponse
     {
         $banks = config('transfer.banks');
         $provider = $request->input('provider');
@@ -295,6 +298,7 @@ class TransactionController extends Controller
 
         if ($created) {
             $fcmService->sendToUser($user, 'Transfer demo tercatat', $transaction->title, 'transaction');
+            $emailService->sendIfOutgoing($user, $transaction);
         }
 
         return response()->json([

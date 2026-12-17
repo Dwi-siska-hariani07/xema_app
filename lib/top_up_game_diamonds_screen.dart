@@ -1,57 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/game_catalog.dart';
+import 'core/wallet_service.dart';
 import 'top_up_game_user_screen.dart';
 
 class TopUpGameDiamondsScreen extends StatefulWidget {
+  final GameCatalogItem? game;
   final String gameName;
   final String gameSubtitle;
   final String gameIcon;
 
   const TopUpGameDiamondsScreen({
     super.key,
+    this.game,
     this.gameName = 'Mobile Legends:',
     this.gameSubtitle = 'Bang Bang',
     this.gameIcon = 'assets/images/game_mlbb.png',
   });
 
   @override
-  State<TopUpGameDiamondsScreen> createState() => _TopUpGameDiamondsScreenState();
+  State<TopUpGameDiamondsScreen> createState() =>
+      _TopUpGameDiamondsScreenState();
 }
 
 class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
   int? _selectedIndex;
 
-  // Daftar 10 Paket Diamonds persis sesuai Figma
-  final List<Map<String, String>> _diamondPackages = const [
-    {'diamonds': '5 Diamonds', 'price': 'Rp 1.000'},
-    {'diamonds': '11 Diamonds', 'price': 'Rp 2.580'},
-    {'diamonds': '20 Diamonds', 'price': 'Rp 5.500'},
-    {'diamonds': '35 Diamonds', 'price': 'Rp 10.800'},
-    {'diamonds': '40 Diamonds', 'price': 'Rp 16.400'},
-    {'diamonds': '45 Diamonds', 'price': 'Rp 19.200'},
-    {'diamonds': '53 Diamonds', 'price': 'Rp 22.900'},
-    {'diamonds': '58 Diamonds', 'price': 'Rp 25.300'},
-    {'diamonds': '62 Diamonds', 'price': 'Rp 28.900'},
-    {'diamonds': '70 Diamonds', 'price': 'Rp 33.000'},
-  ];
+  GameCatalogItem get _resolvedGame =>
+      widget.game ?? GameCatalog.fromGameName(widget.gameName);
 
   void _onPackageSelected(int index) {
+    final game = _resolvedGame;
+    final package = game.packages[index];
+
     setState(() {
       _selectedIndex = index;
     });
 
-    final package = _diamondPackages[index];
-
-    // Navigasi ke halaman Masukkan User ID persis instruksi pengguna
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => TopUpGameUserScreen(
-          gameName: widget.gameName,
-          gameSubtitle: widget.gameSubtitle,
-          gameIcon: widget.gameIcon,
-          selectedPackage: package['diamonds']!,
-          selectedPrice: package['price']!,
+          game: game,
+          gameName: game.gameName,
+          gameSubtitle: game.gameSubtitle,
+          gameIcon: game.gameIcon,
+          selectedPackage: package.label,
+          selectedPrice: package.formattedPrice,
+          selectedPriceAmount: package.price,
         ),
       ),
     );
@@ -59,6 +55,8 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final game = _resolvedGame;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -66,7 +64,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
         child: Column(
           children: [
             // ========================================================
-            // 1. TOP BAR / APPBAR ASLI PERSIS FIGMA (TIDAK BERUBAH)
+            // 1. TOP BAR / APPBAR ASLI PERSIS FIGMA
             // ========================================================
             Container(
               width: double.infinity,
@@ -75,14 +73,11 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                 bottom: false,
                 child: Stack(
                   children: [
-                    // Gambar Top Bar Asli (Panah, TOP UP GAME, Logo Stik)
                     Image.asset(
                       'assets/images/top_bar_header.png',
                       width: double.infinity,
                       fit: BoxFit.fitWidth,
                     ),
-
-                    // Area Sentuh Tombol Kembali
                     Positioned(
                       left: 0,
                       top: 0,
@@ -113,13 +108,12 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                     const SizedBox(height: 18),
 
                     // ========================================================
-                    // 2A. ROW INFO GAME (LOGO MLBB + KOTAK GELAP JUDUL)
+                    // 2A. ROW INFO GAME (LOGO GAME + KOTAK GELAP JUDUL)
                     // ========================================================
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       child: Row(
                         children: [
-                          // Logo Mobile Legends
                           Container(
                             width: 64,
                             height: 64,
@@ -136,17 +130,14 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
                               child: Image.asset(
-                                widget.gameIcon,
+                                game.gameIcon,
                                 width: 64,
                                 height: 64,
                                 fit: BoxFit.cover,
                               ),
                             ),
                           ),
-
                           const SizedBox(width: 14),
-
-                          // Kotak Gelap Judul Game
                           Expanded(
                             child: Container(
                               height: 64,
@@ -165,7 +156,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    widget.gameName,
+                                    game.gameName,
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
@@ -174,7 +165,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    widget.gameSubtitle,
+                                    game.gameSubtitle,
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
@@ -189,10 +180,74 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
+
+                    // Info Saldo Xema Wallet Aktif
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: WalletService.saldoNotifier,
+                        builder: (context, saldo, _) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3E5FA),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFE0B8F5),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.account_balance_wallet_rounded,
+                                        size: 18,
+                                        color: Color(0xFF772096),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          'Saldo Xema Wallet',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.robotoSlab(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF490B60),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Rp ${WalletService.formatRupiah(saldo)}',
+                                    textAlign: TextAlign.right,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.robotoSlab(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF490B60),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
 
                     // ========================================================
-                    // 2B. CONTAINER UNGU MUDA "Pilih Item" & GRID DIAMONDS
+                    // 2B. CONTAINER UNGU MUDA "Pilih Item" & GRID NOMINAL
                     // ========================================================
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 18),
@@ -210,33 +265,54 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Judul "Pilih Item"
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-                            child: Text(
-                              'Pilih Item',
-                              style: GoogleFonts.robotoSlab(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1C0823),
-                              ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Pilih ${game.currencyLabel}',
+                                  style: GoogleFonts.robotoSlab(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF1C0823),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFCA31FF)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    'Instan',
+                                    style: GoogleFonts.robotoSlab(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF772096),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
 
-                          // Grid 10 Paket Diamonds (2 Kolom x 5 Baris)
                           GridView.builder(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                             physics: const NeverScrollableScrollPhysics(),
                             shrinkWrap: true,
-                            itemCount: _diamondPackages.length,
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            itemCount: game.packages.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
                               crossAxisSpacing: 14,
                               mainAxisSpacing: 14,
                               childAspectRatio: 1.28,
                             ),
                             itemBuilder: (context, index) {
-                              final item = _diamondPackages[index];
+                              final item = game.packages[index];
                               final isSelected = _selectedIndex == index;
 
                               return GestureDetector(
@@ -261,26 +337,18 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                   ),
                                   child: Stack(
                                     children: [
-                                      // Ikon Berlian Biru di Sudut Kiri Atas (Diperbesar)
                                       Positioned(
                                         top: 10,
                                         left: 10,
-                                        child: Image.asset(
-                                          'assets/images/diamond_icon.png',
-                                          width: 25,
-                                          height: 23,
-                                          fit: BoxFit.contain,
-                                        ),
+                                        child: _buildItemCurrencyIcon(game),
                                       ),
-
-                                      // Teks Diamonds & Harga di Tengah Kartu (Font Diperbesar)
                                       Center(
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             const SizedBox(height: 8),
                                             Text(
-                                              item['diamonds']!,
+                                              item.label,
                                               textAlign: TextAlign.center,
                                               style: GoogleFonts.robotoSlab(
                                                 fontSize: 15,
@@ -290,12 +358,12 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
-                                              item['price']!,
+                                              item.formattedPrice,
                                               textAlign: TextAlign.center,
                                               style: GoogleFonts.robotoSlab(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w600,
-                                                color: Colors.black,
+                                                color: const Color(0xFF490B60),
                                               ),
                                             ),
                                           ],
@@ -319,6 +387,31 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildItemCurrencyIcon(GameCatalogItem game) {
+    if (game.id == 'roblox') {
+      return Image.asset(
+        'assets/images/robux_icon.png',
+        width: 26,
+        height: 26,
+        fit: BoxFit.contain,
+      );
+    }
+    if (game.id == 'pubg') {
+      return Image.asset(
+        'assets/images/uc_icon.png',
+        width: 30,
+        height: 26,
+        fit: BoxFit.contain,
+      );
+    }
+    return Image.asset(
+      'assets/images/diamond_icon.png',
+      width: 25,
+      height: 23,
+      fit: BoxFit.contain,
     );
   }
 }

@@ -8,6 +8,7 @@ use App\Models\PlnTransaction;
 use App\Models\Transaction;
 use App\Models\Wallet;
 use App\Services\FcmService;
+use App\Services\TransactionEmailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -63,7 +64,7 @@ class PlnController extends Controller
         ]);
     }
 
-    public function checkout(Request $request, FcmService $fcmService): JsonResponse
+    public function checkout(Request $request, FcmService $fcmService, TransactionEmailService $emailService): JsonResponse
     {
         $validated = $request->validate([
             'idpel' => ['required', 'string'],
@@ -205,6 +206,10 @@ class PlnController extends Controller
                     "Transaksi PLN {$customer->idpel} senilai Rp {$formatted} berhasil dibayar dengan Saldo Xema.",
                     'transaction'
                 );
+                $linkedRegularTx = Transaction::where('reference_no', $orderId)->first();
+                if ($linkedRegularTx) {
+                    $emailService->sendIfOutgoing($user, $linkedRegularTx);
+                }
             }
 
             return response()->json([
@@ -569,6 +574,10 @@ class PlnController extends Controller
                 "Transaksi PLN {$fresh->idpel} senilai Rp {$formatted} berhasil diselesaikan.",
                 'transaction'
             );
+            $linkedRegularTx = Transaction::where('reference_no', $fresh->order_id)->first();
+            if ($linkedRegularTx) {
+                app(TransactionEmailService::class)->sendIfOutgoing($fresh->user, $linkedRegularTx);
+            }
         }
 
         return $fresh ?? $plnTx;
