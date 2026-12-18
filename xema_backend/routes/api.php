@@ -31,6 +31,7 @@ Route::middleware(['auth:sanctum', RequireCompletedFirebaseProfile::class])->gro
     Route::patch('/auth/pin', [AuthController::class, 'updatePin'])->middleware('throttle:6,1');
 
     Route::get('/wallet', [WalletController::class, 'show']);
+    Route::post('/wallet/redeem-points', [WalletController::class, 'redeemPoints']);
     Route::get('/wallet/lookup', [WalletController::class, 'lookup']);
     Route::get('/notifications', [WalletController::class, 'notifications']);
     Route::post('/notifications/test', [WalletController::class, 'sendTestNotification']);

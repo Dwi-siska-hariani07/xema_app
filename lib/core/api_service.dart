@@ -175,7 +175,9 @@ class ApiService {
         final items = rows.map<Map<String, dynamic>>((row) {
           final map = row as Map<String, dynamic>;
           final type = (map['type'] ?? '').toString();
-          final isIncome = type == 'topup' || type == 'jual_emas';
+          final isIncome = type == 'topup' ||
+              type == 'jual_emas' ||
+              type == 'redeem_points';
           final paymentStatus = (map['status'] ?? 'success').toString().toLowerCase();
           final isPending = const ['pending', 'processing', 'waiting_payment'].contains(paymentStatus);
           final unsettled = paymentStatus != 'success';
@@ -461,6 +463,69 @@ class ApiService {
       debugPrint('ApiService createShipment error: $e');
     }
     return null;
+  }
+
+  static Future<void> fetchWallet() async {
+    if (authToken == null) return;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/wallet'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final wallet = data['wallet'] as Map<String, dynamic>?;
+        if (wallet != null) {
+          _applyWalletSnapshot(wallet);
+        }
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchWallet error: $e');
+    }
+  }
+
+  static Future<({bool ok, String message})> redeemXemaPoints({
+    required int pointsCost,
+  }) async {
+    if (authToken == null) {
+      return (ok: false, message: 'Silakan login kembali.');
+    }
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/wallet/redeem-points'),
+            headers: _headers(authenticated: true),
+            body: jsonEncode({'points_cost': pointsCost}),
+          )
+          .timeout(const Duration(seconds: 8));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final wallet = data['wallet'] as Map<String, dynamic>?;
+      if (wallet != null) {
+        _applyWalletSnapshot(wallet);
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        await Future.wait([fetchTransactions(), fetchNotifications()]);
+        return (
+          ok: true,
+          message: data['message']?.toString() ?? 'Penukaran Xema Poin berhasil!',
+        );
+      }
+
+      return (
+        ok: false,
+        message: data['message']?.toString() ?? 'Penukaran Xema Poin gagal.',
+      );
+    } catch (e) {
+      debugPrint('ApiService redeemXemaPoints error: $e');
+      return (
+        ok: false,
+        message: 'Tidak dapat terhubung ke server Xema saat menukar poin.',
+      );
+    }
   }
 
   static void _applyWalletSnapshot(Map<String, dynamic> wallet) {

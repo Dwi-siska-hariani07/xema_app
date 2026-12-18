@@ -61,6 +61,12 @@ class TransactionController extends Controller
             'Virtual Account ini hanya contoh. Saldo tidak berubah.'
         );
 
+        abort_if(
+            strcasecmp($validated['payment_method'], 'Xema Poin') === 0,
+            422,
+            'Gunakan endpoint penukaran Xema Poin.'
+        );
+
         if ($validated['type'] === 'topup' && $validated['payment_method'] === 'Midtrans Sandbox Gateway') {
             return $this->startMidtransTopup($request, (int) $validated['amount']);
         }

@@ -543,7 +543,7 @@ class WalletService {
     );
   }
 
-  /// Menukar Xema Poin menjadi saldo wallet secara lokal dan sinkron ke API.
+  /// Menukar Xema Poin menjadi saldo wallet secara lokal (untuk mode offline/test).
   static bool redeemPoints({
     required int pointsCost,
     required int cashReward,
@@ -552,16 +552,39 @@ class WalletService {
       return false;
     }
     pointsNotifier.value -= pointsCost;
-    recordLocalAndSyncTransaction(
-      type: 'topup',
-      title: 'Tukar ${formatRupiah(pointsCost)} Xema Poin',
-      targetNumber: 'Xema Reward',
-      paymentMethod: 'Xema Poin',
+    recordLocalTransactionOnly(
+      title: 'Tukar ${formatRupiah(pointsCost)} Xema Poin\nXema Reward',
       totalAmount: cashReward,
-      adminFee: 0,
+      deductWallet: false,
       isIncome: true,
     );
     return true;
+  }
+
+  /// Menukar Xema Poin menjadi saldo wallet dengan validasi dan sinkronisasi penuh ke backend MySQL & FCM.
+  static Future<({bool ok, String message})> redeemPointsWithBackend({
+    required int pointsCost,
+    required int cashReward,
+  }) async {
+    if (pointsNotifier.value < pointsCost) {
+      return (
+        ok: false,
+        message:
+            'Poin kamu belum mencukupi (${formatRupiah(pointsNotifier.value)} POIN, butuh ${formatRupiah(pointsCost)} POIN).',
+      );
+    }
+
+    if (ApiService.authToken != null) {
+      return ApiService.redeemXemaPoints(pointsCost: pointsCost);
+    }
+
+    final ok = redeemPoints(pointsCost: pointsCost, cashReward: cashReward);
+    return (
+      ok: ok,
+      message: ok
+          ? 'Penukaran ${formatRupiah(pointsCost)} POIN berhasil!'
+          : 'Poin kamu belum mencukupi.',
+    );
   }
 
   /// Daftar riwayat "Bayar lagi" untuk PLN Token & Tagihan.
