@@ -1,6 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'core/api_service.dart';
 import 'core/firebase_service.dart';
 import 'core/wallet_service.dart';
@@ -27,10 +34,114 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final String _passwordMasked = '••••••••';
   String _actualPassword = 'password123';
 
-  // Unggahan Foto Kartu Identitas (KTP)
-  bool _hasKtpPhoto = true;
-  String _ktpFileName = 'KTP_Lisa_Arunia_Valid.jpg';
-  int _selectedAvatarIndex = 0; // 0: Figma avatar default, 1: Kamera, 2: Galeri
+  // Unggahan Foto Kartu Identitas (KTP) & Foto Profil
+  late final String? _ownerUid;
+  Uint8List? _avatarPhoto = WalletService.userAvatarBytesNotifier.value;
+  Uint8List? _ktpPhoto;
+  String? _ktpFileName;
+  bool get _hasKtpPhoto => _ktpPhoto != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownerUid = FirebaseService.currentUser?.uid;
+    unawaited(_restoreSavedPhotos());
+  }
+
+  Future<File?> _localPhotoFile(String prefix) async {
+    final uid = _ownerUid;
+    if (kIsWeb || uid == null) return null;
+    final directory = await getApplicationSupportDirectory();
+    final accountKey = base64Url.encode(utf8.encode(uid));
+    return File(
+        '${directory.path}${Platform.pathSeparator}${prefix}_$accountKey.json');
+  }
+
+  Future<({String name, Uint8List bytes})?> _readSavedPhoto(
+      String prefix) async {
+    try {
+      final file = await _localPhotoFile(prefix);
+      if (file == null || !await file.exists()) return null;
+      final saved =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final name = saved['name'] as String;
+      final bytes = base64Decode(saved['photo'] as String);
+      return (name: name, bytes: bytes);
+    } on Exception {
+      // A missing or unreadable preview can be replaced from the picker.
+    } on TypeError {
+      // Ignore an invalid saved preview.
+    }
+    return null;
+  }
+
+  Future<void> _restoreSavedPhotos() async {
+    final ktp = await _readSavedPhoto('ktp_demo');
+    final avatar = await _readSavedPhoto('avatar_demo');
+    if (!mounted) return;
+    setState(() {
+      if (ktp != null && !_hasKtpPhoto) {
+        _ktpFileName = ktp.name;
+        _ktpPhoto = ktp.bytes;
+      }
+      if (avatar != null && _avatarPhoto == null) {
+        _avatarPhoto = avatar.bytes;
+        WalletService.userAvatarBytesNotifier.value = avatar.bytes;
+      }
+    });
+  }
+
+  Future<bool> _persistLocalPhoto(
+      String prefix, String fileName, Uint8List bytes) async {
+    final savedFile = await _localPhotoFile(prefix);
+    if (savedFile == null) return true;
+    try {
+      final pending = File('${savedFile.path}.tmp');
+      await pending.writeAsString(
+        jsonEncode({'name': fileName, 'photo': base64Encode(bytes)}),
+        flush: true,
+      );
+      await pending.rename(savedFile.path);
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  Future<({String name, Uint8List bytes})?> _pickValidatedImage(
+      ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 90,
+      );
+      if (!mounted || file == null) return null;
+
+      if (await file.length() > 5 * 1024 * 1024) {
+        if (mounted) {
+          _showPhotoError('Pilih gambar JPG atau PNG maksimal 5 MB.');
+        }
+        return null;
+      }
+
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 256);
+      try {
+        final frame = await codec.getNextFrame();
+        frame.image.dispose();
+      } finally {
+        codec.dispose();
+      }
+      if (!mounted) return null;
+      return (name: file.name, bytes: bytes);
+    } catch (_) {
+      if (mounted) {
+        _showPhotoError(
+            'Foto belum bisa dibuka. Coba lagi atau gunakan galeri.');
+      }
+      return null;
+    }
+  }
 
   // Feedback jika user mencoba mengklik field yang dibatasi (No HP & Email)
   void _showLockedFieldNotice(String fieldName) {
@@ -89,7 +200,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         duration: const Duration(seconds: 3),
         content: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 24),
+            const Icon(Icons.check_circle_rounded,
+                color: Colors.white, size: 24),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -109,7 +221,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   // Dialog Ubah Nama
   void _showEditNameDialog() {
-    final TextEditingController nameController = TextEditingController(text: _name);
+    final TextEditingController nameController =
+        TextEditingController(text: _name);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -128,7 +241,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           children: [
             Text(
               'Masukkan nama lengkap sesuai identitas resmi Anda:',
-              style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
+              style:
+                  GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -138,10 +252,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Nama Lengkap',
                 hintText: 'Contoh: Lisa Arunia',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
+                  borderSide:
+                      const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
                 ),
               ),
             ),
@@ -158,7 +274,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFCA31FF),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () {
               if (nameController.text.trim().isNotEmpty) {
@@ -202,7 +319,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             'Ubah Nomor KTP (NIK)',
             style: GoogleFonts.robotoSlab(
@@ -217,7 +335,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             children: [
               Text(
                 'Masukkan 16 digit Nomor Induk Kependudukan (NIK) resmi:',
-                style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
+                style:
+                    GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -229,10 +348,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   labelText: 'Nomor KTP (16 Digit)',
                   hintText: '3201xxxxxxxxxxxx',
                   errorText: errorMsg,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
+                    borderSide:
+                        const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
                   ),
                 ),
                 onChanged: (val) {
@@ -254,7 +375,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFCA31FF),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () {
                 final text = ktpController.text.replaceAll(' ', '').trim();
@@ -300,7 +422,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             'Ubah Kata Sandi',
             style: GoogleFonts.robotoSlab(
@@ -316,7 +439,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               children: [
                 if (errorText != null) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.red[50],
                       borderRadius: BorderRadius.circular(8),
@@ -324,7 +448,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline, color: Colors.red, size: 18),
+                        const Icon(Icons.error_outline,
+                            color: Colors.red, size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -351,9 +476,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         obscureOld ? Icons.visibility_off : Icons.visibility,
                         color: Colors.grey[600],
                       ),
-                      onPressed: () => setDialogState(() => obscureOld = !obscureOld),
+                      onPressed: () =>
+                          setDialogState(() => obscureOld = !obscureOld),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -368,9 +495,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         obscureNew ? Icons.visibility_off : Icons.visibility,
                         color: Colors.grey[600],
                       ),
-                      onPressed: () => setDialogState(() => obscureNew = !obscureNew),
+                      onPressed: () =>
+                          setDialogState(() => obscureNew = !obscureNew),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -382,12 +511,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     labelText: 'Konfirmasi Kata Sandi Baru',
                     suffixIcon: IconButton(
                       icon: Icon(
-                        obscureConfirm ? Icons.visibility_off : Icons.visibility,
+                        obscureConfirm
+                            ? Icons.visibility_off
+                            : Icons.visibility,
                         color: Colors.grey[600],
                       ),
-                      onPressed: () => setDialogState(() => obscureConfirm = !obscureConfirm),
+                      onPressed: () => setDialogState(
+                          () => obscureConfirm = !obscureConfirm),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
               ],
@@ -404,19 +537,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFCA31FF),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () async {
                 if (oldPassCtrl.text.isEmpty) {
-                  setDialogState(() => errorText = 'Masukkan kata sandi saat ini.');
+                  setDialogState(
+                      () => errorText = 'Masukkan kata sandi saat ini.');
                   return;
                 }
                 if (newPassCtrl.text.length < 6) {
-                  setDialogState(() => errorText = 'Kata sandi baru minimal 6 karakter.');
+                  setDialogState(
+                      () => errorText = 'Kata sandi baru minimal 6 karakter.');
                   return;
                 }
                 if (newPassCtrl.text != confirmPassCtrl.text) {
-                  setDialogState(() => errorText = 'Konfirmasi kata sandi tidak cocok.');
+                  setDialogState(
+                      () => errorText = 'Konfirmasi kata sandi tidak cocok.');
                   return;
                 }
                 final firebaseUser = FirebaseService.currentUser;
@@ -434,7 +571,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     return;
                   }
                 } else if (oldPassCtrl.text != _actualPassword) {
-                  setDialogState(() => errorText = 'Kata sandi saat ini tidak cocok.');
+                  setDialogState(
+                      () => errorText = 'Kata sandi saat ini tidak cocok.');
                   return;
                 }
                 if (!mounted || !ctx.mounted) return;
@@ -458,9 +596,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  // Modal Pilih Foto Profil
-  void _showChangePhotoModal() {
-    showModalBottomSheet(
+  // Modal Pilih Foto Profil (Kamera Asli & Galeri Asli HP)
+  Future<void> _showChangePhotoModal() async {
+    final action = await showModalBottomSheet<String>(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -491,7 +629,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 6),
             Text(
               'Pilih sumber foto profil yang ingin Anda gunakan:',
-              style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.grey[600]),
+              style:
+                  GoogleFonts.robotoSlab(fontSize: 13, color: Colors.grey[600]),
             ),
             const SizedBox(height: 16),
             ListTile(
@@ -504,33 +643,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
               ),
               subtitle: Text(
-                'Ambil foto selfie langsung untuk foto profil',
+                'Buka kamera asli untuk mengambil foto profil',
                 style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _selectedAvatarIndex = 1);
-                _showSuccessNotice('Foto profil baru berhasil diambil.');
-              },
+              onTap: () => Navigator.pop(ctx, 'camera'),
             ),
             ListTile(
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFFF3E5F5),
-                child: Icon(Icons.photo_library_rounded, color: Color(0xFFCA31FF)),
+                child:
+                    Icon(Icons.photo_library_rounded, color: Color(0xFFCA31FF)),
               ),
               title: Text(
                 'Pilih dari Galeri Foto',
                 style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
               ),
               subtitle: Text(
-                'Pilih foto dari penyimpanan galeri perangkat',
+                'Buka galeri / foto asli di penyimpanan perangkat',
                 style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _selectedAvatarIndex = 2);
-                _showSuccessNotice('Foto profil berhasil dipilih dari galeri.');
-              },
+              onTap: () => Navigator.pop(ctx, 'gallery'),
             ),
             ListTile(
               leading: CircleAvatar(
@@ -541,21 +673,59 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 'Gunakan Avatar Asli',
                 style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _selectedAvatarIndex = 0);
-                _showSuccessNotice('Foto profil dikembalikan ke avatar default.');
-              },
+              onTap: () => Navigator.pop(ctx, 'reset'),
             ),
           ],
         ),
       ),
     );
+    if (!mounted || action == null) return;
+
+    if (action == 'reset') {
+      final savedFile = await _localPhotoFile('avatar_demo');
+      if (savedFile != null && await savedFile.exists()) {
+        try {
+          await savedFile.delete();
+        } on Exception {
+          // Ignore delete errors when resetting preview.
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _avatarPhoto = null;
+      });
+      WalletService.userAvatarBytesNotifier.value = null;
+      _showSuccessNotice('Foto profil dikembalikan ke avatar default.');
+      return;
+    }
+
+    final source =
+        action == 'camera' ? ImageSource.camera : ImageSource.gallery;
+    final picked = await _pickValidatedImage(source);
+    if (!mounted || picked == null) return;
+
+    final persisted =
+        await _persistLocalPhoto('avatar_demo', picked.name, picked.bytes);
+    if (!mounted) return;
+    if (!persisted) {
+      _showPhotoError('Foto profil belum bisa disimpan.');
+      return;
+    }
+
+    setState(() {
+      _avatarPhoto = picked.bytes;
+    });
+    WalletService.userAvatarBytesNotifier.value = picked.bytes;
+    _showSuccessNotice(
+      source == ImageSource.camera
+          ? 'Foto profil berhasil diambil dari kamera.'
+          : 'Foto profil berhasil dipilih dari galeri.',
+    );
   }
 
-  // Modal Unggah Foto KTP
-  void _showUploadKtpModal() {
-    showModalBottomSheet(
+  // Modal Unggah Foto KTP (Kamera Asli & Galeri Asli HP)
+  Future<void> _showUploadKtpModal() async {
+    final source = await showModalBottomSheet<ImageSource>(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -585,8 +755,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Pastikan foto KTP tampak jelas, tidak buram, dan semua teks dapat terbaca dengan sempurna.',
-              style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.grey[600]),
+              'Pilih sumber foto KTP dari kamera atau galeri perangkat Anda.',
+              style:
+                  GoogleFonts.robotoSlab(fontSize: 13, color: Colors.grey[600]),
             ),
             const SizedBox(height: 16),
             ListTile(
@@ -595,21 +766,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Icon(Icons.camera_alt_rounded, color: Color(0xFF2E7D32)),
               ),
               title: Text(
-                'Ambil Foto KTP Fisik (Kamera)',
+                'Ambil Foto dengan Kamera',
                 style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
               ),
               subtitle: Text(
-                'Posisikan seluruh bagian KTP dalam bingkai foto',
+                'Buka kamera asli untuk memotret KTP',
                 style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() {
-                  _hasKtpPhoto = true;
-                  _ktpFileName = 'KTP_${_name.replaceAll(' ', '_')}_Kamera.jpg';
-                });
-                _showSuccessNotice('Foto KTP baru berhasil difoto dan diunggah.');
-              },
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
               leading: const CircleAvatar(
@@ -617,26 +781,47 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Icon(Icons.image_outlined, color: Color(0xFFCA31FF)),
               ),
               title: Text(
-                'Pilih File KTP dari Galeri / Dokumen',
+                'Pilih dari Galeri Foto',
                 style: GoogleFonts.robotoSlab(fontWeight: FontWeight.w500),
               ),
               subtitle: Text(
-                'Format JPG/PNG, ukuran file maksimal 5MB',
+                'Buka galeri / foto asli (JPG/PNG, maks 5MB)',
                 style: GoogleFonts.robotoSlab(fontSize: 12, color: Colors.grey),
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() {
-                  _hasKtpPhoto = true;
-                  _ktpFileName = 'KTP_${_name.replaceAll(' ', '_')}_Galeri.png';
-                });
-                _showSuccessNotice('Foto KTP berhasil diperbarui dari galeri.');
-              },
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
           ],
         ),
       ),
     );
+    if (!mounted || source == null) return;
+
+    final picked = await _pickValidatedImage(source);
+    if (!mounted || picked == null) return;
+
+    final persisted =
+        await _persistLocalPhoto('ktp_demo', picked.name, picked.bytes);
+    if (!mounted) return;
+    if (!persisted) {
+      _showPhotoError('Foto KTP belum bisa disimpan.');
+      return;
+    }
+
+    setState(() {
+      _ktpPhoto = picked.bytes;
+      _ktpFileName = picked.name;
+    });
+    _showSuccessNotice(
+      source == ImageSource.camera
+          ? 'Foto KTP berhasil diambil dari kamera.'
+          : 'Foto KTP berhasil dipilih dari galeri.',
+    );
+  }
+
+  void _showPhotoError(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   // Widget Baris Profil Interaktif / Read-Only
@@ -721,16 +906,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         children: [
           // Header Kartu
           Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, top: 14, bottom: 8),
+            padding:
+                const EdgeInsets.only(left: 16, right: 16, top: 14, bottom: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.badge_rounded, color: Color(0xFFCA31FF), size: 22),
+                    const Icon(Icons.badge_rounded,
+                        color: Color(0xFFCA31FF), size: 22),
                     const SizedBox(width: 8),
                     Text(
-                      'Foto Kartu Identitas (KTP)',
+                      'Simulasi KTP',
                       style: GoogleFonts.robotoSlab(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -740,29 +927,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: _hasKtpPhoto ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
+                    color: _hasKtpPhoto
+                        ? const Color(0xFFE8F5E9)
+                        : const Color(0xFFFFF3E0),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: _hasKtpPhoto ? const Color(0xFF81C784) : const Color(0xFFFFB74D),
+                      color: _hasKtpPhoto
+                          ? const Color(0xFF81C784)
+                          : const Color(0xFFFFB74D),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        _hasKtpPhoto ? Icons.verified_rounded : Icons.info_outline,
+                        _hasKtpPhoto
+                            ? Icons.check_circle_outline
+                            : Icons.info_outline,
                         size: 14,
-                        color: _hasKtpPhoto ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
+                        color: _hasKtpPhoto
+                            ? const Color(0xFF2E7D32)
+                            : const Color(0xFFE65100),
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        _hasKtpPhoto ? 'Terverifikasi' : 'Belum Lengkap',
+                        _hasKtpPhoto ? 'Foto contoh dipilih' : 'Belum ada foto',
                         style: GoogleFonts.robotoSlab(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _hasKtpPhoto ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
+                          color: _hasKtpPhoto
+                              ? const Color(0xFF2E7D32)
+                              : const Color(0xFFE65100),
                         ),
                       ),
                     ],
@@ -859,22 +1057,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       decoration: BoxDecoration(
                         color: Colors.blueGrey[100],
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF0288D1), width: 1.2),
+                        border: Border.all(
+                            color: const Color(0xFF0288D1), width: 1.2),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(5),
-                        child: _selectedAvatarIndex == 0
-                            ? Image.asset(
-                                'assets/profile/edit_foto_avatar.png',
+                        child: _ktpPhoto == null
+                            ? const Icon(Icons.image_outlined)
+                            : Image.memory(
+                                _ktpPhoto!,
                                 fit: BoxFit.cover,
-                              )
-                            : Container(
-                                color: const Color(0xFFCA31FF),
-                                child: const Icon(
-                                  Icons.person,
-                                  color: Colors.white,
-                                  size: 40,
-                                ),
+                                errorBuilder: (_, __, ___) =>
+                                    const Icon(Icons.broken_image_outlined),
                               ),
                       ),
                     ),
@@ -892,11 +1086,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.file_present_rounded, size: 18, color: Colors.grey),
+                      const Icon(Icons.file_present_rounded,
+                          size: 18, color: Colors.grey),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          _ktpFileName,
+                          _ktpFileName ?? 'Belum ada foto contoh',
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.robotoSlab(
                             fontSize: 12,
@@ -910,9 +1105,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 ElevatedButton.icon(
                   onPressed: _showUploadKtpModal,
-                  icon: const Icon(Icons.camera_alt_outlined, size: 16, color: Colors.white),
+                  icon: const Icon(Icons.camera_alt_outlined,
+                      size: 16, color: Colors.white),
                   label: Text(
-                    'Unggah / Ganti',
+                    'Pilih / Ganti Foto',
                     style: GoogleFonts.robotoSlab(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -921,8 +1117,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFCA31FF),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -1008,26 +1206,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     Stack(
                       children: [
-                        _selectedAvatarIndex == 0
+                        _avatarPhoto == null
                             ? Image.asset(
                                 'assets/profile/edit_foto_avatar.png',
                                 width: 58,
                                 height: 58,
                                 fit: BoxFit.contain,
                               )
-                            : Container(
-                                width: 58,
-                                height: 58,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [Color(0xFFCA31FF), Color(0xFF7B1FA2)],
+                            : ClipOval(
+                                child: Image.memory(
+                                  _avatarPhoto!,
+                                  width: 58,
+                                  height: 58,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Image.asset(
+                                    'assets/profile/edit_foto_avatar.png',
+                                    width: 58,
+                                    height: 58,
+                                    fit: BoxFit.contain,
                                   ),
-                                ),
-                                child: const Icon(
-                                  Icons.person,
-                                  color: Colors.white,
-                                  size: 36,
                                 ),
                               ),
                         Positioned(
@@ -1133,7 +1330,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                   onPressed: () {
-                    _showSuccessNotice('Seluruh perubahan data profil Anda berhasil disimpan!');
+                    _showSuccessNotice(
+                        'Seluruh perubahan data profil Anda berhasil disimpan!');
                   },
                   child: Text(
                     'Simpan Perubahan',

@@ -21,6 +21,8 @@ class WalletService {
   static final ValueNotifier<String> userEmailNotifier = ValueNotifier<String>('');
   static final ValueNotifier<String> userPhoneNotifier = ValueNotifier<String>('0851 2343 5656');
   static final ValueNotifier<String> userAddressNotifier = ValueNotifier<String>('');
+  static final ValueNotifier<Uint8List?> userAvatarBytesNotifier =
+      ValueNotifier<Uint8List?>(null);
   static String _userPin = '123456';
   static const int maxPinAttempts = 3;
   static const int freeAdminQuotaLimit = 10;
@@ -316,6 +318,7 @@ class WalletService {
     userEmailNotifier.value = '';
     userPhoneNotifier.value = '0851 2343 5656';
     userAddressNotifier.value = '';
+    userAvatarBytesNotifier.value = null;
     _userPin = '123456';
     failedPinAttemptsNotifier.value = 0;
     isPinBlockedNotifier.value = false;

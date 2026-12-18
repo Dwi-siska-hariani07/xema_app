@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'login_screen.dart';
@@ -113,11 +114,27 @@ class UserProfileTabScreen extends StatelessWidget {
                           top: 9,
                           width: 39.4,
                           height: 39.4,
-                          child: Image.asset(
-                            'assets/profile/figma_avatar_user.png',
-                            width: 39.4,
-                            height: 39.4,
-                            fit: BoxFit.contain,
+                          child: ValueListenableBuilder<Uint8List?>(
+                            valueListenable:
+                                WalletService.userAvatarBytesNotifier,
+                            builder: (context, avatarBytes, _) {
+                              if (avatarBytes != null) {
+                                return ClipOval(
+                                  child: Image.memory(
+                                    avatarBytes,
+                                    width: 39.4,
+                                    height: 39.4,
+                                    fit: BoxFit.cover,
+                                  ),
+                                );
+                              }
+                              return Image.asset(
+                                'assets/profile/figma_avatar_user.png',
+                                width: 39.4,
+                                height: 39.4,
+                                fit: BoxFit.contain,
+                              );
+                            },
                           ),
                         ),
 
