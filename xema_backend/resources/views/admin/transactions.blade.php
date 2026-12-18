@@ -60,9 +60,26 @@
                             @endif
                         </td>
                         <td class="text-center">
-                            <span class="badge rounded-pill {{ $tx->status === 'success' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis' }} px-3">
-                                {{ strtoupper($tx->status) }}
-                            </span>
+                            @if ($tx->status === 'pending')
+                                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3">
+                                    MENUNGGU PEMBAYARAN
+                                </span>
+                                @if (! empty($tx->metadata['virtual_account']))
+                                    <div class="mono-num text-muted mt-1" style="font-size: 0.72rem;">
+                                        VA/Kode: {{ $tx->metadata['virtual_account'] }}
+                                    </div>
+                                @endif
+                                <form method="POST" action="{{ route('admin.transactions.confirm', $tx) }}" class="mt-2">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" style="font-size: 0.74rem;">
+                                        <i class="bi bi-check2-circle me-1"></i>Tandai Lunas
+                                    </button>
+                                </form>
+                            @else
+                                <span class="badge rounded-pill {{ $tx->status === 'success' ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }} px-3">
+                                    {{ strtoupper($tx->status) }}
+                                </span>
+                            @endif
                             @if ($tx->payment_gateway_url)
                                 <div class="mt-1">
                                     <a href="{{ $tx->payment_gateway_url }}" target="_blank" class="badge bg-primary-subtle text-primary text-decoration-none">

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/game_catalog.dart';
 import 'top_up_game_diamonds_screen.dart';
 
 class GameScreen extends StatefulWidget {
@@ -10,14 +11,27 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
-  void _onGameSelected(String gameName) {
+  void _openGameTopUp(GameCatalogItem game) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TopUpGameDiamondsScreen(game: game),
+      ),
+    );
+  }
+
+  void _onPromoBannerTapped({
+    required GameCatalogItem game,
+    required String promoTitle,
+    required String promoDesc,
+  }) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
-      builder: (context) {
+      builder: (sheetCtx) {
         return Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -25,30 +39,38 @@ class _GameScreenState extends State<GameScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Top Up $gameName',
+                promoTitle,
                 style: GoogleFonts.robotoSlab(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF490B60),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
-                'Layanan top up resmi dan instan dengan Saldo Xema.',
-                style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.grey[700]),
+                promoDesc,
+                style: GoogleFonts.robotoSlab(
+                  fontSize: 13,
+                  color: Colors.grey[700],
+                ),
               ),
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    _openGameTopUp(game);
+                  },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFCA31FF),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
                   ),
                   child: Text(
-                    'PILIH NOMINAL',
+                    'PILIH NOMINAL ${game.currencyLabel.toUpperCase()}',
                     style: GoogleFonts.robotoSlab(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -73,7 +95,7 @@ class _GameScreenState extends State<GameScreen> {
         child: Column(
           children: [
             // ========================================================
-            // 1. TOP BAR / APPBAR FIGMA (GAMBAR ASLI PERSIS GAMBAR 1)
+            // 1. TOP BAR / APPBAR FIGMA
             // ========================================================
             Container(
               width: double.infinity,
@@ -82,14 +104,11 @@ class _GameScreenState extends State<GameScreen> {
                 bottom: false,
                 child: Stack(
                   children: [
-                    // Gambar Top Bar Asli dari Figma
                     Image.asset(
                       'assets/images/top_bar_header.png',
                       width: double.infinity,
                       fit: BoxFit.fitWidth,
                     ),
-
-                    // Area Sentuh Tombol Kembali (Di atas tanda panah kiri)
                     Positioned(
                       left: 0,
                       top: 0,
@@ -109,30 +128,54 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ),
 
-            // Konten Utama (Proporsional & Mengisi Layar Penuh Tanpa Ruang Kosong Bawah)
+            // Konten Utama (Proporsional & Mengisi Layar Penuh)
             Expanded(
               child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(), // Layar terkunci dan pas, tidak bisa di-scroll ke bawah
+                physics: const BouncingScrollPhysics(),
                 child: Column(
                   children: [
                     const SizedBox(height: 20),
 
                     // ========================================================
-                    // 2. BANNER PROMO BISA DIGESER KE KANAN & KIRI (CAROUSEL)
-                    // Ukuran Eksak Figma: W 309, H 100, Corner Radius 10
+                    // 2. BANNER PROMO BISA DIGESER & DIKLIK KE GAME TERKAIT
                     // ========================================================
                     SizedBox(
                       height: 112,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 6),
                         physics: const BouncingScrollPhysics(),
                         children: [
-                          _buildBannerItem('assets/images/game_banner1.png'),
+                          _buildBannerItem(
+                            'assets/images/game_banner1.png',
+                            onTap: () => _onPromoBannerTapped(
+                              game: GameCatalog.mlbb,
+                              promoTitle: 'Promo Top Up Mobile Legends',
+                              promoDesc:
+                                  'Top up Diamonds resmi dan instan mulai Rp 1.000 dengan Saldo Xema atau Transfer Bank.',
+                            ),
+                          ),
                           const SizedBox(width: 14),
-                          _buildBannerItem('assets/images/game_banner2.png'),
+                          _buildBannerItem(
+                            'assets/images/game_banner2.png',
+                            onTap: () => _onPromoBannerTapped(
+                              game: GameCatalog.freeFire,
+                              promoTitle: 'Promo Top Up Free Fire',
+                              promoDesc:
+                                  'Beli Diamonds Free Fire resmi, proses instan langsung masuk ke Player ID Anda.',
+                            ),
+                          ),
                           const SizedBox(width: 14),
-                          _buildBannerItem('assets/images/game_banner3.png'),
+                          _buildBannerItem(
+                            'assets/images/game_banner3.png',
+                            onTap: () => _onPromoBannerTapped(
+                              game: GameCatalog.pubg,
+                              promoTitle: 'Promo Top Up PUBG Mobile',
+                              promoDesc:
+                                  'Isi UC PUBG Mobile cepat dan aman menggunakan Saldo Xema Wallet atau VA Bank.',
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -140,7 +183,7 @@ class _GameScreenState extends State<GameScreen> {
                     const SizedBox(height: 28),
 
                     // ========================================================
-                    // 3. JUDUL: Mobile Games (Roboto Slab, Ukuran 32 & Lebih Turun)
+                    // 3. JUDUL: Mobile Games
                     // ========================================================
                     Text(
                       'Mobile Games',
@@ -154,19 +197,17 @@ class _GameScreenState extends State<GameScreen> {
                     const SizedBox(height: 10),
 
                     // ========================================================
-                    // 4. GRID 4 GAME ASLI 100% PERSIS FIGMA (BINTANG, UKURAN & POSISI)
+                    // 4. GRID 4 GAME ASLI FIGMA (SEMUA AKTIF KE PAKET MASING-MASING)
                     // ========================================================
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final gridWidth = constraints.maxWidth;
-                        // Aspect ratio gambar grid asli dari Figma: 638 x 837
                         final gridHeight = gridWidth * (837 / 638);
                         return SizedBox(
                           width: gridWidth,
                           height: gridHeight,
                           child: Stack(
                             children: [
-                              // Gambar 100% Asli Figma (Bintang, Tata Letak, Ukuran, Font, & Kartu)
                               Image.asset(
                                 'assets/images/figma_games_grid.png',
                                 width: gridWidth,
@@ -181,15 +222,9 @@ class _GameScreenState extends State<GameScreen> {
                                 width: gridWidth * 0.332,
                                 height: gridHeight * 0.376,
                                 child: GestureDetector(
+                                  key: const ValueKey('game_card_mlbb'),
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => const TopUpGameDiamondsScreen(),
-                                      ),
-                                    );
-                                  },
+                                  onTap: () => _openGameTopUp(GameCatalog.mlbb),
                                 ),
                               ),
 
@@ -200,8 +235,10 @@ class _GameScreenState extends State<GameScreen> {
                                 width: gridWidth * 0.332,
                                 height: gridHeight * 0.329,
                                 child: GestureDetector(
+                                  key: const ValueKey('game_card_ff'),
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: () => _onGameSelected('Free Fire'),
+                                  onTap: () =>
+                                      _openGameTopUp(GameCatalog.freeFire),
                                 ),
                               ),
 
@@ -212,8 +249,10 @@ class _GameScreenState extends State<GameScreen> {
                                 width: gridWidth * 0.332,
                                 height: gridHeight * 0.339,
                                 child: GestureDetector(
+                                  key: const ValueKey('game_card_roblox'),
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: () => _onGameSelected('Roblox'),
+                                  onTap: () =>
+                                      _openGameTopUp(GameCatalog.roblox),
                                 ),
                               ),
 
@@ -224,8 +263,9 @@ class _GameScreenState extends State<GameScreen> {
                                 width: gridWidth * 0.334,
                                 height: gridHeight * 0.337,
                                 child: GestureDetector(
+                                  key: const ValueKey('game_card_pubg'),
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: () => _onGameSelected('PUBG Mobile'),
+                                  onTap: () => _openGameTopUp(GameCatalog.pubg),
                                 ),
                               ),
                             ],
@@ -245,32 +285,32 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  // Widget Item Banner Promo (Ukuran Eksak Figma: W 309, H 100, Radius 10)
-  Widget _buildBannerItem(String assetPath) {
-    return Container(
-      width: 309,
-      height: 100,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1F000000), // Shadow hitam halus alami persis Figma
-            blurRadius: 8,
-            offset: Offset(0, 3),
+  Widget _buildBannerItem(String assetPath, {required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 309,
+        height: 100,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.asset(
+            assetPath,
+            width: 309,
+            height: 100,
+            fit: BoxFit.fill,
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.asset(
-          assetPath,
-          width: 309,
-          height: 100,
-          fit: BoxFit.fill,
         ),
       ),
     );
   }
 }
-
-

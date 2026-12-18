@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Api\PlnController;
+use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Controller;
+use App\Models\EwalletAccount;
+use App\Models\PlnTransaction;
 use App\Models\PushNotification;
 use App\Models\Shipment;
 use App\Models\Transaction;
@@ -138,6 +142,26 @@ class AdminController extends Controller
         return view('admin.transactions', compact('transactions', 'type', 'search'));
     }
 
+    public function confirmTransaction(Transaction $transaction, FcmService $fcmService): RedirectResponse
+    {
+        $this->ensureAdmin();
+
+        if ($transaction->status !== 'pending') {
+            return back()->with('success', "Transaksi {$transaction->reference_no} sudah berstatus {$transaction->status}.");
+        }
+
+        TransactionController::settlePending($transaction, $fcmService);
+
+        if ($transaction->type === 'pln') {
+            $plnTx = PlnTransaction::where('order_id', $transaction->reference_no)->first();
+            if ($plnTx && $plnTx->status === PlnTransaction::STATUS_PENDING) {
+                PlnController::settleFromAdmin($plnTx, $fcmService);
+            }
+        }
+
+        return back()->with('success', "Pembayaran {$transaction->reference_no} berhasil dikonfirmasi lunas. Aplikasi user otomatis diperbarui.");
+    }
+
     public function shipments(): View
     {
         $this->ensureAdmin();
@@ -189,5 +213,61 @@ class AdminController extends Controller
         ]);
 
         return back()->with('success', 'Pesan masuk ke Inbox semua pengguna.');
+    }
+
+    public function ewallets(Request $request): View
+    {
+        $this->ensureAdmin();
+        EwalletAccount::seedDefaultsIfEmpty();
+
+        $merchantFilter = trim((string) $request->query('merchant', ''));
+        $accounts = EwalletAccount::query()
+            ->when($merchantFilter !== '', fn ($q) => $q->where('merchant', $merchantFilter))
+            ->orderBy('merchant')
+            ->orderBy('phone')
+            ->get();
+
+        return view('admin.ewallets', compact('accounts', 'merchantFilter'));
+    }
+
+    public function storeEwallet(Request $request): RedirectResponse
+    {
+        $this->ensureAdmin();
+
+        $validated = $request->validate([
+            'merchant' => ['required', 'string', 'in:DANA,GoPay,ShopeePay'],
+            'phone' => ['required', 'string', 'max:20'],
+            'account_name' => ['required', 'string', 'max:120'],
+        ]);
+
+        $phone = EwalletAccount::normalizePhone($validated['phone']);
+        $spec = EwalletAccount::operatorSpecForPhone($phone);
+        if ($spec === null || strlen($phone) < $spec['min'] || strlen($phone) > $spec['max']) {
+            $maxHint = $spec !== null ? "{$spec['min']}–{$spec['max']} digit untuk {$spec['operator']}" : 'prefix operator Indonesia yang valid (misal 0812/0822/0851/0857/0878/0895)';
+            return back()->withErrors([
+                'phone' => "Nomor harus sesuai standar ({$maxHint}).",
+            ])->withInput();
+        }
+
+        EwalletAccount::updateOrCreate(
+            ['merchant' => $validated['merchant'], 'phone' => $phone],
+            ['account_name' => trim($validated['account_name']), 'is_active' => true]
+        );
+
+        return back()->with('success', "Akun {$validated['merchant']} ({$phone}) berhasil disimpan ke Direktori Sandbox.");
+    }
+
+    public function toggleEwallet(EwalletAccount $ewallet): RedirectResponse
+    {
+        $this->ensureAdmin();
+        $ewallet->update(['is_active' => ! $ewallet->is_active]);
+        return back()->with('success', "Status akun {$ewallet->merchant} ({$ewallet->phone}) diperbarui.");
+    }
+
+    public function deleteEwallet(EwalletAccount $ewallet): RedirectResponse
+    {
+        $this->ensureAdmin();
+        $ewallet->delete();
+        return back()->with('success', "Akun {$ewallet->merchant} ({$ewallet->phone}) dihapus.");
     }
 }

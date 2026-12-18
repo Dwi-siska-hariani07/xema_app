@@ -17,7 +17,13 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/users', [AdminController::class, 'users'])->name('users');
     Route::post('/users/{user}/topup', [AdminController::class, 'topupUser'])->name('users.topup');
 
+    Route::get('/ewallets', [AdminController::class, 'ewallets'])->name('ewallets');
+    Route::post('/ewallets', [AdminController::class, 'storeEwallet'])->name('ewallets.store');
+    Route::post('/ewallets/{ewallet}/toggle', [AdminController::class, 'toggleEwallet'])->name('ewallets.toggle');
+    Route::delete('/ewallets/{ewallet}', [AdminController::class, 'deleteEwallet'])->name('ewallets.delete');
+
     Route::get('/transactions', [AdminController::class, 'transactions'])->name('transactions');
+    Route::post('/transactions/{transaction}/confirm', [AdminController::class, 'confirmTransaction'])->name('transactions.confirm');
     Route::get('/shipments', [AdminController::class, 'shipments'])->name('shipments');
 
     Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications');

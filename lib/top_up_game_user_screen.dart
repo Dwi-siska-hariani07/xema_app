@@ -1,23 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'bukti_transaksi_game_screen.dart';
+import 'core/bank_payment_screen.dart';
+import 'core/game_catalog.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_pin_view.dart';
 
 class TopUpGameUserScreen extends StatefulWidget {
+  final GameCatalogItem? game;
   final String gameName;
   final String gameSubtitle;
   final String gameIcon;
   final String selectedPackage;
   final String selectedPrice;
+  final int? selectedPriceAmount;
 
   const TopUpGameUserScreen({
     super.key,
+    this.game,
     this.gameName = 'Mobile Legends:',
     this.gameSubtitle = 'Bang Bang',
     this.gameIcon = 'assets/images/game_mlbb.png',
     this.selectedPackage = '70 Diamonds',
     this.selectedPrice = 'Rp 33.000',
+    this.selectedPriceAmount,
   });
 
   @override
@@ -25,250 +32,652 @@ class TopUpGameUserScreen extends StatefulWidget {
 }
 
 class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
-  String _userId = '';
-  String _zoneId = '';
-  int _activeField = 0; // 0: User ID, 1: Zone ID
+  final TextEditingController _primaryCtrl = TextEditingController();
+  final TextEditingController _secondaryCtrl = TextEditingController();
+  final FocusNode _primaryFocus = FocusNode();
+  final FocusNode _secondaryFocus = FocusNode();
+
+  int _activeField = 0; // 0: Primary ID/Username, 1: Zone ID
+  String? _errorMessage;
+
+  GameCatalogItem get _resolvedGame =>
+      widget.game ?? GameCatalog.fromGameName(widget.gameName);
+
+  int get _basePriceAmount =>
+      widget.selectedPriceAmount ??
+      (int.tryParse(widget.selectedPrice.replaceAll(RegExp(r'[^0-9]'), '')) ??
+          0);
+
+  @override
+  void initState() {
+    super.initState();
+    _primaryFocus.addListener(() {
+      if (_primaryFocus.hasFocus && mounted) {
+        setState(() => _activeField = 0);
+      }
+    });
+    _secondaryFocus.addListener(() {
+      if (_secondaryFocus.hasFocus && mounted) {
+        setState(() => _activeField = 1);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _primaryCtrl.dispose();
+    _secondaryCtrl.dispose();
+    _primaryFocus.dispose();
+    _secondaryFocus.dispose();
+    super.dispose();
+  }
 
   void _onKeyPress(String val) {
+    final game = _resolvedGame;
+    final ctrl = _activeField == 0 ? _primaryCtrl : _secondaryCtrl;
+    final maxLen =
+        _activeField == 0 ? game.maxPrimaryLength : game.maxSecondaryLength;
+
+    if (!game.isAlphanumericAccount && !RegExp(r'^[0-9]$').hasMatch(val)) {
+      return;
+    }
+
+    if (ctrl.text.length >= maxLen) return;
+
     setState(() {
-      if (_activeField == 0) {
-        if (_userId.length < 12) {
-          _userId += val;
-        }
-      } else {
-        if (_zoneId.length < 6) {
-          _zoneId += val;
-        }
-      }
+      _errorMessage = null;
+      final next = ctrl.text + val;
+      ctrl.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
     });
   }
 
   void _onBackspace() {
+    final ctrl = _activeField == 0 ? _primaryCtrl : _secondaryCtrl;
+    if (ctrl.text.isEmpty) return;
+
     setState(() {
-      if (_activeField == 0) {
-        if (_userId.isNotEmpty) {
-          _userId = _userId.substring(0, _userId.length - 1);
-        }
-      } else {
-        if (_zoneId.isNotEmpty) {
-          _zoneId = _zoneId.substring(0, _zoneId.length - 1);
-        }
-      }
+      _errorMessage = null;
+      final next = ctrl.text.substring(0, ctrl.text.length - 1);
+      ctrl.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
     });
   }
 
   void _onLanjutkan() {
-    final displayUserId = _userId.trim().isNotEmpty ? _userId : '490061864';
-    final displayZoneId = _zoneId.trim().isNotEmpty ? _zoneId : '2489';
+    final game = _resolvedGame;
+    final primary = _primaryCtrl.text.trim();
+    final secondary = _secondaryCtrl.text.trim();
+
+    final validationError = GameCatalog.validateAccount(
+      game: game,
+      primaryId: primary,
+      zoneId: secondary,
+    );
+
+    if (validationError != null) {
+      setState(() {
+        _errorMessage = validationError;
+      });
+      return;
+    }
+
+    setState(() => _errorMessage = null);
+    FocusScope.of(context).unfocus();
+
+    final nickname = GameCatalog.lookupNickname(
+      game: game,
+      primaryId: primary,
+      zoneId: secondary,
+    );
+    final formattedTarget = GameCatalog.formatTargetAccount(
+      game: game,
+      primaryId: primary,
+      zoneId: secondary,
+    );
+
+    _showConfirmationSheet(
+      game: game,
+      primaryId: primary,
+      zoneId: secondary,
+      nickname: nickname,
+      formattedTarget: formattedTarget,
+    );
+  }
+
+  void _showConfirmationSheet({
+    required GameCatalogItem game,
+    required String primaryId,
+    required String zoneId,
+    required String nickname,
+    required String formattedTarget,
+  }) {
+    String selectedPayment = 'wallet'; // 'wallet' | 'bank' | 'ewallet'
+    String selectedBank = 'BCA';
+    String selectedEwallet = 'GoPay';
+    String? sheetError;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x8C000000),
-      builder: (context) {
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Judul: Transaksi
-                  Text(
-                    'Transaksi',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Pastikan rincian pembelianmu sudah benar!',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 12,
-                      color: Colors.black87,
-                    ),
-                  ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final basePrice = _basePriceAmount;
+            final adminFee = selectedPayment == 'wallet' ? 0 : 1500;
+            final totalAmt = basePrice + adminFee;
+            final currentSaldo = WalletService.saldo;
+            final isWalletInsufficient =
+                selectedPayment == 'wallet' && currentSaldo < totalAmt;
 
-                  const SizedBox(height: 14),
-                  const Divider(height: 1, thickness: 1, color: Color(0xFFE0E0E0)),
-                  const SizedBox(height: 16),
+            final paymentDisplay = selectedPayment == 'wallet'
+                ? 'Saldo Xema Wallet'
+                : selectedPayment == 'bank'
+                    ? 'Transfer Bank $selectedBank'
+                    : 'E-Wallet $selectedEwallet';
 
-                  // Detail Paket Diamonds
-                  Row(
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.asset(
-                        'assets/images/diamond_icon.png',
-                        width: 26,
-                        height: 24,
-                        fit: BoxFit.contain,
-                      ),
-                      const SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            widget.selectedPackage,
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
+                          Expanded(
+                            child: Text(
+                              'Konfirmasi Transaksi',
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.robotoSlab(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            widget.selectedPrice,
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 22),
+                            onPressed: () => Navigator.pop(sheetCtx),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        'Pastikan data akun game & metode pembayaran sudah benar.',
+                        style: GoogleFonts.robotoSlab(
+                          fontSize: 12,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Divider(height: 1, color: Color(0xFFE0E0E0)),
+                      const SizedBox(height: 14),
+
+                      // Ringkasan Item
+                      Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              game.gameIcon,
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${game.fullTitle} • ${widget.selectedPackage}',
+                                  style: GoogleFonts.robotoSlab(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Rp ${WalletService.formatRupiah(basePrice)}',
+                                  style: GoogleFonts.robotoSlab(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF772096),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
 
-                  const SizedBox(height: 16),
-                  const Divider(height: 1, thickness: 1, color: Color(0xFFE0E0E0)),
-                  const SizedBox(height: 16),
+                      const SizedBox(height: 14),
+                      const Divider(height: 1, color: Color(0xFFE0E0E0)),
+                      const SizedBox(height: 12),
 
-                  // Data Akun (Username, User ID, Zone ID, Metode)
-                  _buildDetailRow('Username', 'L’ravuelle'),
-                  const SizedBox(height: 12),
-                  _buildDetailRow('User ID', displayUserId),
-                  const SizedBox(height: 12),
-                  _buildDetailRow('Zone ID', displayZoneId),
-                  const SizedBox(height: 12),
-                  _buildDetailRow('Metode\nPembayaran', 'Xema'),
+                      // Detail Akun Game Terverifikasi
+                      _buildDetailRow('Nickname', nickname),
+                      const SizedBox(height: 8),
+                      _buildDetailRow(game.primaryLabel, primaryId),
+                      if (game.requiresZoneId) ...[
+                        const SizedBox(height: 8),
+                        _buildDetailRow(
+                          game.secondaryLabel ?? 'Zone ID',
+                          zoneId,
+                        ),
+                      ],
 
-                  const SizedBox(height: 16),
-                  const Divider(height: 1, thickness: 1, color: Color(0xFFE0E0E0)),
-                  const SizedBox(height: 16),
+                      const SizedBox(height: 14),
+                      const Divider(height: 1, color: Color(0xFFE0E0E0)),
+                      const SizedBox(height: 12),
 
-                  // Baris Total
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
+                      // Pilihan Metode Pembayaran
                       Text(
-                        'Total',
+                        'Metode Pembayaran',
                         style: GoogleFonts.robotoSlab(
-                          fontSize: 16,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: Colors.black,
                         ),
                       ),
-                      Text(
-                        widget.selectedPrice,
-                        style: GoogleFonts.robotoSlab(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
+                      const SizedBox(height: 8),
+                      _buildPaymentOptionTile(
+                        title: 'Saldo Xema Wallet',
+                        subtitle:
+                            'Saldo: Rp ${WalletService.formatRupiah(currentSaldo)} • Admin Gratis',
+                        icon: Icons.account_balance_wallet_rounded,
+                        isSelected: selectedPayment == 'wallet',
+                        onTap: () => setSheetState(() {
+                          selectedPayment = 'wallet';
+                          sheetError = null;
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildPaymentOptionTile(
+                        title: 'Transfer Bank (Virtual Account)',
+                        subtitle: 'BCA / BRI / BNI / Mandiri • Admin Rp 1.500',
+                        icon: Icons.account_balance_rounded,
+                        isSelected: selectedPayment == 'bank',
+                        onTap: () => setSheetState(() {
+                          selectedPayment = 'bank';
+                          sheetError = null;
+                        }),
+                      ),
+                      if (selectedPayment == 'bank') ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: ['BCA', 'BRI', 'BNI', 'Mandiri']
+                              .map((bank) => ChoiceChip(
+                                    label: Text(
+                                      bank,
+                                      style: GoogleFonts.robotoSlab(
+                                        fontSize: 12,
+                                        color: selectedBank == bank
+                                            ? Colors.white
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                    selected: selectedBank == bank,
+                                    selectedColor: const Color(0xFFCA31FF),
+                                    onSelected: (_) => setSheetState(
+                                        () => selectedBank = bank),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      _buildPaymentOptionTile(
+                        title: 'E-Wallet / Midtrans',
+                        subtitle: 'GoPay / DANA / OVO • Admin Rp 1.500',
+                        icon: Icons.qr_code_2_rounded,
+                        isSelected: selectedPayment == 'ewallet',
+                        onTap: () => setSheetState(() {
+                          selectedPayment = 'ewallet';
+                          sheetError = null;
+                        }),
+                      ),
+                      if (selectedPayment == 'ewallet') ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: ['GoPay', 'DANA', 'OVO']
+                              .map((ew) => ChoiceChip(
+                                    label: Text(
+                                      ew,
+                                      style: GoogleFonts.robotoSlab(
+                                        fontSize: 12,
+                                        color: selectedEwallet == ew
+                                            ? Colors.white
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                    selected: selectedEwallet == ew,
+                                    selectedColor: const Color(0xFFCA31FF),
+                                    onSelected: (_) => setSheetState(
+                                        () => selectedEwallet = ew),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
+
+                      const SizedBox(height: 14),
+                      const Divider(height: 1, color: Color(0xFFE0E0E0)),
+                      const SizedBox(height: 12),
+
+                      _buildDetailRow(
+                        'Biaya Admin',
+                        adminFee == 0
+                            ? 'Gratis'
+                            : 'Rp ${WalletService.formatRupiah(adminFee)}',
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Total Bayar',
+                              style: GoogleFonts.robotoSlab(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Rp ${WalletService.formatRupiah(totalAmt)}',
+                              textAlign: TextAlign.right,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.robotoSlab(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF772096),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      if (isWalletInsufficient) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF3E0),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFFB74D)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.warning_amber_rounded,
+                                  color: Color(0xFFE65100), size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Saldo Xema Wallet (Rp ${WalletService.formatRupiah(currentSaldo)}) kurang. Pilih Transfer Bank / E-Wallet di atas atau Top Up dulu.',
+                                  style: GoogleFonts.robotoSlab(
+                                    fontSize: 11,
+                                    color: const Color(0xFFE65100),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      if (sheetError != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          sheetError!,
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFFC62828),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 20),
+
+                      Center(
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 46,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              if (selectedPayment == 'wallet' &&
+                                  WalletService.saldo < totalAmt) {
+                                setSheetState(() {
+                                  sheetError =
+                                      'Saldo tidak mencukupi. Gunakan metode Transfer Bank atau E-Wallet.';
+                                });
+                                return;
+                              }
+
+                              Navigator.pop(sheetCtx);
+
+                              if (selectedPayment == 'wallet') {
+                                Navigator.push(
+                                  this.context,
+                                  MaterialPageRoute(
+                                    builder: (pinCtx) => XemaPinView(
+                                      onBack: () => Navigator.pop(pinCtx),
+                                      onPinSuccess: (_) {
+                                        if (WalletService.saldo < totalAmt) {
+                                          Navigator.pop(pinCtx);
+                                          ScaffoldMessenger.of(this.context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                  'Saldo Xema Wallet tidak mencukupi.'),
+                                              backgroundColor:
+                                                  Color(0xFFC62828),
+                                            ),
+                                          );
+                                          return;
+                                        }
+
+                                        final txTime = DateTime.now();
+                                        WalletService
+                                            .recordLocalAndSyncTransaction(
+                                          type: 'game',
+                                          title:
+                                              '${game.fullTitle} ${widget.selectedPackage}',
+                                          targetNumber:
+                                              '$formattedTarget • $nickname',
+                                          provider: game.fullTitle,
+                                          paymentMethod: 'Saldo Xema Wallet',
+                                          totalAmount: totalAmt,
+                                          adminFee: 0,
+                                        );
+
+                                        Navigator.pushReplacement(
+                                          pinCtx,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                BuktiTransaksiGameScreen(
+                                              gameTitle: game.fullTitle,
+                                              packageName:
+                                                  widget.selectedPackage,
+                                              targetAccount: formattedTarget,
+                                              nickname: nickname,
+                                              paymentMethod:
+                                                  'Saldo Xema Wallet',
+                                              adminFeeLabel: 'Gratis',
+                                              totalAmount:
+                                                  'Rp ${WalletService.formatRupiah(totalAmt)}',
+                                              transactionDate: GameCatalog
+                                                  .formatTransactionDate(
+                                                      txTime),
+                                              transactionId: GameCatalog
+                                                  .generateTransactionId(
+                                                      game, txTime),
+                                              orderId:
+                                                  GameCatalog.generateOrderId(
+                                                      game, txTime),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                final channel = selectedPayment == 'bank'
+                                    ? selectedBank
+                                    : selectedEwallet;
+                                Navigator.push(
+                                  this.context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        BankPaymentInstructionScreen(
+                                      transactionType: 'game',
+                                      title:
+                                          '${game.fullTitle} ${widget.selectedPackage}',
+                                      targetNumber:
+                                          '$formattedTarget • $nickname',
+                                      providerName: game.fullTitle,
+                                      paymentMethodLabel: paymentDisplay,
+                                      channelCode: channel,
+                                      baseAmount: basePrice,
+                                      adminFee: adminFee,
+                                      successReceiptBuilder: (_) {
+                                        final txTime = DateTime.now();
+                                        return BuktiTransaksiGameScreen(
+                                          gameTitle: game.fullTitle,
+                                          packageName: widget.selectedPackage,
+                                          targetAccount: formattedTarget,
+                                          nickname: nickname,
+                                          paymentMethod: paymentDisplay,
+                                          adminFeeLabel:
+                                              'Rp ${WalletService.formatRupiah(adminFee)}',
+                                          totalAmount:
+                                              'Rp ${WalletService.formatRupiah(totalAmt)}',
+                                          transactionDate: GameCatalog
+                                              .formatTransactionDate(txTime),
+                                          transactionId: GameCatalog
+                                              .generateTransactionId(
+                                                  game, txTime),
+                                          orderId: GameCatalog.generateOrderId(
+                                              game, txTime),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFCA31FF),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(22),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: Text(
+                              'Konfirmasi & Bayar',
+                              style: GoogleFonts.robotoSlab(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
-                  const SizedBox(height: 16),
+  Widget _buildPaymentOptionTile({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFFAF0FE) : Colors.grey[50],
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFFCA31FF)
+                : const Color(0xFFE0E0E0),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 22,
+              color:
+                  isSelected ? const Color(0xFFCA31FF) : Colors.grey[700],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'Pastikan data akun sudah benar\nsebelum melakukan konfirmasi pembayaran',
+                    title,
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
                     style: GoogleFonts.robotoSlab(
                       fontSize: 11,
                       color: Colors.grey[700],
-                      height: 1.35,
                     ),
                   ),
-
-                  const SizedBox(height: 26),
-
-                  // Tombol Konfirmasi Magenta
-                  Center(
-                    child: SizedBox(
-                      width: 160,
-                      height: 40,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          final priceAmt = int.tryParse(
-                                  widget.selectedPrice.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                              0;
-                          if (priceAmt > 0 && WalletService.saldo < priceAmt) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Saldo Xema Wallet tidak mencukupi.'),
-                                backgroundColor: Color(0xFFC62828),
-                              ),
-                            );
-                            return;
-                          }
-                          Navigator.pop(context); // Tutup modal sheet
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (pinCtx) => XemaPinView(
-                                onBack: () => Navigator.pop(pinCtx),
-                                onPinSuccess: (_) {
-                                  if (priceAmt > 0) {
-                                    WalletService.recordLocalAndSyncTransaction(
-                                      type: 'game',
-                                      title:
-                                          '${widget.gameName} ${widget.selectedPackage}',
-                                      targetNumber:
-                                          '$_userId${_zoneId.isNotEmpty ? ' ($_zoneId)' : ''}',
-                                      provider: widget.gameName,
-                                      paymentMethod: 'Saldo Xema Wallet',
-                                      totalAmount: priceAmt,
-                                      adminFee: 0,
-                                    );
-                                  }
-                                  Navigator.pushReplacement(
-                                    pinCtx,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          BuktiTransaksiGameScreen(
-                                        totalAmount: widget.selectedPrice,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFCA31FF),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: Text(
-                          'Konfirmasi',
-                          style: GoogleFonts.robotoSlab(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                 ],
               ),
             ),
-          ),
-        );
-      },
+            Icon(
+              isSelected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              size: 20,
+              color: isSelected ? const Color(0xFFCA31FF) : Colors.grey[400],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -284,21 +693,26 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
             color: Colors.grey[700],
           ),
         ),
-        Text(
-          value,
-          style: GoogleFonts.robotoSlab(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: GoogleFonts.robotoSlab(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
           ),
         ),
       ],
     );
   }
 
-
   @override
   Widget build(BuildContext context) {
+    final game = _resolvedGame;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -306,7 +720,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
         child: Column(
           children: [
             // ========================================================
-            // 1. TOP BAR / APPBAR ASLI PERSIS FIGMA (TIDAK BERUBAH)
+            // 1. TOP BAR / APPBAR ASLI PERSIS FIGMA
             // ========================================================
             Container(
               width: double.infinity,
@@ -350,7 +764,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                     const SizedBox(height: 18),
 
                     // ========================================================
-                    // 2A. ROW INFO GAME (LOGO MLBB + KOTAK GELAP JUDUL)
+                    // 2A. ROW INFO GAME + RINGKASAN ITEM TERPILIH
                     // ========================================================
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -372,7 +786,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
                               child: Image.asset(
-                                widget.gameIcon,
+                                game.gameIcon,
                                 width: 64,
                                 height: 64,
                                 fit: BoxFit.cover,
@@ -383,6 +797,8 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                           Expanded(
                             child: Container(
                               height: 64,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF1C0823),
                                 borderRadius: BorderRadius.circular(12),
@@ -398,20 +814,24 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    widget.gameName,
+                                    game.fullTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.robotoSlab(
-                                      fontSize: 14,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                       color: Colors.white,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 3),
                                   Text(
-                                    widget.gameSubtitle,
+                                    '${widget.selectedPackage} • ${widget.selectedPrice}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.robotoSlab(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFFE7A6FF),
                                     ),
                                   ),
                                 ],
@@ -425,7 +845,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                     const SizedBox(height: 20),
 
                     // ========================================================
-                    // 2B. CONTAINER UNGU MUDA "Masukkan User ID"
+                    // 2B. CONTAINER UNGU MUDA FORM INPUT AKUN GAME
                     // ========================================================
                     Container(
                       width: double.infinity,
@@ -445,9 +865,8 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Judul: Masukkan User ID
                           Text(
-                            'Masukkan User ID',
+                            'Masukkan ${game.primaryLabel}',
                             style: GoogleFonts.robotoSlab(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -455,95 +874,69 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 16),
 
-                          // Box Input User ID
-                          GestureDetector(
-                            onTap: () => setState(() => _activeField = 0),
-                            child: Container(
-                              width: 210,
-                              height: 48,
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                          // Input Primary ID / Username Roblox
+                          _buildAccountTextField(
+                            key: const ValueKey('game_primary_input'),
+                            controller: _primaryCtrl,
+                            focusNode: _primaryFocus,
+                            hintText: game.primaryHint,
+                            isActive: _activeField == 0,
+                            isAlphanumeric: game.isAlphanumericAccount,
+                            maxLength: game.maxPrimaryLength,
+                            width: game.requiresZoneId ? 220 : double.infinity,
+                          ),
+
+                          if (game.requiresZoneId) ...[
+                            const SizedBox(height: 14),
+                            _buildAccountTextField(
+                              key: const ValueKey('game_zone_input'),
+                              controller: _secondaryCtrl,
+                              focusNode: _secondaryFocus,
+                              hintText: game.secondaryHint ?? 'Zone ID',
+                              isActive: _activeField == 1,
+                              isAlphanumeric: false,
+                              maxLength: game.maxSecondaryLength,
+                              width: 145,
+                            ),
+                          ],
+
+                          if (_errorMessage != null) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: const Color(0xFFFFEBEE),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: _activeField == 0
-                                      ? const Color(0xFFCA31FF)
-                                      : Colors.transparent,
-                                  width: 1.5,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x1F000000),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
+                                border:
+                                    Border.all(color: const Color(0xFFEF9A9A)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.error_outline,
+                                      size: 18, color: Color(0xFFC62828)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _errorMessage!,
+                                      style: GoogleFonts.robotoSlab(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFFC62828),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                _userId.isEmpty ? 'User ID' : _userId,
-                                style: GoogleFonts.robotoSlab(
-                                  fontSize: 14,
-                                  fontWeight: _userId.isEmpty
-                                      ? FontWeight.normal
-                                      : FontWeight.bold,
-                                  color: _userId.isEmpty
-                                      ? Colors.black87
-                                      : Colors.black,
-                                ),
-                              ),
                             ),
-                          ),
+                          ],
 
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
 
-                          // Box Input Zone ID
-                          GestureDetector(
-                            onTap: () => setState(() => _activeField = 1),
-                            child: Container(
-                              width: 130,
-                              height: 48,
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: _activeField == 1
-                                      ? const Color(0xFFCA31FF)
-                                      : Colors.transparent,
-                                  width: 1.5,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x1F000000),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                _zoneId.isEmpty ? 'Zone ID' : _zoneId,
-                                style: GoogleFonts.robotoSlab(
-                                  fontSize: 14,
-                                  fontWeight: _zoneId.isEmpty
-                                      ? FontWeight.normal
-                                      : FontWeight.bold,
-                                  color: _zoneId.isEmpty
-                                      ? Colors.black87
-                                      : Colors.black,
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 18),
-
-                          // Teks Bantuan / Penjelasan Persis Figma
                           Text(
-                            'Silakan masukkan User ID dan Zone ID Anda.\nContoh: 12345678 (2001).\nKesalahan penulisan ID bukan tanggung jawab\nkami',
+                            game.helperText,
                             style: GoogleFonts.robotoSlab(
                               fontSize: 12,
                               color: Colors.black87,
@@ -551,19 +944,19 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 20),
 
-                          // Tombol Lanjutkan (Berada di Tengah)
                           Center(
                             child: SizedBox(
-                              width: 110,
-                              height: 36,
+                              width: 132,
+                              height: 40,
                               child: ElevatedButton(
+                                key: const ValueKey('game_continue_btn'),
                                 onPressed: _onLanjutkan,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFFCA31FF),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(20),
                                   ),
                                   elevation: 0,
                                   padding: EdgeInsets.zero,
@@ -583,28 +976,26 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
-
-                    // ========================================================
-                    // 2C. KEYPAD NUMERIK EKSKLUSIF PERSIS GAMBAR FIGMA
-                    // 4 Kolom x 4 Baris
-                    // ========================================================
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Column(
-                        children: [
-                          _buildKeypadRow(['1', '2', '3', '-']),
-                          const SizedBox(height: 10),
-                          _buildKeypadRow(['4', '5', '6', '_']),
-                          const SizedBox(height: 10),
-                          _buildKeypadRow(['7', '8', '9', 'backspace']),
-                          const SizedBox(height: 10),
-                          _buildKeypadRow([',', '0', '.', 'check']),
-                        ],
+                    // Tampilkan keypad numerik Figma khusus game berbasis angka ID
+                    if (!game.isAlphanumericAccount) ...[
+                      const SizedBox(height: 22),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: Column(
+                          children: [
+                            _buildKeypadRow(['1', '2', '3', '-']),
+                            const SizedBox(height: 10),
+                            _buildKeypadRow(['4', '5', '6', '_']),
+                            const SizedBox(height: 10),
+                            _buildKeypadRow(['7', '8', '9', 'backspace']),
+                            const SizedBox(height: 10),
+                            _buildKeypadRow([',', '0', '.', 'check']),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -615,7 +1006,74 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
     );
   }
 
-  // Widget Baris Tombol Keypad
+  Widget _buildAccountTextField({
+    required Key key,
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    required String hintText,
+    required bool isActive,
+    required bool isAlphanumeric,
+    required int maxLength,
+    required double width,
+  }) {
+    return Container(
+      width: width,
+      height: 48,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isActive ? const Color(0xFFCA31FF) : const Color(0xFFE0E0E0),
+          width: 1.5,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      alignment: Alignment.centerLeft,
+      child: TextField(
+        key: key,
+        controller: controller,
+        focusNode: focusNode,
+        keyboardType:
+            isAlphanumeric ? TextInputType.text : TextInputType.number,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(
+            isAlphanumeric ? RegExp(r'[A-Za-z0-9_]') : RegExp(r'[0-9]'),
+          ),
+          LengthLimitingTextInputFormatter(maxLength),
+        ],
+        onChanged: (_) {
+          if (_errorMessage != null) {
+            setState(() => _errorMessage = null);
+          }
+        },
+        onSubmitted: (_) => _onLanjutkan(),
+        style: GoogleFonts.robotoSlab(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: Colors.black,
+        ),
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: GoogleFonts.robotoSlab(
+            fontSize: 14,
+            fontWeight: FontWeight.normal,
+            color: Colors.grey[600],
+          ),
+          border: InputBorder.none,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        ),
+      ),
+    );
+  }
+
   Widget _buildKeypadRow(List<String> keys) {
     return Row(
       children: keys.map((key) {
@@ -629,7 +1087,6 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
     );
   }
 
-  // Widget Tiap Tombol Keypad Sesuai Figma
   Widget _buildKeyBtn(String key) {
     return Material(
       color: Colors.transparent,

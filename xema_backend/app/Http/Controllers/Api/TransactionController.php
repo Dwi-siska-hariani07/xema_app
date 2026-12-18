@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\Wallet;
 use App\Services\FcmService;
+use App\Services\TransactionEmailService;
 use App\Services\TransactionPin;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -31,10 +32,10 @@ class TransactionController extends Controller
         ]);
     }
 
-    public function store(Request $request, FcmService $fcmService, TransactionPin $transactionPin): JsonResponse
+    public function store(Request $request, FcmService $fcmService, TransactionPin $transactionPin, TransactionEmailService $emailService): JsonResponse
     {
         if ($request->input('type') === 'transfer') {
-            return $this->storeBankTransfer($request, $fcmService, $transactionPin);
+            return $this->storeBankTransfer($request, $fcmService, $transactionPin, $emailService);
         }
 
         $validated = $request->validate([
@@ -43,10 +44,16 @@ class TransactionController extends Controller
             'target_number' => 'nullable|string|max:60',
             'provider' => 'nullable|string|max:60',
             'payment_method' => 'required|string|max:60',
-            'amount' => 'required|integer|min:1000',
+            'amount' => 'required|integer|min:1',
             'admin_fee' => 'nullable|integer|min:0',
             'metadata' => 'nullable|array',
         ]);
+
+        if ($validated['type'] === 'topup' && (int) $validated['amount'] < 1000) {
+            throw ValidationException::withMessages([
+                'amount' => 'Minimal isi saldo adalah Rp 1.000.',
+            ]);
+        }
 
         abort_if(
             $validated['type'] === 'topup' && in_array($validated['payment_method'], config('transfer.demo_topup_methods'), true),
@@ -63,8 +70,24 @@ class TransactionController extends Controller
         $adminFee = (int) ($validated['admin_fee'] ?? 0);
         $totalAmount = $amount + $adminFee;
         $referenceNo = 'XM-'.strtoupper($validated['type']).'-'.date('YmdHis').'-'.Str::upper(Str::random(4));
+        $metadata = $validated['metadata'] ?? [];
+        $awaitPayment = filter_var($metadata['await_payment'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $isWalletPayment = stripos($validated['payment_method'], 'Saldo Xema') !== false;
 
-        $result = DB::transaction(function () use ($user, $validated, $amount, $adminFee, $totalAmount, $referenceNo) {
+        $gatewayUrl = null;
+        if ($validated['type'] === 'topup' || (! $isWalletPayment && $validated['type'] !== 'jual_emas')) {
+            if ($awaitPayment) {
+                $channel = strtolower((string) ($metadata['channel'] ?? ''));
+                $realVa = $this->createMidtransCoreVa($referenceNo, $totalAmount, $channel, $user->email, $validated['title']);
+                if ($realVa !== null) {
+                    $metadata['virtual_account'] = $realVa;
+                    $metadata['gateway'] = 'midtrans_core_sandbox';
+                }
+            }
+            $gatewayUrl = $this->createMidtransSnapUrl($referenceNo, $totalAmount, $user->email, $validated['title']);
+        }
+
+        $result = DB::transaction(function () use ($user, $validated, $amount, $adminFee, $totalAmount, $referenceNo, $metadata, $awaitPayment, $isWalletPayment, $gatewayUrl) {
             $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
             if (! $wallet) {
                 $wallet = Wallet::create([
@@ -75,13 +98,10 @@ class TransactionController extends Controller
                 ]);
             }
 
-            $isWalletPayment = stripos($validated['payment_method'], 'Saldo Xema') !== false;
-            $gatewayUrl = null;
-            $status = 'success';
+            $status = ($awaitPayment && ! $isWalletPayment) ? 'pending' : 'success';
 
             if ($validated['type'] === 'topup') {
                 $wallet->balance += $amount;
-                $gatewayUrl = $this->createMidtransSnapUrl($referenceNo, $totalAmount, $user->email, $validated['title']);
             } elseif ($validated['type'] === 'jual_emas') {
                 $wallet->balance += $amount;
             } elseif ($isWalletPayment) {
@@ -90,9 +110,7 @@ class TransactionController extends Controller
                 }
                 $wallet->balance -= $totalAmount;
                 $wallet->xema_points += 100;
-            } else {
-                // Pembayaran melalui transfer bank / e-wallet / Midtrans gateway
-                $gatewayUrl = $this->createMidtransSnapUrl($referenceNo, $totalAmount, $user->email, $validated['title']);
+            } elseif ($status === 'success') {
                 $wallet->xema_points += 100;
             }
 
@@ -111,7 +129,7 @@ class TransactionController extends Controller
                 'total_amount' => $totalAmount,
                 'status' => $status,
                 'payment_gateway_url' => $gatewayUrl,
-                'metadata' => $validated['metadata'] ?? null,
+                'metadata' => empty($metadata) ? null : $metadata,
             ]);
 
             return [
@@ -127,20 +145,78 @@ class TransactionController extends Controller
             ], 422);
         }
 
-        $formattedAmount = number_format($totalAmount, 0, ',', '.');
-        $fcmService->sendToUser(
-            $user,
-            'Transaksi Xema Berhasil',
-            "{$validated['title']} senilai Rp {$formattedAmount} berhasil diproses.",
-            'transaction'
-        );
+        if ($result['transaction']->status === 'success') {
+            $formattedAmount = number_format($totalAmount, 0, ',', '.');
+            $fcmService->sendToUser(
+                $user,
+                'Transaksi Xema Berhasil',
+                "{$validated['title']} senilai Rp {$formattedAmount} berhasil diproses.",
+                'transaction'
+            );
+            $emailService->sendIfOutgoing($user, $result['transaction']);
+        }
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Transaksi berhasil dicatat.',
+            'message' => $result['transaction']->status === 'pending'
+                ? 'Menunggu pembayaran.'
+                : 'Transaksi berhasil dicatat.',
             'transaction' => $result['transaction'],
             'wallet' => $result['wallet'],
         ], 201);
+    }
+
+    public function showStatus(Request $request, Transaction $transaction, FcmService $fcmService): JsonResponse
+    {
+        if ($transaction->user_id !== $request->user()->id) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak.'], 403);
+        }
+
+        if ($transaction->status === 'pending') {
+            $remoteStatus = $this->checkMidtransTransactionStatus($transaction->reference_no);
+            if (in_array($remoteStatus, ['settlement', 'capture'], true)) {
+                $transaction = self::settlePending($transaction, $fcmService);
+            } elseif (in_array($remoteStatus, ['expire', 'cancel', 'deny'], true)) {
+                $transaction->update(['status' => 'failed']);
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'transaction' => $transaction->fresh(),
+        ]);
+    }
+
+    public static function settlePending(Transaction $transaction, FcmService $fcmService, ?TransactionEmailService $emailService = null): Transaction
+    {
+        $settledNow = false;
+        DB::transaction(function () use ($transaction, &$settledNow) {
+            $locked = Transaction::where('id', $transaction->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') {
+                return;
+            }
+            $locked->update(['status' => 'success']);
+            $wallet = Wallet::where('user_id', $locked->user_id)->lockForUpdate()->first();
+            if ($wallet) {
+                $wallet->xema_points += 100;
+                $wallet->save();
+            }
+            $settledNow = true;
+        });
+
+        $fresh = $transaction->fresh();
+        if ($settledNow && $fresh && $fresh->user) {
+            $formattedAmount = number_format($fresh->total_amount, 0, ',', '.');
+            $fcmService->sendToUser(
+                $fresh->user,
+                'Transaksi Xema Berhasil',
+                "{$fresh->title} senilai Rp {$formattedAmount} berhasil dibayar.",
+                'transaction'
+            );
+            ($emailService ?? app(TransactionEmailService::class))->sendIfOutgoing($fresh->user, $fresh);
+        }
+
+        return $fresh ?? $transaction;
     }
 
     public function transferRules(): JsonResponse
@@ -152,7 +228,7 @@ class TransactionController extends Controller
         ]);
     }
 
-    private function storeBankTransfer(Request $request, FcmService $fcmService, TransactionPin $transactionPin): JsonResponse
+    private function storeBankTransfer(Request $request, FcmService $fcmService, TransactionPin $transactionPin, TransactionEmailService $emailService): JsonResponse
     {
         $banks = config('transfer.banks');
         $provider = $request->input('provider');
@@ -222,6 +298,7 @@ class TransactionController extends Controller
 
         if ($created) {
             $fcmService->sendToUser($user, 'Transfer demo tercatat', $transaction->title, 'transaction');
+            $emailService->sendIfOutgoing($user, $transaction);
         }
 
         return response()->json([
@@ -320,6 +397,81 @@ class TransactionController extends Controller
             'transaction' => $transaction,
             'wallet' => Wallet::where('user_id', $user->id)->first(),
         ]);
+    }
+
+    private function createMidtransCoreVa(string $orderId, int $grossAmount, string $channel, string $email, string $itemName): ?string
+    {
+        $serverKey = env('MIDTRANS_SERVER_KEY');
+        if (empty($serverKey)) {
+            return null;
+        }
+
+        $supportedVaBanks = ['bca', 'bni', 'bri', 'cimb'];
+        if (! in_array($channel, $supportedVaBanks, true) && $channel !== 'permata') {
+            return null;
+        }
+
+        try {
+            $payload = [
+                'transaction_details' => [
+                    'order_id' => $orderId,
+                    'gross_amount' => $grossAmount,
+                ],
+                'customer_details' => ['email' => $email],
+                'item_details' => [[
+                    'id' => $orderId,
+                    'price' => $grossAmount,
+                    'quantity' => 1,
+                    'name' => Str::limit($itemName, 45),
+                ]],
+            ];
+
+            if ($channel === 'permata') {
+                $payload['payment_type'] = 'permata';
+            } else {
+                $payload['payment_type'] = 'bank_transfer';
+                $payload['bank_transfer'] = ['bank' => $channel];
+            }
+
+            $response = Http::withBasicAuth($serverKey, '')
+                ->timeout(4)
+                ->post('https://api.sandbox.midtrans.com/v2/charge', $payload);
+
+            if ($response->successful()) {
+                $va = $response->json('va_numbers.0.va_number') ?? $response->json('permata_va_number');
+                if (is_string($va) && $va !== '') {
+                    return trim(chunk_split($va, 4, ' '));
+                }
+            }
+        } catch (\Throwable) {
+            // Jatuh ke nomor VA deterministik lokal jika sandbox tidak terjangkau
+        }
+
+        return null;
+    }
+
+    private function checkMidtransTransactionStatus(string $orderId): ?string
+    {
+        $serverKey = env('MIDTRANS_SERVER_KEY');
+        if (empty($serverKey)) {
+            return null;
+        }
+
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->timeout(4)
+                ->get("https://api.sandbox.midtrans.com/v2/{$orderId}/status");
+
+            if ($response->successful()) {
+                $txStatus = $response->json('transaction_status');
+
+                return is_string($txStatus) ? strtolower($txStatus) : null;
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
     }
 
     private function createMidtransSnapUrl(string $orderId, int $grossAmount, string $email, string $itemName, bool $strict = false): string
