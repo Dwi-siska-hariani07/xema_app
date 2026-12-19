@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'core/firebase_service.dart';
@@ -16,6 +17,7 @@ class ForgetPasswordScreen extends StatefulWidget {
 class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   // Controller nomor handphone
   final TextEditingController _phoneController = TextEditingController(text: '');
+  final FocusNode _phoneFocusNode = FocusNode();
 
   // State keyboard numerik in-app
   bool isKeyboardOpen = false;
@@ -29,21 +31,31 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   final Color purpleBg50 = const Color(0x80CA31FF); // #CA31FF dengan 50% opacity (Figma Ellipse)
 
   void _onKeyPress(String val) {
+    if (_phoneController.text.length >= 15) return;
     setState(() {
-      _phoneController.text += val;
+      final next = _phoneController.text + val;
+      _phoneController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
     });
   }
 
   void _onDelete() {
     setState(() {
       if (_phoneController.text.isNotEmpty) {
-        _phoneController.text =
+        final next =
             _phoneController.text.substring(0, _phoneController.text.length - 1);
+        _phoneController.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
       }
     });
   }
 
   void _onCloseKeyboard() {
+    _phoneFocusNode.unfocus();
     setState(() {
       isKeyboardOpen = false;
     });
@@ -152,6 +164,8 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
 
   Future<void> _handleGetOtp() async {
     if (_isSendingOtp) return;
+    _phoneFocusNode.unfocus();
+    setState(() => isKeyboardOpen = false);
     final phoneErr = WalletService.validateProviderPhone(_phoneController.text);
     if (phoneErr != null) {
       ScaffoldMessenger.of(context)
@@ -200,6 +214,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
 
   @override
   void dispose() {
+    _phoneFocusNode.dispose();
     _phoneController.dispose();
     super.dispose();
   }
@@ -378,8 +393,15 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                         Expanded(
                           child: TextField(
                             controller: _phoneController,
-                            keyboardType: TextInputType.phone,
+                            focusNode: _phoneFocusNode,
+                            keyboardType: TextInputType.number,
                             keyboardAppearance: Brightness.light,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(15),
+                            ],
+                            onTap: () => setState(() => isKeyboardOpen = true),
+                            onSubmitted: (_) => _handleGetOtp(),
                             style: GoogleFonts.pochaevsk(
                               fontSize: 18,
                               color: const Color(0xFF1E1E1E),
