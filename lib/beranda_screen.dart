@@ -413,14 +413,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   child: SizedBox(
                     width: 270 * scale,
                     height: 105 * scale,
-                    child: index == 0
-                        ? _buildYellowPromoBanner(scale)
-                        : index == 1
-                            ? _buildBluePracticalBanner(scale)
-                            : Image.asset(
-                                _bannerAssets[index],
-                                fit: BoxFit.fill,
-                              ),
+                    child: Image.asset(
+                      _bannerAssets[index],
+                      fit: BoxFit.fill,
+                    ),
                   ),
                 );
               },
@@ -455,131 +451,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
           // Jarak presisi ke bawah sebelum Bottom Navigation
           SizedBox(height: 32 * scale),
         ],
-      ),
-    );
-  }
-
-  Widget _buildYellowPromoBanner(double scale) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFB28900),
-        borderRadius: BorderRadius.circular(18 * scale),
-      ),
-      padding: EdgeInsets.only(bottom: 5 * scale),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16 * scale, vertical: 10 * scale),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFC107),
-          borderRadius: BorderRadius.circular(18 * scale),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Promo!!',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 18 * scale,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1E1E1E),
-                      height: 1.1,
-                    ),
-                  ),
-                  SizedBox(height: 3 * scale),
-                  Text(
-                    'Diskon Pulsa s/d 30%!!',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 13.5 * scale,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF1E1E1E),
-                    ),
-                  ),
-                  SizedBox(height: 2 * scale),
-                  Text(
-                    'Ke-1: 30% • Kelipatan 7: 20%',
-                    style: GoogleFonts.poppins(
-                      fontSize: 10 * scale,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF4A3700),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 6 * scale),
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(8 * scale),
-              ),
-              child: Text(
-                '30%',
-                style: GoogleFonts.poppins(
-                  fontSize: 13 * scale,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBluePracticalBanner(double scale) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF00468C),
-        borderRadius: BorderRadius.circular(18 * scale),
-      ),
-      padding: EdgeInsets.only(bottom: 5 * scale),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16 * scale, vertical: 10 * scale),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0070D2),
-          borderRadius: BorderRadius.circular(18 * scale),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'PRAKTIS!',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16 * scale,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFFFFD54F),
-                      height: 1.1,
-                    ),
-                  ),
-                  SizedBox(height: 4 * scale),
-                  Text(
-                    'BAYAR JAJAN ATAU BELANJA PAKAI XEMA!',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 11.5 * scale,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      height: 1.25,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: 8 * scale),
-            Icon(
-              Icons.shopping_bag_rounded,
-              color: Colors.white.withValues(alpha: 0.92),
-              size: 40 * scale,
-            ),
-          ],
-        ),
       ),
     );
   }
