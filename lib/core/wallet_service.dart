@@ -417,11 +417,32 @@ class WalletService {
     },
   ]);
 
+  static String _currentMonthLabel() {
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    final now = DateTime.now();
+    return '${months[now.month - 1]} ${now.year}';
+  }
+
   static void withdrawCash({
     required String method,
     required double amount,
     required double adminFee,
     required String date,
+    String? targetNumber,
+    bool syncToApi = true,
   }) {
     final double totalDeduction = amount + adminFee;
     saldoNotifier.value = (saldoNotifier.value - totalDeduction).clamp(0, double.infinity);
@@ -441,7 +462,7 @@ class WalletService {
           }),
     );
 
-    const String currentMonth = 'November 2026';
+    final String currentMonth = _currentMonthLabel();
     if (currentGroups.isNotEmpty && currentGroups.first['month'] == currentMonth) {
       currentGroups.first['items'].insert(0, newTx);
     } else {
@@ -453,16 +474,19 @@ class WalletService {
 
     transactionsNotifier.value = currentGroups;
 
-    unawaited(
-      ApiService.submitTransaction(
-        type: 'tarik_tunai',
-        title: 'Tarik Tunai $method',
-        provider: method,
-        paymentMethod: 'Saldo Xema Wallet',
-        amount: amount.toInt(),
-        adminFee: adminFee.toInt(),
-      ),
-    );
+    if (syncToApi) {
+      unawaited(
+        ApiService.submitTransaction(
+          type: 'tarik_tunai',
+          title: 'Tarik Tunai $method',
+          targetNumber: targetNumber,
+          provider: method,
+          paymentMethod: 'Saldo Xema Wallet',
+          amount: amount.toInt(),
+          adminFee: adminFee.toInt(),
+        ),
+      );
+    }
   }
 
   /// Mencatat riwayat transaksi lokal ke notifier (dipakai bersama untuk Wallet & Bank).

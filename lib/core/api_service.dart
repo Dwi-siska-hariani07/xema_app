@@ -278,6 +278,63 @@ class ApiService {
     );
   }
 
+  static Future<({Map<String, dynamic>? transaction, String? error})>
+      submitCashWithdrawal({
+    required String method,
+    required int amount,
+    required int adminFee,
+    required String pin,
+    required String requestId,
+  }) async {
+    if (authToken == null) {
+      return (transaction: null, error: 'Silakan login kembali.');
+    }
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/transactions'),
+            headers: _headers(authenticated: true),
+            body: jsonEncode({
+              'type': 'tarik_tunai',
+              'provider': method,
+              'amount': amount,
+              'quoted_admin_fee': adminFee,
+              'pin': pin,
+              'request_id': requestId,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        _applyWalletSnapshot(data['wallet'] as Map<String, dynamic>);
+        await fetchTransactions();
+        await fetchNotifications();
+        return (
+          transaction: data['transaction'] as Map<String, dynamic>,
+          error: null,
+        );
+      }
+      if ([401, 409, 422, 429].contains(response.statusCode)) {
+        final errors = data['errors'] as Map<String, dynamic>?;
+        final firstError =
+            errors == null || errors.isEmpty ? null : errors.values.first;
+        return (
+          transaction: null,
+          error: firstError is List && firstError.isNotEmpty
+              ? firstError.first.toString()
+              : data['message']?.toString() ?? 'Tarik tunai gagal diproses.',
+        );
+      }
+    } catch (e) {
+      debugPrint('ApiService submitCashWithdrawal: $e');
+    }
+    return (
+      transaction: null,
+      error: 'Status tarik tunai belum diketahui. Coba lagi.',
+    );
+  }
+
   static Future<String> checkMidtransTopup({String? reference}) async {
     if (authToken == null) return 'unavailable';
     try {

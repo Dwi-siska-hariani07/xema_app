@@ -90,6 +90,7 @@ void main() {
 
     // Step 4: Bukti Transaksi
     expect(find.text('SUKSES!'), findsOneWidget);
+    expect(find.text('Kode Penarikan:'), findsOneWidget);
     expect(find.text('TOTAL'), findsOneWidget);
     expect(find.text('Rp 205.000'), findsOneWidget);
     expect(find.text('OK'), findsOneWidget);

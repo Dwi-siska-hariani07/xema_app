@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_pin_view.dart';
 import 'beranda_screen.dart';
@@ -33,6 +34,10 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   late String _txDate;
   late String _txId;
   late String _orderId;
+  String _withdrawalCode = '';
+  int _expiresInMinutes = 15;
+  String? _requestId;
+  bool _isSubmitting = false;
 
   final List<Map<String, dynamic>> _nominalList = [
     {'amount': 100000.0, 'display': '100.000', 'sub': 'Rp103.000', 'fee': 3000.0},
@@ -64,6 +69,29 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
         'A22026${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}${random.nextInt(899999) + 100000}V';
     _orderId =
         'MLBEXIA${random.nextInt(899) + 100}FD${random.nextInt(899) + 100}C';
+    _withdrawalCode = _generateLocalWithdrawalCode(_selectedMethod);
+    _expiresInMinutes =
+        (_selectedMethod == 'Indomaret' || _selectedMethod == 'Alfamart')
+            ? 60
+            : 15;
+  }
+
+  String _generateLocalWithdrawalCode(String method) {
+    final random = Random();
+    final digits = (random.nextInt(900000) + 100000).toString();
+    final isOutlet = method == 'Indomaret' || method == 'Alfamart';
+    return isOutlet ? 'XM$digits' : digits;
+  }
+
+  String _newWithdrawalRequestId() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex =
+        bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
   void _handleBack() {
@@ -752,6 +780,14 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                               );
                               return;
                             }
+                            _requestId = _newWithdrawalRequestId();
+                            _withdrawalCode =
+                                _generateLocalWithdrawalCode(_selectedMethod);
+                            _expiresInMinutes =
+                                (_selectedMethod == 'Indomaret' ||
+                                        _selectedMethod == 'Alfamart')
+                                    ? 60
+                                    : 15;
                             setState(() {
                               _currentStep = 3; // Ke PIN
                             });
@@ -793,24 +829,83 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   }
 
   Widget _buildPinScreen() {
-    return XemaPinView(
-      showDigitsInDots: false,
-      onBack: () {
-        setState(() {
-          _currentStep = 2;
-        });
-      },
-      onPinSuccess: (_) {
-        WalletService.withdrawCash(
-          method: _selectedMethod,
-          amount: _selectedAmount,
-          adminFee: _adminFee,
-          date: _txDate,
-        );
-        setState(() {
-          _currentStep = 4;
-        });
-      },
+    return Stack(
+      children: [
+        XemaPinView(
+          showDigitsInDots: false,
+          onBack: () {
+            if (_isSubmitting) return;
+            setState(() {
+              _currentStep = 2;
+            });
+          },
+          onPinSuccess: (pin) async {
+            if (_isSubmitting) return;
+            if (ApiService.authToken != null) {
+              setState(() => _isSubmitting = true);
+              final requestId = _requestId ?? _newWithdrawalRequestId();
+              _requestId = requestId;
+              final result = await ApiService.submitCashWithdrawal(
+                method: _selectedMethod,
+                amount: _selectedAmount.round(),
+                adminFee: _adminFee.round(),
+                pin: pin,
+                requestId: requestId,
+              );
+              if (!mounted) return;
+              if (result.error != null || result.transaction == null) {
+                setState(() => _isSubmitting = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      result.error ?? 'Tarik tunai gagal diproses.',
+                    ),
+                    backgroundColor: const Color(0xFFC62828),
+                  ),
+                );
+                return;
+              }
+              final tx = result.transaction!;
+              final meta = tx['metadata'] is Map<String, dynamic>
+                  ? tx['metadata'] as Map<String, dynamic>
+                  : null;
+              _requestId = null;
+              setState(() {
+                _isSubmitting = false;
+                _txId = (tx['reference_no'] ?? _txId).toString();
+                _withdrawalCode = (tx['target_number'] ??
+                        meta?['withdrawal_code'] ??
+                        _withdrawalCode)
+                    .toString();
+                _expiresInMinutes =
+                    (meta?['expires_in_minutes'] as num?)?.toInt() ??
+                        _expiresInMinutes;
+                _currentStep = 4;
+              });
+              return;
+            }
+
+            WalletService.withdrawCash(
+              method: _selectedMethod,
+              amount: _selectedAmount,
+              adminFee: _adminFee,
+              date: _txDate,
+              targetNumber: _withdrawalCode,
+              syncToApi: false,
+            );
+            setState(() {
+              _currentStep = 4;
+            });
+          },
+        ),
+        if (_isSubmitting)
+          Container(
+            color: Colors.black.withValues(alpha: 0.28),
+            child: const Center(
+              child: CircularProgressIndicator(color: Color(0xFFCA31FF)),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1034,7 +1129,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
 
                           SizedBox(height: 22 * scale),
 
-                          // ID Transaksi & Order ID
+                          // ID Transaksi, Order ID & Kode Tarik Tunai
                           Padding(
                             padding: EdgeInsets.symmetric(horizontal: 14 * scale),
                             child: Column(
@@ -1042,6 +1137,12 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                 _buildReceiptRow('ID Transaksi:', _txId, scale),
                                 SizedBox(height: 6 * scale),
                                 _buildReceiptRow('Order ID:', _orderId, scale),
+                                SizedBox(height: 6 * scale),
+                                _buildReceiptRow(
+                                  'Kode Penarikan:',
+                                  '$_withdrawalCode ($_expiresInMinutes mnt)',
+                                  scale,
+                                ),
                               ],
                             ),
                           ),
