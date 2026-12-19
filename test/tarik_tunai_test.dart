@@ -45,16 +45,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Step 0: Pilih Metode
+    // Step 0: Pilih Metode (Hanya Bank BSI, Indomaret, Alfamart / Alfamidi)
     expect(find.text('VIA ATM'), findsOneWidget);
-    expect(find.text('Bank BCA'), findsOneWidget);
-    expect(find.text('ATMi'), findsOneWidget);
+    expect(find.text('Bank BSI'), findsOneWidget);
+    expect(find.text('Bank BCA'), findsNothing);
+    expect(find.text('ATMi'), findsNothing);
     expect(find.text('VIA kasir outlet'), findsOneWidget);
     expect(find.text('Indomaret'), findsOneWidget);
-    expect(find.text('Alfamart'), findsOneWidget);
+    expect(find.text('Alfamart / Alfamidi'), findsOneWidget);
 
-    // Tap 'Bank BCA'
-    await tester.tap(find.text('Bank BCA'));
+    // Tap 'Bank BSI'
+    await tester.tap(find.text('Bank BSI'));
     await tester.pumpAndSettle();
 
     // Step 1: Nominal Selection
@@ -85,16 +86,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    // Wait for the delay transition to step 4
-    await tester.pumpAndSettle(const Duration(milliseconds: 500));
+    // Wait for transition to Step 4: Layar Kode Token (Pending)
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Menunggu Penarikan'), findsOneWidget);
+    expect(find.text('Kode Token Bank BSI'), findsOneWidget);
+    expect(find.text('Simulasi Kasir/ATM Konfirmasi'), findsOneWidget);
+    // Saldo belum terpotong sebelum konfirmasi pihak ketiga
+    expect(WalletService.saldo, 76565000.0);
 
-    // Step 4: Bukti Transaksi
+    // Tap Simulasi Kasir/ATM Konfirmasi -> masuk Step 5: Bukti Transaksi
+    await tester.tap(find.text('Simulasi Kasir/ATM Konfirmasi'));
+    await tester.pumpAndSettle();
+
+    // Step 5: Bukti Transaksi
     expect(find.text('SUKSES!'), findsOneWidget);
+    expect(find.text('Kode Penarikan:'), findsOneWidget);
     expect(find.text('TOTAL'), findsOneWidget);
     expect(find.text('Rp 205.000'), findsOneWidget);
     expect(find.text('OK'), findsOneWidget);
 
-    // Verifikasi saldo berkurang
+    // Verifikasi saldo berkurang setelah konfirmasi
     expect(WalletService.saldo, 76360000.0);
   });
 }
