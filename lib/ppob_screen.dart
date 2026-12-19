@@ -3069,6 +3069,7 @@ class PulsaKonfirmasiScreen extends StatefulWidget {
   final String priceFormatted;
   final int basePrice;
   final String initialPaymentMethod;
+  final int initialDiscountPercent;
 
   const PulsaKonfirmasiScreen({
     super.key,
@@ -3080,6 +3081,7 @@ class PulsaKonfirmasiScreen extends StatefulWidget {
     required this.priceFormatted,
     required this.basePrice,
     this.initialPaymentMethod = 'wallet',
+    this.initialDiscountPercent = 0,
   });
 
   static Widget _buildDetailRow(
@@ -3118,6 +3120,7 @@ class PulsaKonfirmasiScreen extends StatefulWidget {
 
 class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
   late String _selectedPaymentMethod;
+  late int _discountPercent;
   String _selectedBank = 'bca';
   String _selectedEwallet = 'gopay';
 
@@ -3149,6 +3152,18 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
   void initState() {
     super.initState();
     _selectedPaymentMethod = widget.initialPaymentMethod;
+    _discountPercent = widget.isKuota ? 0 : widget.initialDiscountPercent;
+    if (!widget.isKuota && ApiService.authToken != null) {
+      _loadPulsaPromo();
+    }
+  }
+
+  Future<void> _loadPulsaPromo() async {
+    final promo = await ApiService.fetchPulsaPromo();
+    if (!mounted || promo == null) return;
+    setState(() {
+      _discountPercent = promo['discount_percent'] ?? 0;
+    });
   }
 
   int get _currentAdminFee => _xemaAdminFeeForMethod(_selectedPaymentMethod);
@@ -3156,7 +3171,11 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
   @override
   Widget build(BuildContext context) {
     final int adminFee = _currentAdminFee;
-    final int totalPrice = basePrice + adminFee;
+    final int discountAmount = (!isKuota && _discountPercent > 0)
+        ? (basePrice * _discountPercent ~/ 100)
+        : 0;
+    final int payableBase = (basePrice - discountAmount).clamp(1, basePrice);
+    final int totalPrice = payableBase + adminFee;
     final String formattedTotal =
         'Rp ${totalPrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
     final String paymentMethodDisplay = _xemaPaymentMethodDisplay(
@@ -3439,6 +3458,13 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                   'Biaya Admin',
                                   'Rp ${WalletService.formatRupiah(adminFee)}',
                                 ),
+                                if (discountAmount > 0) ...[
+                                  const SizedBox(height: 14),
+                                  _buildDetailRow(
+                                    'Diskon Promo ($_discountPercent%)',
+                                    '-Rp ${WalletService.formatRupiah(discountAmount)}',
+                                  ),
+                                ],
                                 const SizedBox(height: 14),
                                 _buildDetailRow(
                                     'Total Transaksi', formattedTotal),
@@ -3527,6 +3553,8 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                               totalFormatted: formattedTotal,
                                               paymentMethod: paymentMethodDisplay,
                                               adminFee: adminFee,
+                                              originalBasePrice:
+                                                  isKuota ? null : basePrice,
                                             ),
                                           ),
                                         );
@@ -3621,6 +3649,7 @@ class PinPulsaScreen extends StatelessWidget {
   final String totalFormatted;
   final String paymentMethod;
   final int adminFee;
+  final int? originalBasePrice;
 
   const PinPulsaScreen({
     super.key,
@@ -3632,20 +3661,42 @@ class PinPulsaScreen extends StatelessWidget {
     required this.totalFormatted,
     this.paymentMethod = 'Saldo Xema Wallet',
     this.adminFee = 500,
+    this.originalBasePrice,
   });
 
   void _completePayment(BuildContext context) {
     final totalAmount =
         int.tryParse(totalFormatted.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
     if (totalAmount > 0) {
-      WalletService.recordLocalAndSyncTransaction(
-        type: isKuota ? 'kuota' : 'pulsa',
-        title: title,
-        targetNumber: phoneNumber,
-        paymentMethod: paymentMethod,
-        totalAmount: totalAmount,
-        adminFee: adminFee,
-      );
+      if (originalBasePrice != null && ApiService.authToken != null) {
+        final lowerMethod = paymentMethod.toLowerCase();
+        final isWallet = lowerMethod.contains('saldo xema') || lowerMethod == 'xema';
+        WalletService.recordLocalTransactionOnly(
+          title: '${isKuota ? 'Paket Data' : 'Pulsa'} $title\n$phoneNumber',
+          totalAmount: totalAmount,
+          deductWallet: isWallet,
+          isIncome: false,
+        );
+        unawaited(
+          ApiService.submitTransaction(
+            type: isKuota ? 'kuota' : 'pulsa',
+            title: title,
+            targetNumber: phoneNumber,
+            paymentMethod: paymentMethod,
+            amount: originalBasePrice!,
+            adminFee: adminFee,
+          ),
+        );
+      } else {
+        WalletService.recordLocalAndSyncTransaction(
+          type: isKuota ? 'kuota' : 'pulsa',
+          title: title,
+          targetNumber: phoneNumber,
+          paymentMethod: paymentMethod,
+          totalAmount: totalAmount,
+          adminFee: adminFee,
+        );
+      }
     }
     Navigator.pushReplacement(
       context,

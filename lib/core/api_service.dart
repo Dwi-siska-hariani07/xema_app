@@ -278,6 +278,32 @@ class ApiService {
     );
   }
 
+  static Future<Map<String, int>?> fetchPulsaPromo() async {
+    if (authToken == null) return null;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/pulsa/promo'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return {
+          'pulsa_success_count':
+              (data['pulsa_success_count'] as num?)?.toInt() ?? 0,
+          'next_purchase_number':
+              (data['next_purchase_number'] as num?)?.toInt() ?? 1,
+          'discount_percent':
+              (data['discount_percent'] as num?)?.toInt() ?? 0,
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchPulsaPromo: $e');
+    }
+    return null;
+  }
+
   static Future<Map<String, int>?> fetchCashWithdrawalRules() async {
     if (authToken == null) return null;
     try {

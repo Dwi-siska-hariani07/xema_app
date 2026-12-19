@@ -98,4 +98,27 @@ void main() {
     expect(find.byType(PulsaKonfirmasiScreen), findsNothing);
     expect(find.text('Nomor tidak valid'), findsWidgets);
   });
+
+  testWidgets('PulsaKonfirmasiScreen shows promo discount in Detail Transaksi',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PulsaKonfirmasiScreen(
+          phoneNumber: '08123456789',
+          isKuota: false,
+          title: '10rb',
+          badge: '+1.000',
+          subtitle: '',
+          priceFormatted: 'Rp10.000',
+          basePrice: 10000,
+          initialDiscountPercent: 30,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Diskon Promo (30%)'), findsOneWidget);
+    expect(find.text('-Rp 3.000'), findsOneWidget);
+    expect(find.text('Rp 7.500'), findsNWidgets(2));
+  });
 }

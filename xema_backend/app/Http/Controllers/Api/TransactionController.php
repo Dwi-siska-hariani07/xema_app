@@ -78,9 +78,24 @@ class TransactionController extends Controller
         $user = $request->user();
         $amount = (int) $validated['amount'];
         $adminFee = (int) ($validated['admin_fee'] ?? 0);
-        $totalAmount = $amount + $adminFee;
-        $referenceNo = 'XM-'.strtoupper($validated['type']).'-'.date('YmdHis').'-'.Str::upper(Str::random(4));
         $metadata = $validated['metadata'] ?? [];
+        $discountPercent = 0;
+        $discountAmount = 0;
+        if ($validated['type'] === 'pulsa') {
+            $pulsaCount = Transaction::where('user_id', $user->id)
+                ->where('type', 'pulsa')
+                ->where('status', 'success')
+                ->count();
+            $discountPercent = self::calculatePulsaPromoPercent($pulsaCount);
+            $discountAmount = (int) floor($amount * $discountPercent / 100);
+            if ($discountPercent > 0) {
+                $metadata['promo_discount_percent'] = $discountPercent;
+                $metadata['promo_discount_amount'] = $discountAmount;
+            }
+        }
+        $payableBase = max(1, $amount - $discountAmount);
+        $totalAmount = $payableBase + $adminFee;
+        $referenceNo = 'XM-'.strtoupper($validated['type']).'-'.date('YmdHis').'-'.Str::upper(Str::random(4));
         $awaitPayment = filter_var($metadata['await_payment'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $isWalletPayment = stripos($validated['payment_method'], 'Saldo Xema') !== false;
 
@@ -264,6 +279,34 @@ class TransactionController extends Controller
         }
 
         return $fresh ?? $transaction;
+    }
+
+    private static function calculatePulsaPromoPercent(int $pulsaSuccessCount): int
+    {
+        $nextOrder = $pulsaSuccessCount + 1;
+        if ($nextOrder === 1) {
+            return 30;
+        }
+        if ($nextOrder % 7 === 0) {
+            return 20;
+        }
+
+        return 0;
+    }
+
+    public function pulsaPromo(Request $request): JsonResponse
+    {
+        $pulsaCount = Transaction::where('user_id', $request->user()->id)
+            ->where('type', 'pulsa')
+            ->where('status', 'success')
+            ->count();
+
+        return response()->json([
+            'status' => 'success',
+            'pulsa_success_count' => $pulsaCount,
+            'next_purchase_number' => $pulsaCount + 1,
+            'discount_percent' => self::calculatePulsaPromoPercent($pulsaCount),
+        ]);
     }
 
     private static function calculateXemaPoints(string $type, int $amount): int
