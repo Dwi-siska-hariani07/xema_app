@@ -225,6 +225,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       body: SizedBox(
         width: size.width,
         height: size.height,
@@ -238,8 +239,20 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // =============================================================
-                // 1. ELEMEN FIGMA: LENGKUNGAN UNGU KIRI ATAS (Ellipse 14)
+                Positioned.fill(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    transform: Matrix4.translationValues(
+                      0,
+                      isKeyboardOpen ? -160 : 0,
+                      0,
+                    ),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // =============================================================
+                        // 1. ELEMEN FIGMA: LENGKUNGAN UNGU KIRI ATAS (Ellipse 14)
                 // Relatif Figma: x=-232, y=-248, w=541, h=544, Blur=4
                 // =============================================================
                 Positioned(
@@ -492,6 +505,10 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                     ),
                   ),
                 ),
+                      ],
+                    ),
+                  ),
+                ),
 
                 // =============================================================
                 // 8. KEYBOARD NUMERIK IN-APP UNTUK MENGISI NOMOR HP
@@ -515,7 +532,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                         ],
                       ),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 14),
+                          horizontal: 24, vertical: 10),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -553,9 +570,9 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-                          _buildKeyboardGrid(),
                           const SizedBox(height: 8),
+                          _buildKeyboardGrid(),
+                          const SizedBox(height: 6),
                         ],
                       ),
                     ),
@@ -584,9 +601,9 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        childAspectRatio: 2.1,
+        childAspectRatio: 2.4,
         crossAxisSpacing: 10,
-        mainAxisSpacing: 8,
+        mainAxisSpacing: 6,
       ),
       itemCount: keys.length,
       itemBuilder: (context, index) {
