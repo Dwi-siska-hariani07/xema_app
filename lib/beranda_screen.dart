@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'ewallet_screen.dart';
@@ -24,12 +25,25 @@ class BerandaScreen extends StatefulWidget {
 class _BerandaScreenState extends State<BerandaScreen> {
   int _currentTabIndex = 0;
   bool _isBalanceVisible = true;
+  late final PageController _bannerPageController;
 
   final List<String> _bannerAssets = [
     'assets/images/banner_promo_yellow.png',
     'assets/images/banner_qris_blue.png',
     'assets/images/banner_warning_red.png',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _bannerPageController = PageController(viewportFraction: 0.78);
+  }
+
+  @override
+  void dispose() {
+    _bannerPageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -390,36 +404,75 @@ class _BerandaScreenState extends State<BerandaScreen> {
           // Jarak presisi dari Menu Card ke Promo Banner
           SizedBox(height: 22 * scale),
 
-          // ==================== 3. BANNER PROMO (SEJAJAR & BESAR SESUAI FIGMA) ====================
+          // ==================== 3. BANNER PROMO PARALLAX HORIZONTAL SCROLL ====================
           SizedBox(
-            height: 105 * scale,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.symmetric(horizontal: cardPadding),
-              itemCount: _bannerAssets.length,
-              separatorBuilder: (context, index) => SizedBox(width: 10 * scale),
-              itemBuilder: (context, index) {
-                return GestureDetector(
-                  onTap: () {
-                    if (index == 0) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const PpobScreen(initialTab: 0)),
+            height: 112 * scale,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                },
+              ),
+              child: PageView.builder(
+                controller: _bannerPageController,
+                padEnds: false,
+                physics: const BouncingScrollPhysics(),
+                itemCount: _bannerAssets.length,
+                itemBuilder: (context, index) {
+                  return AnimatedBuilder(
+                    animation: _bannerPageController,
+                    builder: (context, child) {
+                      final page = _bannerPageController.hasClients &&
+                              _bannerPageController.position.haveDimensions
+                          ? (_bannerPageController.page ??
+                              _bannerPageController.initialPage.toDouble())
+                          : 0.0;
+                      final delta = page - index;
+                      final cardScale =
+                          (1.0 - (delta.abs() * 0.06)).clamp(0.92, 1.0);
+                      final parallaxX = (delta * 20 * scale).clamp(-24.0, 24.0);
+
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          left: index == 0 ? cardPadding : 6 * scale,
+                          right: index == _bannerAssets.length - 1
+                              ? cardPadding
+                              : 6 * scale,
+                        ),
+                        child: Transform.scale(
+                          scale: cardScale,
+                          child: GestureDetector(
+                            onTap: () {
+                              if (index == 0) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const PpobScreen(initialTab: 0)),
+                                );
+                              }
+                            },
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(18 * scale),
+                              child: Transform.translate(
+                                offset: Offset(parallaxX, 0),
+                                child: Transform.scale(
+                                  scale: 1.07,
+                                  child: Image.asset(
+                                    _bannerAssets[index],
+                                    fit: BoxFit.fill,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       );
-                    }
-                  },
-                  child: SizedBox(
-                    width: 270 * scale,
-                    height: 105 * scale,
-                    child: Image.asset(
-                      _bannerAssets[index],
-                      fit: BoxFit.fill,
-                    ),
-                  ),
-                );
-              },
+                    },
+                  );
+                },
+              ),
             ),
           ),
 

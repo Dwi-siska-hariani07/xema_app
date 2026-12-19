@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -1041,15 +1042,30 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                         style: GoogleFonts.robotoSlab(
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 38),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(children: [
-                        for (final value in [100000, 300000, 500000]) ...[
-                          _buildQuickChoiceCard(value),
-                          if (value != 500000) const SizedBox(width: 8),
-                        ],
-                      ]),
+                    ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(
+                        dragDevices: {
+                          PointerDeviceKind.touch,
+                          PointerDeviceKind.mouse,
+                        },
+                      ),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(children: [
+                          for (final value in [
+                            100000,
+                            300000,
+                            500000,
+                            1000000,
+                            2000000,
+                          ]) ...[
+                            _buildQuickChoiceCard(value),
+                            if (value != 2000000) const SizedBox(width: 8),
+                          ],
+                        ]),
+                      ),
                     ),
                   ]),
             ),
