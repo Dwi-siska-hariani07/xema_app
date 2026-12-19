@@ -9,9 +9,12 @@ use App\Services\TransactionPin;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class AuthController extends Controller
 {
@@ -185,6 +188,101 @@ class AuthController extends Controller
         });
 
         return response()->json(['status' => 'success']);
+    }
+
+    public function sendPasswordOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        if (! $user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Email belum terdaftar di Xema.',
+            ], 422);
+        }
+
+        $otp = (string) random_int(100000, 999999);
+        Cache::put('xema_pw_otp:'.$email, Hash::make($otp), now()->addMinutes(10));
+
+        try {
+            Mail::raw(
+                "Kode OTP Reset Password Xema kamu adalah: {$otp}\n\nBerlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.",
+                function ($message) use ($email) {
+                    $message->to($email)
+                        ->subject('Kode OTP Reset Password Xema');
+                }
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email OTP reset password', [
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gagal mengirim OTP ke email. Periksa konfigurasi MAIL di server.',
+            ], 503);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Kode OTP 6 digit telah dikirim ke {$email}.",
+        ]);
+    }
+
+    public function verifyPasswordOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $hash = Cache::get('xema_pw_otp:'.$email);
+
+        if (! is_string($hash) || ! Hash::check($validated['otp'], $hash)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Kode OTP salah atau sudah kedaluwarsa.',
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Kode OTP terverifikasi.',
+        ]);
+    }
+
+    public function resetPasswordWithOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+            'password' => ['required', 'string', 'min:6'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $hash = Cache::get('xema_pw_otp:'.$email);
+
+        if (! is_string($hash) || ! Hash::check($validated['otp'], $hash)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Kode OTP salah atau sudah kedaluwarsa.',
+            ], 422);
+        }
+
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->firstOrFail();
+        $user->update(['password' => Hash::make($validated['password'])]);
+        Cache::forget('xema_pw_otp:'.$email);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Password berhasil diperbarui.',
+        ]);
     }
 
     public function logout(Request $request): JsonResponse

@@ -137,6 +137,7 @@ class ApiService {
       email: user?['email']?.toString(),
       phone: user?['phone']?.toString(),
       address: user?['address']?.toString(),
+      clearEmptyPhone: true,
     );
     final wallet = user?['wallet'] as Map<String, dynamic>?;
     if (wallet != null) _applyWalletSnapshot(wallet);
@@ -325,6 +326,108 @@ class ApiService {
       transaction: null,
       error: 'Status transfer belum diketahui. Coba lagi dengan tujuan dan nominal yang sama.',
     );
+  }
+
+  static Future<({bool ok, String message})> sendPasswordOtp(
+      String email) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/password-otp/send'),
+            headers: _headers(),
+            body: jsonEncode({'email': email.trim()}),
+          )
+          .timeout(const Duration(seconds: 12));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        return (
+          ok: true,
+          message: data['message']?.toString() ??
+              'Kode OTP 6 digit telah dikirim ke email.',
+        );
+      }
+      return (
+        ok: false,
+        message: data['message']?.toString() ?? 'Gagal mengirim OTP ke email.',
+      );
+    } catch (e) {
+      debugPrint('ApiService sendPasswordOtp: $e');
+      return (
+        ok: false,
+        message: 'Tidak dapat terhubung ke server untuk mengirim OTP.',
+      );
+    }
+  }
+
+  static Future<({bool ok, String message})> verifyPasswordOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/password-otp/verify'),
+            headers: _headers(),
+            body: jsonEncode({'email': email.trim(), 'otp': otp.trim()}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        return (
+          ok: true,
+          message: data['message']?.toString() ?? 'Kode OTP terverifikasi.',
+        );
+      }
+      return (
+        ok: false,
+        message: data['message']?.toString() ??
+            'Kode OTP salah atau sudah kedaluwarsa.',
+      );
+    } catch (e) {
+      debugPrint('ApiService verifyPasswordOtp: $e');
+      return (
+        ok: false,
+        message: 'Gagal memverifikasi kode OTP ke server.',
+      );
+    }
+  }
+
+  static Future<({bool ok, String message})> resetPasswordWithOtp({
+    required String email,
+    required String otp,
+    required String password,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/password-otp/reset'),
+            headers: _headers(),
+            body: jsonEncode({
+              'email': email.trim(),
+              'otp': otp.trim(),
+              'password': password,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        return (
+          ok: true,
+          message: data['message']?.toString() ?? 'Password berhasil diperbarui.',
+        );
+      }
+      return (
+        ok: false,
+        message:
+            data['message']?.toString() ?? 'Gagal memperbarui password.',
+      );
+    } catch (e) {
+      debugPrint('ApiService resetPasswordWithOtp: $e');
+      return (
+        ok: false,
+        message: 'Gagal terhubung ke server untuk reset password.',
+      );
+    }
   }
 
   static Future<Map<String, int>?> fetchPulsaPromo() async {

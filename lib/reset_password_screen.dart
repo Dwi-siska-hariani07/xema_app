@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'login_screen.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
+  final String? email;
+  final String? otp;
+
+  const ResetPasswordScreen({super.key, this.email, this.otp});
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -31,7 +35,44 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
-  void _onResetPressed() {
+  Future<void> _onResetPressed() async {
+    final newPass = _newPasswordController.text;
+    final rePass = _rePasswordController.text;
+    if (newPass.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password baru minimal 6 karakter.'),
+          backgroundColor: Color(0xFFC62828),
+        ),
+      );
+      return;
+    }
+    if (newPass != rePass) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Konfirmasi password tidak cocok.'),
+          backgroundColor: Color(0xFFC62828),
+        ),
+      );
+      return;
+    }
+    if (widget.email != null && widget.otp != null) {
+      final res = await ApiService.resetPasswordWithOtp(
+        email: widget.email!,
+        otp: widget.otp!,
+        password: newPass,
+      );
+      if (!mounted) return;
+      if (!res.ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res.message),
+            backgroundColor: const Color(0xFFC62828),
+          ),
+        );
+        return;
+      }
+    }
     setState(() {
       _showSuccessPopup = true;
     });

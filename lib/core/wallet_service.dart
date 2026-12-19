@@ -62,7 +62,7 @@ class WalletService {
     if (digits.length >= 10) {
       return '${digits.substring(0, 4)} ${digits.substring(4, 8)} ${digits.substring(8)}';
     }
-    return userPhoneNotifier.value.isEmpty ? '0851 2343 5656' : userPhoneNotifier.value;
+    return userPhoneNotifier.value.isEmpty ? 'Belum diisi' : userPhoneNotifier.value;
   }
 
   static String get maskedUserPhone {
@@ -72,7 +72,7 @@ class WalletService {
       final suffix = digits.substring(digits.length - 3);
       return '$prefix${'*' * (digits.length - 6)}$suffix';
     }
-    return '085******656';
+    return userPhoneNotifier.value.isEmpty ? '-' : userPhoneNotifier.value;
   }
 
   static void setUserProfile({
@@ -80,6 +80,7 @@ class WalletService {
     String? email,
     String? phone,
     String? address,
+    bool clearEmptyPhone = false,
   }) {
     if (name != null && name.trim().isNotEmpty) {
       userNameNotifier.value = name.trim();
@@ -93,6 +94,8 @@ class WalletService {
     }
     if (phone != null && phone.trim().isNotEmpty) {
       userPhoneNotifier.value = phone.trim();
+    } else if (clearEmptyPhone) {
+      userPhoneNotifier.value = '';
     }
     if (address != null && address.trim().isNotEmpty) {
       userAddressNotifier.value = address.trim();

@@ -35,19 +35,97 @@ Future<void> openFirebasePinFlow(BuildContext context, String provider) async {
   if (status != 'pin_setup') {
     throw StateError('Status PIN tidak bisa diperiksa. Silakan login kembali.');
   }
+
+  String? collectedPhone;
+  final currentPhone = FirebaseService.currentUser?.phoneNumber?.trim() ?? '';
+  if (currentPhone.isEmpty && WalletService.userPhone.trim().isEmpty) {
+    collectedPhone = await _promptPhoneForGoogleUser(context);
+    if (!context.mounted) return;
+  }
+
   await Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => PinScreen(
         onComplete: (pin) async {
           if (await ApiService.syncFirebaseSession(
-                  pin: pin, authProvider: provider) !=
+                  pin: pin,
+                  phone: collectedPhone,
+                  authProvider: provider) !=
               'success') {
             throw StateError('PIN belum bisa dikonfirmasi.');
+          }
+          if (collectedPhone != null && collectedPhone.isNotEmpty) {
+            WalletService.setUserProfile(phone: collectedPhone);
           }
         },
       ),
     ),
   );
+}
+
+Future<String?> _promptPhoneForGoogleUser(BuildContext context) async {
+  final phoneCtrl = TextEditingController();
+  String? errorText;
+  final result = await showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        title: Text(
+          'Lengkapi Nomor HP',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 17),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Akun Google tidak menyertakan nomor HP otomatis. Masukkan nomor HP aktif kamu untuk akun Xema.',
+              style: GoogleFonts.poppins(fontSize: 12.5),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                hintText: 'Contoh: 085123456789',
+                errorText: errorText,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFCA31FF),
+            ),
+            onPressed: () {
+              final normalized =
+                  WalletService.normalizePhoneDigits(phoneCtrl.text);
+              final err = WalletService.validateProviderPhone(normalized);
+              if (err != null) {
+                setDialogState(() => errorText = err);
+                return;
+              }
+              Navigator.pop(ctx, normalized);
+            },
+            child: Text(
+              'Simpan & Lanjut PIN',
+              style: GoogleFonts.poppins(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  phoneCtrl.dispose();
+  return result;
 }
 
 class _PinScreenState extends State<PinScreen> {

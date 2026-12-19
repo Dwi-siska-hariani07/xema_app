@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'core/firebase_service.dart';
 import 'core/wallet_service.dart';
 import 'verify_otp_screen.dart';
@@ -72,7 +73,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Masukkan email akun Firebase kamu untuk menerima link reset kata sandi:',
+                'Masukkan email akun Xema kamu untuk menerima link reset kata sandi:',
                 style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87),
               ),
               const SizedBox(height: 10),
@@ -135,6 +136,114 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                     },
               child: Text(
                 sending ? 'Mengirim...' : 'Kirim Link',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailCtrl.dispose();
+  }
+
+  Future<void> _showEmailOtpDialog() async {
+    final emailCtrl = TextEditingController(
+      text: WalletService.userEmail.isNotEmpty ? WalletService.userEmail : '',
+    );
+    bool sending = false;
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            'Kirim OTP ke Email',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+              color: const Color(0xFF52086B),
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Masukkan email (Gmail) akun Xema kamu untuk menerima kode OTP 6 digit acak:',
+                style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  hintText: 'nama@gmail.com',
+                  errorText: errorMsg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending ? null : () => Navigator.pop(ctx),
+              child: Text('Batal', style: GoogleFonts.poppins(color: Colors.grey[700])),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryPurple,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      final email = emailCtrl.text.trim();
+                      if (email.isEmpty || !email.contains('@')) {
+                        setDialogState(
+                            () => errorMsg = 'Masukkan alamat email yang valid.');
+                        return;
+                      }
+                      setDialogState(() {
+                        sending = true;
+                        errorMsg = null;
+                      });
+                      final res = await ApiService.sendPasswordOtp(email);
+                      if (!ctx.mounted) return;
+                      if (!res.ok) {
+                        setDialogState(() {
+                          sending = false;
+                          errorMsg = res.message;
+                        });
+                        return;
+                      }
+                      Navigator.pop(ctx);
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(res.message, style: GoogleFonts.poppins()),
+                          backgroundColor: const Color(0xFF28A745),
+                        ),
+                      );
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => VerifyOtpScreen(email: email),
+                        ),
+                      );
+                    },
+              child: Text(
+                sending ? 'Mengirim...' : 'Kirim OTP',
                 style: GoogleFonts.poppins(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
@@ -380,12 +489,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                           );
                         return;
                       }
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const VerifyOtpScreen(),
-                        ),
-                      );
+                      _showEmailOtpDialog();
                     },
                     child: Container(
                       decoration: BoxDecoration(
@@ -425,7 +529,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                   child: TextButton(
                     onPressed: _showEmailResetDialog,
                     child: Text(
-                      'Reset Password via Email Firebase',
+                      'Reset Password via Email',
                       style: GoogleFonts.poppins(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,

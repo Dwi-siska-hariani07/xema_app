@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'face_verification_screen.dart';
 import 'reset_password_screen.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
-  const VerifyOtpScreen({super.key});
+  final String? email;
+
+  const VerifyOtpScreen({super.key, this.email});
 
   @override
   State<VerifyOtpScreen> createState() => _VerifyOtpScreenState();
@@ -251,16 +254,25 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: () {
+                        onTap: () async {
                           for (final c in _otpControllers) {
                             c.clear();
                           }
                           _otpFocusNodes.first.requestFocus();
                           _startTimer();
+                          String msg = 'Kode OTP baru dikirim!';
+                          Color bg = const Color(0xFF52086B);
+                          if (widget.email != null) {
+                            final res =
+                                await ApiService.sendPasswordOtp(widget.email!);
+                            msg = res.message;
+                            if (!res.ok) bg = const Color(0xFFC62828);
+                          }
+                          if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Kode OTP baru dikirim!'),
-                              backgroundColor: Color(0xFF52086B),
+                            SnackBar(
+                              content: Text(msg),
+                              backgroundColor: bg,
                             ),
                           );
                         },
@@ -304,7 +316,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () {
+                        onTap: () async {
                           final otpCode = _otpControllers.map((c) => c.text.trim()).join();
                           if (_remainingSeconds <= 0) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -324,6 +336,22 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                             );
                             return;
                           }
+                          if (widget.email != null) {
+                            final res = await ApiService.verifyPasswordOtp(
+                              email: widget.email!,
+                              otp: otpCode,
+                            );
+                            if (!mounted) return;
+                            if (!res.ok) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(res.message),
+                                  backgroundColor: const Color(0xFFC62828),
+                                ),
+                              );
+                              return;
+                            }
+                          }
                           _countdownTimer?.cancel();
                           // Menavigasi ke Halaman Reset Password
                           Navigator.push(
@@ -335,7 +363,10 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                                   Navigator.pushReplacement(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (context) => const ResetPasswordScreen(),
+                                      builder: (context) => ResetPasswordScreen(
+                                        email: widget.email,
+                                        otp: otpCode,
+                                      ),
                                     ),
                                   );
                                 },
