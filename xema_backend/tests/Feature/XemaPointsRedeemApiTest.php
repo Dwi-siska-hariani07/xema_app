@@ -158,4 +158,40 @@ class XemaPointsRedeemApiTest extends TestCase
             ])
             ->assertStatus(422);
     }
+
+    public function test_points_are_awarded_only_for_pulsa_and_kuota_by_tier(): void
+    {
+        $user = $this->makeCompletedUser(balance: 500000, points: 0);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'pulsa',
+                'title' => 'Pulsa 10rb',
+                'payment_method' => 'Saldo Xema Wallet',
+                'amount' => 10000,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('wallet.xema_points', 1000);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'kuota',
+                'title' => 'Kuota 50rb',
+                'payment_method' => 'Saldo Xema Wallet',
+                'amount' => 50000,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('wallet.xema_points', 6000);
+
+        // E-Wallet / non-pulsa-kuota must award 0 points
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'ewallet',
+                'title' => 'Top Up DANA',
+                'payment_method' => 'Saldo Xema Wallet',
+                'amount' => 20000,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('wallet.xema_points', 6000);
+    }
 }

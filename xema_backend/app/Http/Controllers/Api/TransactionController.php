@@ -119,9 +119,9 @@ class TransactionController extends Controller
                     return ['error' => 'Saldo Xema Wallet tidak mencukupi.'];
                 }
                 $wallet->balance -= $totalAmount;
-                $wallet->xema_points += 100;
+                $wallet->xema_points += self::calculateXemaPoints($validated['type'], $amount);
             } elseif ($status === 'success') {
-                $wallet->xema_points += 100;
+                $wallet->xema_points += self::calculateXemaPoints($validated['type'], $amount);
             }
 
             $wallet->save();
@@ -245,7 +245,7 @@ class TransactionController extends Controller
 
             $locked->update(['status' => 'success']);
             if ($wallet) {
-                $wallet->xema_points += 100;
+                $wallet->xema_points += self::calculateXemaPoints($locked->type, (int) $locked->amount);
                 $wallet->save();
             }
             $settledNow = true;
@@ -264,6 +264,24 @@ class TransactionController extends Controller
         }
 
         return $fresh ?? $transaction;
+    }
+
+    private static function calculateXemaPoints(string $type, int $amount): int
+    {
+        if (! in_array($type, ['pulsa', 'kuota'], true)) {
+            return 0;
+        }
+        if ($amount < 25000) {
+            return 1000;
+        }
+        if ($amount < 50000) {
+            return 2500;
+        }
+        if ($amount < 100000) {
+            return 5000;
+        }
+
+        return 10000;
     }
 
     public function transferRules(): JsonResponse
@@ -322,7 +340,6 @@ class TransactionController extends Controller
 
             $totalAmount = $amount + $adminFee;
             $wallet->balance -= $totalAmount;
-            $wallet->xema_points += 100;
             $wallet->save();
 
             $transaction = Transaction::create([
