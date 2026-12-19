@@ -830,14 +830,18 @@ class _TransferScreenState extends State<TransferScreen> {
               child: Container(
                 width: double.infinity,
                 height: 56,
-                color: const Color(0xFFD373FC),
+                color: _isAccountInputReady
+                    ? const Color(0xFFD373FC)
+                    : const Color(0xFFD4D4D4),
                 alignment: Alignment.center,
                 child: Text(
                   'Lanjutkan',
                   style: GoogleFonts.robotoSlab(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF300742),
+                    color: _isAccountInputReady
+                        ? const Color(0xFF300742)
+                        : const Color(0xFF7A7A7A),
                   ),
                 ),
               ),
@@ -1283,7 +1287,9 @@ class _TransferScreenState extends State<TransferScreen> {
                 width: double.infinity,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD373FC),
+                  color: _isAmountInputReady
+                      ? const Color(0xFFD373FC)
+                      : const Color(0xFFD4D4D4),
                   borderRadius: BorderRadius.circular(30),
                 ),
                 alignment: Alignment.center,
@@ -1292,7 +1298,9 @@ class _TransferScreenState extends State<TransferScreen> {
                   style: GoogleFonts.robotoSlab(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF300742),
+                    color: _isAmountInputReady
+                        ? const Color(0xFF300742)
+                        : const Color(0xFF7A7A7A),
                   ),
                 ),
               ),
@@ -1308,14 +1316,18 @@ class _TransferScreenState extends State<TransferScreen> {
               child: Container(
                 width: double.infinity,
                 height: 56,
-                color: const Color(0xFFD373FC),
+                color: _isAmountInputReady
+                    ? const Color(0xFFD373FC)
+                    : const Color(0xFFD4D4D4),
                 alignment: Alignment.center,
                 child: Text(
                   'Lanjutkan',
                   style: GoogleFonts.robotoSlab(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF300742),
+                    color: _isAmountInputReady
+                        ? const Color(0xFF300742)
+                        : const Color(0xFF7A7A7A),
                   ),
                 ),
               ),
@@ -1360,6 +1372,26 @@ class _TransferScreenState extends State<TransferScreen> {
         _inputAccountNumber.length < maxDigits) {
       setState(() => _inputAccountNumber += digit);
     }
+  }
+
+  bool get _isAccountInputReady {
+    final limits = _bankRules;
+    if (limits == null) return false;
+    final minDigits = limits[0] as int;
+    final maxDigits = limits[1] as int;
+    return _allDigitsPattern.hasMatch(_inputAccountNumber) &&
+        _inputAccountNumber.length >= minDigits &&
+        _inputAccountNumber.length <= maxDigits;
+  }
+
+  bool get _isAmountInputReady {
+    final amount = int.tryParse(_amount);
+    final minimum = _minimumAmount;
+    final adminFee = _adminFee;
+    if (amount == null || minimum == null || adminFee == null) return false;
+    if (amount < minimum) return false;
+    if (amount > 0x7fffffffffffffff - adminFee) return false;
+    return WalletService.saldo - adminFee >= amount;
   }
 
   bool _validateAccount() {

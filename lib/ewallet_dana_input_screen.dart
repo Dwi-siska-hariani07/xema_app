@@ -52,6 +52,16 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
   String get _digitsOnly =>
       WalletService.normalizePhoneDigits(_phoneController.text);
 
+  bool get _isReadyToContinue {
+    final digits = _digitsOnly;
+    final spec = WalletService.operatorSpecForPhone(digits);
+    if (spec == null) return false;
+    if (digits.length < spec.minDigits || digits.length > spec.maxDigits) {
+      return false;
+    }
+    return _lookupResult?.found == true && _lookupResult?.maskedName != null;
+  }
+
   Future<void> _onPhoneChanged(String value) async {
     setState(() {});
     final digits = WalletService.normalizePhoneDigits(value);
@@ -384,8 +394,12 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                     child: ElevatedButton(
                       onPressed: _onContinue,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFCA31FF),
-                        foregroundColor: Colors.white,
+                        backgroundColor: _isReadyToContinue
+                            ? const Color(0xFFCA31FF)
+                            : const Color(0xFFD4D4D4),
+                        foregroundColor: _isReadyToContinue
+                            ? Colors.white
+                            : const Color(0xFF7A7A7A),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -396,7 +410,9 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: _isReadyToContinue
+                              ? Colors.white
+                              : const Color(0xFF7A7A7A),
                         ),
                       ),
                     ),
