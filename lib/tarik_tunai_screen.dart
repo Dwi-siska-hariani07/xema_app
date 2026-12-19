@@ -25,18 +25,18 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   // 5: Bukti Transaksi Sukses
   int _currentStep = 0;
 
-  String _selectedMethod = 'Bank BSI';
-  String _selectedMethodLogo = 'assets/images/logo_bsi.png';
+  String _selectedMethod = 'ATM BCA';
+  String _selectedMethodLogo = 'assets/images/logo_bca.png';
 
   double _selectedAmount = 200000;
-  double _adminFee = 5000;
+  double _adminFee = 0;
+  int _remainingFreeQuota = 20;
   int? _hoveredNominalIndex;
   int? _pressedNominalIndex;
 
   // Transaksi Data
   late String _txDate;
   late String _txId;
-  late String _orderId;
   int? _transactionId;
   String _withdrawalCode = '';
   int _expiresInMinutes = 15;
@@ -45,19 +45,24 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   bool _isCheckingStatus = false;
   Timer? _pollingTimer;
 
-  final List<Map<String, dynamic>> _nominalList = [
-    {'amount': 100000.0, 'display': '100.000', 'sub': 'Rp103.000', 'fee': 3000.0},
-    {'amount': 200000.0, 'display': '200.000', 'sub': 'Rp205.000', 'fee': 5000.0},
-    {'amount': 500000.0, 'display': '500.000', 'sub': 'Rp 507.000', 'fee': 7000.0},
-    {'amount': 1000000.0, 'display': '1.000.000', 'sub': 'Rp1.010.000', 'fee': 10000.0},
-    {'amount': 5000000.0, 'display': '5.000.000', 'sub': 'Rp5.020.000', 'fee': 20000.0},
-    {'amount': 10000000.0, 'display': '10.000.000', 'sub': 'Rp10.100.000', 'fee': 100000.0},
-  ];
+  List<double> get _currentNominals => _selectedMethod == 'ATM BCA'
+      ? const [100000, 200000, 300000, 400000, 500000, 600000]
+      : const [50000, 100000, 150000, 200000, 250000, 300000];
 
   @override
   void initState() {
     super.initState();
     _generateTransactionDetails();
+    _loadWithdrawalRules();
+  }
+
+  Future<void> _loadWithdrawalRules() async {
+    final rules = await ApiService.fetchCashWithdrawalRules();
+    if (!mounted || rules == null) return;
+    setState(() {
+      _remainingFreeQuota = rules['remaining_free_quota'] ?? 20;
+      _adminFee = (rules['current_admin_fee'] ?? 0).toDouble();
+    });
   }
 
   @override
@@ -156,10 +161,11 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
     _txDate = '${now.day} $monthName ${now.year} $timeStr WIB';
     final random = Random();
-    _txId =
-        'A22026${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}${random.nextInt(899999) + 100000}V';
-    _orderId =
-        'MLBEXIA${random.nextInt(899) + 100}FD${random.nextInt(899) + 100}C';
+    final shortHex = List.generate(
+      8,
+      (_) => random.nextInt(16).toRadixString(16).toUpperCase(),
+    ).join();
+    _txId = 'XM-TT-$shortHex';
     _withdrawalCode = _generateLocalWithdrawalCode(_selectedMethod);
     _expiresInMinutes =
         (_selectedMethod == 'Indomaret' || _selectedMethod.contains('Alfamart'))
@@ -316,16 +322,16 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // VIA ATM (Hanya Bank BSI)
+        // VIA ATM (Hanya ATM BCA)
         _buildSectionHeader('VIA ATM', scale),
         _buildMethodItem(
-          name: 'Bank BSI',
-          logoPath: 'assets/images/logo_bsi.png',
+          name: 'ATM BCA',
+          logoPath: 'assets/images/logo_bca.png',
           scale: scale,
           onTap: () {
             setState(() {
-              _selectedMethod = 'Bank BSI';
-              _selectedMethodLogo = 'assets/images/logo_bsi.png';
+              _selectedMethod = 'ATM BCA';
+              _selectedMethodLogo = 'assets/images/logo_bca.png';
               _currentStep = 1;
             });
           },
@@ -474,7 +480,30 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
           SizedBox(height: 10 * scale),
           _buildSaldoAndaPill(scale),
 
-          SizedBox(height: 28 * scale),
+          SizedBox(height: 16 * scale),
+
+          // Info Kuota Gratis Admin 20x
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 14 * scale, vertical: 9 * scale),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF5FD),
+              borderRadius: BorderRadius.circular(12 * scale),
+              border: Border.all(color: const Color(0xFFE6CCF2)),
+            ),
+            child: Text(
+              _remainingFreeQuota > 0
+                  ? 'Gratis biaya admin ($_remainingFreeQuota/20x penarikan tersisa). Setelahnya Rp 4.000.'
+                  : 'Kuota gratis 20x habis. Biaya admin Rp 4.000 per penarikan.',
+              style: GoogleFonts.poppins(
+                fontSize: 11.5 * scale,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF52086B),
+              ),
+            ),
+          ),
+
+          SizedBox(height: 18 * scale),
 
           // Grid 6 Nominal Cards
           _buildNominalGrid(scale),
@@ -601,12 +630,13 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   }
 
   Widget _buildNominalGrid(double scale) {
+    final nominals = _currentNominals;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 10 * scale),
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: _nominalList.length,
+        itemCount: nominals.length,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
           mainAxisSpacing: 24 * scale,
@@ -614,11 +644,10 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
           childAspectRatio: 153.0 / 102.0,
         ),
         itemBuilder: (context, index) {
-          final item = _nominalList[index];
-          final amount = item['amount'] as double;
-          final display = item['display'] as String;
-          final sub = item['sub'] as String;
-          final fee = item['fee'] as double;
+          final amount = nominals[index];
+          final display = WalletService.formatRupiah(amount);
+          final fee = _remainingFreeQuota > 0 ? 0.0 : 4000.0;
+          final sub = 'Rp ${WalletService.formatRupiah(amount + fee)}';
           final isHighlighted =
               (_hoveredNominalIndex == index || _pressedNominalIndex == index);
 
@@ -999,7 +1028,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final scale = screenWidth / 393.0;
     final totalPayment = _selectedAmount + _adminFee;
-    final isAtm = _selectedMethod == 'Bank BSI';
+    final isAtm = _selectedMethod == 'ATM BCA';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -1119,7 +1148,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                     ),
                     child: Text(
                       isAtm
-                          ? '1. Pilih menu Transaksi Tanpa Kartu di ATM Bank BSI.\n'
+                          ? '1. Pilih menu Transaksi Tanpa Kartu di ATM BCA.\n'
                             '2. Masukkan nomor HP Xema & kode token di atas.\n'
                             '3. Bukti transaksi akan muncul otomatis setelah penarikan dikonfirmasi.'
                           : '1. Datang ke kasir $_selectedMethod dan sampaikan ingin Tarik Tunai Xema.\n'
@@ -1372,9 +1401,9 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerLeft,
                                         child: Text(
-                                          'Metode Pembayaran\n(XEMA):',
+                                          'Tarik Tunai Dari:',
                                           style: GoogleFonts.robotoSlab(
-                                            fontSize: 15.5 * scale,
+                                            fontSize: 15 * scale,
                                             fontWeight: FontWeight.w500,
                                             color: Colors.black,
                                             height: 1.35,
@@ -1389,10 +1418,10 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerRight,
                                         child: Text(
-                                          '${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
+                                          'XEMA - ${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
                                           textAlign: TextAlign.right,
                                           style: GoogleFonts.poppins(
-                                            fontSize: 14 * scale,
+                                            fontSize: 13.5 * scale,
                                             fontWeight: FontWeight.w500,
                                             color: Colors.black,
                                             height: 1.4,
@@ -1402,17 +1431,23 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                     ),
                                   ],
                                 ),
+                                SizedBox(height: 8 * scale),
+                                _buildReceiptRow(
+                                  'Tarik Tunai Melalui:',
+                                  _selectedMethod,
+                                  scale,
+                                ),
                               ],
                             ),
                           ),
 
-                          SizedBox(height: 24 * scale),
+                          SizedBox(height: 22 * scale),
                           Divider(
                             color: Colors.black.withValues(alpha: 0.22),
                             thickness: 1,
                             height: 1,
                           ),
-                          SizedBox(height: 22 * scale),
+                          SizedBox(height: 20 * scale),
 
                           // SUKSES! Badge
                           Center(
@@ -1426,20 +1461,18 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             ),
                           ),
 
-                          SizedBox(height: 22 * scale),
+                          SizedBox(height: 20 * scale),
 
-                          // ID Transaksi, Order ID & Kode Tarik Tunai
+                          // ID Transaksi & Kode Penarikan (Ringkas & Jelas)
                           Padding(
                             padding: EdgeInsets.symmetric(horizontal: 14 * scale),
                             child: Column(
                               children: [
                                 _buildReceiptRow('ID Transaksi:', _txId, scale),
-                                SizedBox(height: 6 * scale),
-                                _buildReceiptRow('Order ID:', _orderId, scale),
-                                SizedBox(height: 6 * scale),
+                                SizedBox(height: 8 * scale),
                                 _buildReceiptRow(
                                   'Kode Penarikan:',
-                                  '$_withdrawalCode ($_expiresInMinutes mnt)',
+                                  _withdrawalCode,
                                   scale,
                                 ),
                               ],

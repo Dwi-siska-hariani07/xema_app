@@ -278,6 +278,34 @@ class ApiService {
     );
   }
 
+  static Future<Map<String, int>?> fetchCashWithdrawalRules() async {
+    if (authToken == null) return null;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/tarik-tunai/rules'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return {
+          'free_quota_limit': (data['free_quota_limit'] as num?)?.toInt() ?? 20,
+          'used_count': (data['used_count'] as num?)?.toInt() ?? 0,
+          'remaining_free_quota':
+              (data['remaining_free_quota'] as num?)?.toInt() ?? 20,
+          'standard_admin_fee':
+              (data['standard_admin_fee'] as num?)?.toInt() ?? 4000,
+          'current_admin_fee':
+              (data['current_admin_fee'] as num?)?.toInt() ?? 0,
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchCashWithdrawalRules: $e');
+    }
+    return null;
+  }
+
   static Future<({Map<String, dynamic>? transaction, String? error})>
       submitCashWithdrawal({
     required String method,
