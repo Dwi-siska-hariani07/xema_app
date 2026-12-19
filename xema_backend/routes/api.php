@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\GoldController;
 use App\Http\Controllers\Api\PlnController;
 use App\Http\Controllers\Api\ShipmentController;
 use App\Http\Controllers\Api\TransactionController;
@@ -31,6 +32,10 @@ Route::middleware(['auth:sanctum', RequireCompletedFirebaseProfile::class])->gro
     Route::patch('/auth/pin', [AuthController::class, 'updatePin'])->middleware('throttle:6,1');
 
     Route::get('/wallet', [WalletController::class, 'show']);
+    Route::get('/gold/summary', [GoldController::class, 'summary']);
+    Route::post('/gold/buy', [GoldController::class, 'buy']);
+    Route::post('/gold/sell/quote', [GoldController::class, 'sellQuote']);
+    Route::post('/gold/sell', [GoldController::class, 'sell']);
     Route::get('/wallet/lookup', [WalletController::class, 'lookup']);
     Route::get('/notifications', [WalletController::class, 'notifications']);
     Route::post('/notifications/test', [WalletController::class, 'sendTestNotification']);

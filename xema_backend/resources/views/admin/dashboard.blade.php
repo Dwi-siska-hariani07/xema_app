@@ -161,6 +161,9 @@
                                 </td>
                                 <td>
                                     <div class="fw-semibold text-dark">{{ $tx->title }}</div>
+                                    @if ($tx->type === 'jual_emas' && isset($tx->metadata['grams']))
+                                        <div class="text-muted" style="font-size: 0.74rem;">{{ number_format($tx->metadata['grams'], 4, ',', '.') }} gram</div>
+                                    @endif
                                     <div class="text-muted" style="font-size: 0.74rem;">{{ strtoupper($tx->type) }} {{ $tx->target_number ? '• '.$tx->target_number : '' }}</div>
                                 </td>
                                 <td><span class="badge bg-light text-dark border fw-normal">{{ $tx->payment_method }}</span></td>

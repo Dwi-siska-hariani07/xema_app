@@ -3,17 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import 'core/gold_service.dart';
 import 'core/app_icons.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_pin_view.dart';
 
 class BuyGoldScreen extends StatefulWidget {
-  final double pricePerGram;
+  final GoldOrder order;
+  double get pricePerGram => order.price.toDouble();
   final Function(double gramsBought, double rupiahSpent)? onBuySuccess;
 
   const BuyGoldScreen({
     super.key,
-    this.pricePerGram = 2300000, // Harga beli: Rp 2.300.000 / gr (Node 211:1033)
+    required this.order,
     this.onBuySuccess,
   });
 
@@ -502,7 +504,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                             right: 4,
                             bottom: 2,
                             child: Text(
-                              '0851 2343 5656',
+                              WalletService.formattedUserPhone,
                               style: GoogleFonts.poppins(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -668,21 +670,12 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
           _currentStep = 1;
         });
       },
+      showDigitsInDots: false,
+      submitTransaction: (pin) => widget.order.submit(_nominalRupiah.round(), pin),
       onPinSuccess: (_) {
-        final double gramsBought = _nominalRupiah / widget.pricePerGram;
-        WalletService.goldGramsNotifier.value += gramsBought;
-        WalletService.recordLocalAndSyncTransaction(
-          type: 'beli_emas',
-          title: 'Beli Tabungan Emas (${gramsBought.toStringAsFixed(4)} gr)',
-          targetNumber: 'Tabungan Emas Xema',
-          provider: 'Xema Gold',
-          paymentMethod: 'Saldo Xema Wallet',
-          totalAmount: _nominalRupiah.round(),
-          adminFee: 0,
-        );
-        setState(() {
-          _currentStep = 3;
-        });
+        final receipt = widget.order.receipt!;
+        setState(() => _currentStep = 3);
+        widget.onBuySuccess?.call(receipt.grams, receipt.net.toDouble());
       },
     );
   }
@@ -692,7 +685,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
   // Persis seperti di Transfer tapi bagian rincian disesuaikan Beli Emas (Figma Frame #403:671)
   // ==========================================
   Widget _buildBuktiTransaksiScreen(double gramsAdded) {
-    final nowFormatted = DateFormat('d MMM yyyy  HH:mm:ss').format(DateTime.now());
+    final nowFormatted = DateFormat('d MMM yyyy  HH:mm:ss', 'id_ID').format(widget.order.receipt!.time);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -853,7 +846,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                           padding: const EdgeInsets.symmetric(horizontal: 20),
                                           child: Column(
                                             children: [
-                                              _buildReceiptRow('Nomor  Referensi', '45499730898', isNumber: true),
+                                      _buildReceiptRow('Nomor  Referensi', widget.order.receipt!.reference, isNumber: true),
                                               const SizedBox(height: 8),
                                               _buildReceiptRow('Tanggal Transaksi', '$nowFormatted WIB', isNumber: true),
                                               const SizedBox(height: 8),
@@ -1135,9 +1128,6 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                       child: InkWell(
                                         borderRadius: BorderRadius.circular(15),
                                         onTap: () {
-                                          if (widget.onBuySuccess != null) {
-                                            widget.onBuySuccess!(gramsAdded, _nominalRupiah);
-                                          }
                                           Navigator.pop(context); // Kembali ke GoldScreen
                                         },
                                         child: Center(
@@ -1236,7 +1226,8 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
   @override
   Widget build(BuildContext context) {
     // Estimasi gram bertambah: nominal / harga per gram
-    final double gramsAdded = _nominalRupiah > 0 ? _nominalRupiah / widget.pricePerGram : 0.0;
+    final gramsAdded = widget.order.grams(_nominalRupiah.round());
+    final error = widget.order.validate(_nominalRupiah.round());
 
     // Jika sedang di step Konfirmasi Pembelian (Figma Node 224:176)
     if (_currentStep == 1) {
@@ -1250,7 +1241,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
 
     // Jika sedang di step Bukti Transaksi (Figma Node 403:671)
     if (_currentStep == 3) {
-      return _buildBuktiTransaksiScreen(gramsAdded);
+      return _buildBuktiTransaksiScreen(widget.order.receipt!.grams);
     }
 
     // State Beli Emas: Ada nominal yang dipilih/diketik
@@ -1507,7 +1498,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                     right: 4,
                                     bottom: 2,
                                     child: Text(
-                                      '0851 2343 5656',
+                                              WalletService.formattedUserPhone,
                                       style: GoogleFonts.poppins(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w500,
@@ -1584,7 +1575,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Mulai investasi rutin tiap bulan agar untung maksimal !!',
+                                    'Minimal Rp50.000 atau 0,1 gram. Maksimal 250 gram per hari.',
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
@@ -1594,7 +1585,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    'Bebas Biaya Admin 5x Sebulan',
+                                    'Gratis biaya admin setiap pembelian',
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
@@ -1613,6 +1604,8 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                 ),
               ),
 
+              if (hasNominal && error != null)
+                Text(error, style: const TextStyle(color: Colors.red)),
               // 3. TOMBOL KONFIRMASI (Sticky di Bawah Layar / di atas keyboard saat nominal > 0)
               if (hasNominal)
                 Container(
@@ -1629,7 +1622,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                         ),
                         elevation: 0,
                       ),
-                      onPressed: () {
+                      onPressed: error != null ? null : () {
                         setState(() {
                           _isKeypadOpen = false;
                           _currentStep = 1; // Masuk ke Layar Konfirmasi Pembelian (Node 224:176)

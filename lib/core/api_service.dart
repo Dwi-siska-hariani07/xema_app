@@ -18,6 +18,11 @@ class RecipientLookupResult {
   });
 }
 
+class GoldApiError extends StateError {
+  GoldApiError(this.statusCode, String message) : super(message);
+  final int statusCode;
+}
+
 /// Jembatan REST API antara aplikasi Flutter Xema dan Backend Laravel (`db_xema`).
 class ApiService {
   ApiService._();
@@ -74,7 +79,28 @@ class ApiService {
   }) async {
     final idToken = await FirebaseService.currentUser?.getIdToken();
     if (idToken == null) throw StateError('Silakan login kembali.');
+    return exchangeFirebaseToken(
+      idToken: idToken,
+      name: name,
+      phone: phone,
+      pin: pin,
+      address: address,
+      authProvider: authProvider,
+      birthDate: birthDate,
+      fcmToken: FirebaseService.currentFcmToken,
+    );
+  }
 
+  static Future<String> exchangeFirebaseToken({
+    required String idToken,
+    String? name,
+    String? phone,
+    String? pin,
+    String? address,
+    String? authProvider,
+    DateTime? birthDate,
+    String? fcmToken,
+  }) async {
     final response = await http
         .post(
           Uri.parse('$baseUrl/auth/firebase-sync'),
@@ -86,7 +112,7 @@ class ApiService {
             'pin': pin,
             'address': address,
             'auth_provider': authProvider,
-            'fcm_token': FirebaseService.currentFcmToken,
+            'fcm_token': fcmToken,
             if (birthDate != null)
               'birth_date':
                   '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-${birthDate.day.toString().padLeft(2, '0')}',
@@ -116,6 +142,29 @@ class ApiService {
     if (wallet != null) _applyWalletSnapshot(wallet);
     await Future.wait([fetchTransactions(), fetchNotifications()]);
     return 'success';
+  }
+
+  static Future<Map<String, dynamic>> gold(String action,
+      {Map<String, dynamic>? body}) async {
+    final token = authToken;
+    if (token == null) throw StateError('Silakan login kembali.');
+    final url = Uri.parse('$baseUrl/gold/$action');
+    final headers = _headers(authenticated: true);
+    final request = body == null
+        ? http.get(url, headers: headers)
+        : http.post(url, headers: headers, body: jsonEncode(body));
+    final response = await request.timeout(const Duration(seconds: 15));
+    if (authToken != token || response.statusCode == 401) {
+      throw StateError('Silakan login kembali.');
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw GoldApiError(response.statusCode, response.statusCode >= 500
+          ? 'Layanan emas belum tersedia.'
+          : data['message']?.toString() ?? 'Transaksi ditolak.');
+    }
+    _applyWalletSnapshot(data);
+    return data;
   }
 
   static Future<bool> verifyTransactionPin(String pin) async {
@@ -472,8 +521,8 @@ class ApiService {
       WalletService.pointsNotifier.value =
           (wallet['xema_points'] as num).toInt();
     }
-    final gold = (wallet['gold_grams'] as num?)?.toDouble() ?? 0.0;
-    if (gold > 0) {
+    final gold = double.tryParse(wallet['gold_grams'].toString());
+    if (gold != null && gold >= 0) {
       WalletService.goldGramsNotifier.value = gold;
     }
   }
@@ -581,7 +630,6 @@ class ApiService {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final rows = decoded['data'] as List<dynamic>? ?? [];
-        if (rows.isEmpty) return;
 
         final list = rows.map<Map<String, dynamic>>((row) {
           final map = row as Map<String, dynamic>;

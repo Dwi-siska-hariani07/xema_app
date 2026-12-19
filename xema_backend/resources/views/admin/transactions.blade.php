@@ -14,7 +14,7 @@
         <form method="GET" action="{{ route('admin.transactions') }}" class="d-flex flex-wrap gap-2">
             <select name="type" class="form-select form-select-sm" style="width: auto;">
                 <option value="">Semua Layanan</option>
-                @foreach (['pulsa','kuota','pln','topup','tarik_tunai','transfer','ewallet'] as $t)
+                @foreach (['pulsa','kuota','pln','topup','tarik_tunai','transfer','ewallet','jual_emas'] as $t)
                     <option value="{{ $t }}" {{ $type === $t ? 'selected' : '' }}>{{ strtoupper(str_replace('_', ' ', $t)) }}</option>
                 @endforeach
             </select>
@@ -32,7 +32,7 @@
                     <th>Detail Layanan</th>
                     <th>Tujuan / Provider</th>
                     <th>Metode Bayar</th>
-                    <th class="text-end">Total Bayar</th>
+                    <th class="text-end">Total</th>
                     <th class="text-center">Status &amp; Gateway</th>
                 </tr>
             </thead>
@@ -47,6 +47,9 @@
                         <td>
                             <span class="badge badge-xema rounded-pill mb-1">{{ strtoupper(str_replace('_', ' ', $tx->type)) }}</span>
                             <div class="fw-semibold text-dark">{{ $tx->title }}</div>
+                            @if ($tx->type === 'jual_emas' && isset($tx->metadata['grams']))
+                                <div class="text-muted">{{ number_format($tx->metadata['grams'], 4, ',', '.') }} gram</div>
+                            @endif
                         </td>
                         <td>
                             <div class="mono-num">{{ $tx->target_number ?? '-' }}</div>

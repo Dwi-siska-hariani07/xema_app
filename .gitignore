@@ -55,6 +55,8 @@ buka_pixel_8a.bat
 # Firebase Admin SDK & Env Secrets (Jangan pernah commit ke GitHub)
 *firebase-adminsdk*.json
 .env
+.env.*
+!.env.example
 android/app/google-services.json
 
 # Postman workspace cache

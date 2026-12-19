@@ -19,6 +19,8 @@ class XemaPinView extends StatefulWidget {
   final bool showDigitsInDots;
   final VoidCallback onBack;
   final ValueChanged<String> onPinSuccess;
+  /// Endpoints that verify the PIN and settle in a single request.
+  final Future<void> Function(String pin)? submitTransaction;
   final VoidCallback? onForgotPin;
 
   const XemaPinView({
@@ -31,6 +33,7 @@ class XemaPinView extends StatefulWidget {
     this.showDigitsInDots = true,
     required this.onBack,
     required this.onPinSuccess,
+    this.submitTransaction,
     this.onForgotPin,
   });
 
@@ -112,6 +115,14 @@ class _XemaPinViewState extends State<XemaPinView> {
     String? error;
     var wrongPin = false;
     try {
+      final submit = widget.submitTransaction;
+      if (submit != null) {
+        await submit(pin);
+        if (!mounted) return;
+        WalletService.unblockPin();
+        widget.onPinSuccess(pin);
+        return;
+      }
       final useServer =
           FirebaseService.currentUser != null || ApiService.authToken != null;
       final valid = useServer
@@ -316,7 +327,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                             Align(
                               alignment: Alignment.centerLeft,
                               child: InkWell(
-                                onTap: widget.onBack,
+                                onTap: _isSubmitting ? null : widget.onBack,
                                 borderRadius: BorderRadius.circular(24),
                                 child: AppIcons.buildImageOrIcon(
                                   AppIcons.icBackCircle,
