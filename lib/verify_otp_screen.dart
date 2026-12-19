@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'face_verification_screen.dart';
@@ -22,11 +23,55 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
       List.generate(6, (index) => FocusNode());
   int _remainingSeconds = 60;
   Timer? _countdownTimer;
+  bool _isKeyboardOpen = false;
+  int _activeOtpIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    for (int i = 0; i < _otpFocusNodes.length; i++) {
+      _otpFocusNodes[i].addListener(() {
+        if (_otpFocusNodes[i].hasFocus && mounted) {
+          setState(() {
+            _activeOtpIndex = i;
+            _isKeyboardOpen = true;
+          });
+        }
+      });
+    }
     _startTimer();
+  }
+
+  void _onKeyPress(String digit) {
+    final idx = _activeOtpIndex.clamp(0, 5);
+    setState(() {
+      _otpControllers[idx].value = TextEditingValue(
+        text: digit,
+        selection: const TextSelection.collapsed(offset: 1),
+      );
+      if (idx < 5) {
+        _activeOtpIndex = idx + 1;
+        _otpFocusNodes[_activeOtpIndex].requestFocus();
+      }
+    });
+  }
+
+  void _onDelete() {
+    final idx = _activeOtpIndex.clamp(0, 5);
+    setState(() {
+      if (_otpControllers[idx].text.isNotEmpty) {
+        _otpControllers[idx].clear();
+      } else if (idx > 0) {
+        _activeOtpIndex = idx - 1;
+        _otpControllers[_activeOtpIndex].clear();
+        _otpFocusNodes[_activeOtpIndex].requestFocus();
+      }
+    });
+  }
+
+  void _onCloseKeyboard() {
+    FocusScope.of(context).unfocus();
+    setState(() => _isKeyboardOpen = false);
   }
 
   void _startTimer() {
@@ -86,6 +131,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       body: SizedBox(
         width: size.width,
         height: size.height,
@@ -99,8 +145,20 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // =========================================================================
-                // 1. HEADER: TOMBOL KEMBALI (<) DAN JUDUL "Verify OTP"
+                Positioned.fill(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    transform: Matrix4.translationValues(
+                      0,
+                      _isKeyboardOpen ? -130 : 0,
+                      0,
+                    ),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // =========================================================================
+                        // 1. HEADER: TOMBOL KEMBALI (<) DAN JUDUL "Verify OTP"
                 // Posisi persis disamakan dengan Forget Password: top=57, left=10
                 // =========================================================================
                 Positioned(
@@ -210,8 +268,18 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                             controller: _otpControllers[index],
                             focusNode: _otpFocusNodes[index],
                             keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(1),
+                            ],
                             textAlign: TextAlign.center,
                             maxLength: 1,
+                            onTap: () {
+                              setState(() {
+                                _activeOtpIndex = index;
+                                _isKeyboardOpen = true;
+                              });
+                            },
                             style: pochaevskFont(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -224,9 +292,11 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                             ),
                             onChanged: (value) {
                               if (value.isNotEmpty && index < 5) {
-                                _otpFocusNodes[index + 1].requestFocus();
+                                _activeOtpIndex = index + 1;
+                                _otpFocusNodes[_activeOtpIndex].requestFocus();
                               } else if (value.isEmpty && index > 0) {
-                                _otpFocusNodes[index - 1].requestFocus();
+                                _activeOtpIndex = index - 1;
+                                _otpFocusNodes[_activeOtpIndex].requestFocus();
                               }
                             },
                           ),
@@ -318,6 +388,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
                         onTap: () async {
+                          _onCloseKeyboard();
                           final otpCode = _otpControllers.map((c) => c.text.trim()).join();
                           if (_remainingSeconds <= 0) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -389,11 +460,148 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                     ),
                   ),
                 ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_isKeyboardOpen)
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF8F5FA),
+                        borderRadius:
+                            BorderRadius.vertical(top: Radius.circular(24)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color(0x29000000),
+                            blurRadius: 12,
+                            offset: Offset(0, -3),
+                          ),
+                        ],
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 10,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Masukkan Kode OTP',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: textDarkPurple,
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: _onCloseKeyboard,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFCA31FF),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    'Selesai',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          _buildKeyboardGrid(),
+                          const SizedBox(height: 6),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildKeyboardGrid() {
+    final List<String> keys = [
+      '1', '2', '3',
+      '4', '5', '6',
+      '7', '8', '9',
+      '', '0', 'delete',
+    ];
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        childAspectRatio: 2.4,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 6,
+      ),
+      itemCount: keys.length,
+      itemBuilder: (context, index) {
+        final keyVal = keys[index];
+        if (keyVal.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        if (keyVal == 'delete') {
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            elevation: 2,
+            shadowColor: const Color(0x1A000000),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: _onDelete,
+              child: const Center(
+                child: Icon(
+                  Icons.backspace_outlined,
+                  size: 20,
+                  color: Color(0xFF1E1E1E),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          elevation: 2,
+          shadowColor: const Color(0x1A000000),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _onKeyPress(keyVal),
+            child: Center(
+              child: Text(
+                keyVal,
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF1E1E1E),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
