@@ -41,6 +41,7 @@ Route::middleware(['auth:sanctum', RequireCompletedFirebaseProfile::class])->gro
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::post('/transactions', [TransactionController::class, 'store']);
     Route::get('/transactions/{transaction}/status', [TransactionController::class, 'showStatus']);
+    Route::post('/transactions/{transaction}/confirm-withdrawal', [TransactionController::class, 'confirmWithdrawal']);
 
     Route::get('/shipments', [ShipmentController::class, 'index']);
     Route::post('/shipments', [ShipmentController::class, 'store']);

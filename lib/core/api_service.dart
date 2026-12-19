@@ -419,12 +419,58 @@ class ApiService {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final tx = decoded['transaction'] as Map<String, dynamic>?;
-        return tx?['status']?.toString().toLowerCase();
+        final wallet = decoded['wallet'] as Map<String, dynamic>?;
+        final status = tx?['status']?.toString().toLowerCase();
+        if (status == 'success' && wallet != null) {
+          _applyWalletSnapshot(wallet);
+          await fetchTransactions();
+          await fetchNotifications();
+        }
+        return status;
       }
     } catch (e) {
       debugPrint('ApiService fetchTransactionStatus error: $e');
     }
     return null;
+  }
+
+  static Future<({Map<String, dynamic>? transaction, String? error})>
+      confirmCashWithdrawal(int transactionId) async {
+    if (authToken == null) {
+      return (transaction: null, error: 'Silakan login kembali.');
+    }
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/transactions/$transactionId/confirm-withdrawal'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 10));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        final wallet = data['wallet'] as Map<String, dynamic>?;
+        if (wallet != null) {
+          _applyWalletSnapshot(wallet);
+        }
+        await fetchTransactions();
+        await fetchNotifications();
+        return (
+          transaction: data['transaction'] as Map<String, dynamic>?,
+          error: null,
+        );
+      }
+      return (
+        transaction: null,
+        error: data['message']?.toString() ?? 'Gagal mengonfirmasi penarikan.',
+      );
+    } catch (e) {
+      debugPrint('ApiService confirmCashWithdrawal: $e');
+      return (
+        transaction: null,
+        error: 'Gagal terhubung ke server untuk konfirmasi.',
+      );
+    }
   }
 
   /// Mengambil tarif ongkos kirim ekspedisi dari Laravel REST API.

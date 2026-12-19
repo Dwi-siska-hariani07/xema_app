@@ -93,7 +93,7 @@ class CashWithdrawalApiTest extends TestCase
         return $user;
     }
 
-    public function test_cash_withdrawal_requires_valid_pin_and_deducts_balance_with_code(): void
+    public function test_cash_withdrawal_creates_pending_token_then_settles_on_confirmation(): void
     {
         $user = $this->createAuthenticatedUser(500000);
         $requestId = (string) Str::uuid();
@@ -111,16 +111,17 @@ class CashWithdrawalApiTest extends TestCase
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('transaction.type', 'tarik_tunai')
             ->assertJsonPath('transaction.provider', 'Indomaret')
+            ->assertJsonPath('transaction.status', 'pending')
             ->assertJsonPath('transaction.admin_fee', 5000)
             ->assertJsonPath('transaction.total_amount', 205000)
-            ->assertJsonPath('wallet.balance', 295000);
+            ->assertJsonPath('wallet.balance', 500000);
 
         $tx = Transaction::where('user_id', $user->id)->firstOrFail();
         $this->assertStringStartsWith('XM', (string) $tx->target_number);
         $this->assertSame('outlet', $tx->metadata['channel_type']);
         $this->assertSame(60, $tx->metadata['expires_in_minutes']);
 
-        // Idempotent retry must not double-deduct
+        // Idempotent retry must not create a second pending transaction
         $retry = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
             'type' => 'tarik_tunai',
             'provider' => 'Indomaret',
@@ -131,6 +132,14 @@ class CashWithdrawalApiTest extends TestCase
         ]);
 
         $retry->assertStatus(200)
+            ->assertJsonPath('transaction.id', $tx->id);
+
+        // Confirm withdrawal (third-party / demo confirmation) settles and deducts balance
+        $confirm = $this->actingAs($user, 'sanctum')
+            ->postJson("/api/transactions/{$tx->id}/confirm-withdrawal");
+
+        $confirm->assertStatus(200)
+            ->assertJsonPath('transaction.status', 'success')
             ->assertJsonPath('wallet.balance', 295000);
     }
 
@@ -140,7 +149,7 @@ class CashWithdrawalApiTest extends TestCase
 
         $wrongPin = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
             'type' => 'tarik_tunai',
-            'provider' => 'Bank BCA',
+            'provider' => 'Bank BSI',
             'amount' => 100000,
             'quoted_admin_fee' => 3000,
             'request_id' => (string) Str::uuid(),
@@ -150,7 +159,7 @@ class CashWithdrawalApiTest extends TestCase
 
         $insufficient = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
             'type' => 'tarik_tunai',
-            'provider' => 'Bank BCA',
+            'provider' => 'Bank BSI',
             'amount' => 100000,
             'quoted_admin_fee' => 3000,
             'request_id' => (string) Str::uuid(),
