@@ -113,43 +113,6 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     }
   }
 
-  Future<void> _simulateThirdPartyConfirmation() async {
-    if (_isSubmitting) return;
-    if (_transactionId != null && ApiService.authToken != null) {
-      setState(() => _isSubmitting = true);
-      final result = await ApiService.confirmCashWithdrawal(_transactionId!);
-      if (!mounted) return;
-      setState(() => _isSubmitting = false);
-      if (result.error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.error!),
-            backgroundColor: const Color(0xFFC62828),
-          ),
-        );
-        return;
-      }
-      _pollingTimer?.cancel();
-      setState(() {
-        _currentStep = 5;
-      });
-      return;
-    }
-
-    WalletService.withdrawCash(
-      method: _selectedMethod,
-      amount: _selectedAmount,
-      adminFee: _adminFee,
-      date: _txDate,
-      targetNumber: _withdrawalCode,
-      syncToApi: false,
-    );
-    _pollingTimer?.cancel();
-    setState(() {
-      _currentStep = 5;
-    });
-  }
-
   void _generateTransactionDetails() {
     final now = DateTime.now();
     final months = [
@@ -1176,41 +1139,27 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                       SizedBox(width: 8 * scale),
                       Flexible(
                         child: Text(
-                          'Menunggu konfirmasi otomatis dari Web Admin / Pihak Ketiga...',
+                          isAtm
+                              ? 'Menunggu penarikan di ATM BCA...'
+                              : 'Menunggu penarikan di kasir $_selectedMethod...',
                           style: GoogleFonts.poppins(
-                            fontSize: 11.5 * scale,
+                            fontSize: 12 * scale,
                             color: const Color(0xFF666666),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(height: 18 * scale),
-                  if (_transactionId != null)
-                    OutlinedButton(
-                      onPressed: _isCheckingStatus
-                          ? null
-                          : () => _checkPendingWithdrawalStatus(),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFFCA31FF)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14 * scale),
-                        ),
-                        padding: EdgeInsets.symmetric(vertical: 13 * scale),
-                      ),
-                      child: Text(
-                        _isCheckingStatus
-                            ? 'Memeriksa Status...'
-                            : 'Cek Status Penarikan',
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF52086B),
-                        ),
-                      ),
-                    ),
-                  SizedBox(height: 10 * scale),
+                  SizedBox(height: 22 * scale),
                   ElevatedButton(
-                    onPressed: _isSubmitting ? null : _simulateThirdPartyConfirmation,
+                    onPressed: () {
+                      _pollingTimer?.cancel();
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(builder: (_) => const BerandaScreen()),
+                        (route) => false,
+                      );
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFCA31FF),
                       foregroundColor: Colors.white,
@@ -1220,9 +1169,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                       padding: EdgeInsets.symmetric(vertical: 14 * scale),
                     ),
                     child: Text(
-                      _isSubmitting
-                          ? 'Memproses Konfirmasi...'
-                          : 'Simulasi Kasir/ATM Konfirmasi',
+                      'Kembali ke Beranda',
                       style: GoogleFonts.poppins(
                         fontWeight: FontWeight.bold,
                       ),
