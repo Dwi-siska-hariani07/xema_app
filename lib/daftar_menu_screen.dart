@@ -9,7 +9,6 @@ import 'ewallet_dana_input_screen.dart';
 import 'ewallet_screen.dart';
 import 'tarik_tunai_screen.dart';
 import 'beranda_screen.dart';
-import 'ekspedisi_screen.dart';
 
 class DaftarMenuScreen extends StatelessWidget {
   const DaftarMenuScreen({super.key});
@@ -18,9 +17,11 @@ class DaftarMenuScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final scale = screenWidth / 373.0;
-    
-    // Tinggi Header Ungu Presisi Figma (rasio 120 / 577)
-    final headerHeight = screenWidth * (120.0 / 577.0);
+    final statusBarHeight = MediaQuery.of(context).padding.top;
+
+    // Tinggi Header Ungu Presisi Figma (rasio 120 / 577) + tinggi status bar
+    final contentHeaderHeight = screenWidth * (120.0 / 577.0);
+    final headerHeight = contentHeaderHeight + statusBarHeight;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -29,13 +30,19 @@ class DaftarMenuScreen extends StatelessWidget {
         child: Column(
           children: [
             // ==================== 1. HEADER UNGU ASLI FIGMA ====================
-            SizedBox(
+            Container(
               width: screenWidth,
               height: headerHeight,
+              color: const Color(0xFFCA31FF),
               child: Stack(
                 children: [
                   // Latar Belakang Header Asli Figma (Motif Bubble + Logo XEMA)
-                  Positioned.fill(
+                  // Diposisikan di bawah statusBarHeight agar rasio logo XEMA tetap 1:1
+                  Positioned(
+                    top: statusBarHeight,
+                    left: 0,
+                    right: 0,
+                    height: contentHeaderHeight,
                     child: Image.asset(
                       'assets/images/figma_daftar_menu_header_clean_bg.png',
                       fit: BoxFit.fill,
@@ -43,10 +50,10 @@ class DaftarMenuScreen extends StatelessWidget {
                   ),
 
                   // ==================== TOMBOL KEMBALI (BACK ARROW) ====================
-                  // Area sentuh luas & presisi di pojok kiri atas
+                  // Area sentuh luas & berada di bawah status bar agar mudah diklik
                   Positioned(
-                    left: 2 * scale,
-                    top: (headerHeight / 2) - (32 * scale),
+                    left: 4 * scale,
+                    top: statusBarHeight + (contentHeaderHeight / 2) - (32 * scale),
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
@@ -414,77 +421,6 @@ class DaftarMenuScreen extends StatelessWidget {
                         ),
                       );
                     },
-                  ),
-                ),
-              ),
-            ),
-
-            // ==================== 3. KARTU EKSPEDISI, MAPS & MIDTRANS ====================
-            Padding(
-              padding: EdgeInsets.fromLTRB(20 * scale, 16 * scale, 20 * scale, 0),
-              child: Material(
-                color: const Color(0xFFF9F0FD),
-                borderRadius: BorderRadius.circular(18 * scale),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18 * scale),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const EkspedisiScreen()),
-                  ),
-                  child: Container(
-                    padding: EdgeInsets.all(16 * scale),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18 * scale),
-                      border: Border.all(
-                        color: const Color(0xFFD373FC),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44 * scale,
-                          height: 44 * scale,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFCA31FF),
-                            borderRadius: BorderRadius.circular(12 * scale),
-                          ),
-                          child: const Icon(
-                            Icons.local_shipping_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(width: 14 * scale),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Ekspedisi & Peta Lokasi',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF52086B),
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Cek ongkir JNE/TIKI/POS & pin titik alamat di Maps',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF666666),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 16,
-                          color: Color(0xFF52086B),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),

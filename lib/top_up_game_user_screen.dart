@@ -108,6 +108,14 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
     });
   }
 
+  bool get _isAccountReady =>
+      GameCatalog.validateAccount(
+        game: _resolvedGame,
+        primaryId: _primaryCtrl.text.trim(),
+        zoneId: _secondaryCtrl.text.trim(),
+      ) ==
+      null;
+
   void _onLanjutkan() {
     final game = _resolvedGame;
     final primary = _primaryCtrl.text.trim();
@@ -954,7 +962,9 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                 key: const ValueKey('game_continue_btn'),
                                 onPressed: _onLanjutkan,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFCA31FF),
+                                  backgroundColor: _isAccountReady
+                                      ? const Color(0xFFCA31FF)
+                                      : const Color(0xFFD4D4D4),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(20),
                                   ),
@@ -966,7 +976,9 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                    color: _isAccountReady
+                                        ? Colors.white
+                                        : const Color(0xFF7A7A7A),
                                   ),
                                 ),
                               ),

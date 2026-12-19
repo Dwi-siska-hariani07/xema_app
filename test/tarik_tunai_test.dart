@@ -45,30 +45,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Step 0: Pilih Metode
+    // Step 0: Pilih Metode (Hanya ATM BCA, Indomaret, Alfamart / Alfamidi)
     expect(find.text('VIA ATM'), findsOneWidget);
-    expect(find.text('Bank BCA'), findsOneWidget);
-    expect(find.text('ATMi'), findsOneWidget);
+    expect(find.text('ATM BCA'), findsOneWidget);
+    expect(find.text('Bank BSI'), findsNothing);
+    expect(find.text('ATMi'), findsNothing);
     expect(find.text('VIA kasir outlet'), findsOneWidget);
     expect(find.text('Indomaret'), findsOneWidget);
-    expect(find.text('Alfamart'), findsOneWidget);
+    expect(find.text('Alfamart / Alfamidi'), findsOneWidget);
 
-    // Tap 'Bank BCA'
-    await tester.tap(find.text('Bank BCA'));
+    // Tap 'ATM BCA'
+    await tester.tap(find.text('ATM BCA'));
     await tester.pumpAndSettle();
 
-    // Step 1: Nominal Selection
+    // Step 1: Nominal Selection (ATM BCA: 100k - 600k, Gratis admin 20x)
     expect(find.text('Sumber saldo'), findsOneWidget);
     expect(find.text('200.000'), findsOneWidget);
-    expect(find.text('Rp205.000'), findsOneWidget);
+    expect(find.text('600.000'), findsOneWidget);
+    expect(find.text('Rp 200.000'), findsOneWidget);
 
     // Tap nominal '200.000'
     await tester.tap(find.text('200.000'));
     await tester.pumpAndSettle();
 
     // Step 2: Konfirmasi Tarik Tunai
-    expect(find.text('Total Pembayaran'), findsOneWidget);
-    expect(find.text('Rp 205.000'), findsOneWidget);
+    expect(find.text('Total Penarikan'), findsOneWidget);
+    expect(find.text('Rp 200.000'), findsOneWidget);
     expect(find.text('Konfirmasi'), findsOneWidget);
 
     // Tap Konfirmasi
@@ -85,16 +87,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    // Wait for the delay transition to step 4
-    await tester.pumpAndSettle(const Duration(milliseconds: 500));
-
-    // Step 4: Bukti Transaksi
-    expect(find.text('SUKSES!'), findsOneWidget);
-    expect(find.text('TOTAL'), findsOneWidget);
-    expect(find.text('Rp 205.000'), findsOneWidget);
-    expect(find.text('OK'), findsOneWidget);
-
-    // Verifikasi saldo berkurang
-    expect(WalletService.saldo, 76360000.0);
+    // Wait for transition to Step 4: Layar Kode Token (Pending)
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Menunggu Penarikan'), findsOneWidget);
+    expect(find.text('Kode Token ATM BCA'), findsOneWidget);
+    expect(find.text('Kembali ke Beranda'), findsOneWidget);
+    expect(find.text('Cek Status Penarikan'), findsNothing);
+    expect(find.text('Simulasi Kasir/ATM Konfirmasi'), findsNothing);
+    // Saldo belum terpotong sebelum konfirmasi pihak ketiga
+    expect(WalletService.saldo, 76565000.0);
   });
 }

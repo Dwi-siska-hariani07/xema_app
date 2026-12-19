@@ -72,7 +72,10 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(PulsaCatalogScreen), findsOneWidget);
-    expect(find.text('Instan'), findsWidgets);
+    expect(find.text('+1.000'), findsWidgets);
+    expect(find.text('+2.500'), findsWidgets);
+    expect(find.text('+5.000'), findsWidgets);
+    expect(find.text('+10.000'), findsWidgets);
     expect(find.text('3 hari'), findsNothing);
 
     // 7. Di PulsaCatalogScreen: Kotak abu-abu nomor HP bisa diklik & diedit

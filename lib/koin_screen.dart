@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'core/wallet_service.dart';
 
 class KoinScreen extends StatefulWidget {
@@ -12,6 +14,13 @@ class KoinScreen extends StatefulWidget {
 class _KoinScreenState extends State<KoinScreen> {
   String _selectedPoin = '100.000';
   String _cashReward = 'Rp 10.000';
+  bool _isRedeeming = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ApiService.fetchWallet());
+  }
 
   final List<Map<String, String>> _redeemOptions = [
     {'poin': '100.000', 'cash': 'Rp 10.000'},
@@ -19,6 +28,69 @@ class _KoinScreenState extends State<KoinScreen> {
     {'poin': '500.000', 'cash': 'Rp 50.000'},
     {'poin': '1.000.000', 'cash': 'Rp 100.000'},
   ];
+
+  Future<void> _onClaimPressed() async {
+    final costPts =
+        int.tryParse(_selectedPoin.replaceAll(RegExp(r'[^0-9]'), '')) ?? 100000;
+    final rewardRp =
+        int.tryParse(_cashReward.replaceAll(RegExp(r'[^0-9]'), '')) ?? 10000;
+
+    setState(() => _isRedeeming = true);
+    final result = await WalletService.redeemPointsWithBackend(
+      pointsCost: costPts,
+      cashReward: rewardRp,
+    );
+    if (!mounted) return;
+    setState(() => _isRedeeming = false);
+
+    if (!result.ok) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: const Color(0xFFC62828),
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: Text(
+            'Klaim Berhasil!',
+            style: GoogleFonts.robotoSlab(
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF52086B),
+            ),
+          ),
+          content: Text(
+            'Penukaran $_selectedPoin POIN berhasil! Saldo $_cashReward sudah ditambahkan ke Xema Wallet.',
+            style: GoogleFonts.poppins(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.pop(context);
+              },
+              child: Text(
+                'OK',
+                style: GoogleFonts.robotoSlab(
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFFCA31FF),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,41 +156,95 @@ class _KoinScreenState extends State<KoinScreen> {
                 child: Column(
                   children: [
                     // ========================================================
-                    // 2. KARTU TOTAL POIN (GAMBAR KEDUA FIGMA 100% PERSIS)
+                    // 2. KARTU TOTAL POIN DINAMIS (OTOMATIS DARI DATABASE)
                     // ========================================================
-                    Image.asset(
-                      'assets/images/koin_total_card.png',
-                      width: double.infinity,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 8),
                     ValueListenableBuilder<int>(
                       valueListenable: WalletService.pointsNotifier,
                       builder: (context, pts, _) {
                         return Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF6E7FF),
-                            borderRadius: BorderRadius.circular(14),
+                            color: const Color(0xFFE9CAF7),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: const Color(0xFFCA31FF),
+                              width: 1.4,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x40772096),
+                                blurRadius: 10,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'Poin Aktif Kamu:',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF52086B),
+                              Image.asset(
+                                'assets/images/coin_stack_hd.png',
+                                width: 86,
+                                height: 102,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.monetization_on,
+                                  color: Color(0xFFE5A93C),
+                                  size: 64,
                                 ),
                               ),
-                              Text(
-                                '${WalletService.formatRupiah(pts)} POIN',
-                                style: GoogleFonts.robotoSlab(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFFCA31FF),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Total Poin',
+                                      style: GoogleFonts.robotoSlab(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF42045C),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              WalletService.formatRupiah(pts),
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.black,
+                                                height: 1.1,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              WalletService
+                                                  .formatPointsAsRupiah(pts),
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.bold,
+                                                color: const Color(0xFF42045C),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -178,29 +304,33 @@ class _KoinScreenState extends State<KoinScreen> {
                               const SizedBox(width: 12),
 
                               // Angka Poin & Nilai Tukar (Poppins)
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    opt['poin']!,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      opt['poin']!,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    opt['cash']!,
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF52086B),
+                                    Text(
+                                      opt['cash']!,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF52086B),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
 
-                              const Spacer(),
+                              const SizedBox(width: 8),
 
                               // Tulisan "POIN" (Roboto Slab)
                               Text(
@@ -224,7 +354,10 @@ class _KoinScreenState extends State<KoinScreen> {
                     // ========================================================
                     Container(
                       width: double.infinity,
-                      constraints: const BoxConstraints(maxWidth: 380),
+                      constraints: const BoxConstraints(
+                        maxWidth: 380,
+                        minHeight: 110,
+                      ),
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -269,76 +402,25 @@ class _KoinScreenState extends State<KoinScreen> {
                                 color: Colors.transparent,
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(20),
-                                  onTap: () {
-                                    final costPts = int.tryParse(
-                                            _selectedPoin.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                                        100000;
-                                    final rewardRp = int.tryParse(
-                                            _cashReward.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                                        10000;
-                                    final ok = WalletService.redeemPoints(
-                                      pointsCost: costPts,
-                                      cashReward: rewardRp,
-                                    );
-                                    if (!ok) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Poin kamu belum mencukupi (${WalletService.formatRupiah(WalletService.pointsNotifier.value)} POIN, butuh $_selectedPoin POIN).',
-                                          ),
-                                          backgroundColor: const Color(0xFFC62828),
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    showDialog(
-                                      context: context,
-                                      builder: (context) {
-                                        return AlertDialog(
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(22),
-                                          ),
-                                          title: Text(
-                                            'Klaim Berhasil!',
-                                            style: GoogleFonts.robotoSlab(
-                                              fontWeight: FontWeight.bold,
-                                              color: const Color(0xFF52086B),
-                                            ),
-                                          ),
-                                          content: Text(
-                                            'Penukaran $_selectedPoin POIN berhasil! Saldo $_cashReward sudah ditambahkan ke Xema Wallet.',
-                                            style: GoogleFonts.poppins(fontSize: 14),
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () {
-                                                // Tutup dialog
-                                                Navigator.pop(context);
-                                                // Kembali ke halaman Beranda
-                                                Navigator.pop(context);
-                                              },
-                                              child: Text(
-                                                'OK',
-                                                style: GoogleFonts.robotoSlab(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: const Color(0xFFCA31FF),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      },
-                                    );
-                                  },
+                                  onTap: _isRedeeming ? null : _onClaimPressed,
                                   child: Center(
-                                    child: Text(
-                                      'KLAIM',
-                                      style: GoogleFonts.robotoSlab(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
+                                    child: _isRedeeming
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.black,
+                                            ),
+                                          )
+                                        : Text(
+                                            'KLAIM',
+                                            style: GoogleFonts.robotoSlab(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.black,
+                                            ),
+                                          ),
                                   ),
                                 ),
                               ),

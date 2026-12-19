@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_pin_view.dart';
 import 'beranda_screen.dart';
@@ -18,35 +21,96 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   // 1: Pilih Nominal
   // 2: Konfirmasi Tarik Tunai
   // 3: Konfirmasi PIN
-  // 4: Bukti Transaksi Sukses
+  // 4: Layar Kode Token (Menunggu Penarikan / Pending)
+  // 5: Bukti Transaksi Sukses
   int _currentStep = 0;
 
-  String _selectedMethod = 'Bank BCA';
+  String _selectedMethod = 'ATM BCA';
   String _selectedMethodLogo = 'assets/images/logo_bca.png';
 
   double _selectedAmount = 200000;
-  double _adminFee = 5000;
+  double _adminFee = 0;
+  int _remainingFreeQuota = 20;
   int? _hoveredNominalIndex;
   int? _pressedNominalIndex;
 
   // Transaksi Data
   late String _txDate;
   late String _txId;
-  late String _orderId;
+  int? _transactionId;
+  String _withdrawalCode = '';
+  int _expiresInMinutes = 15;
+  String? _requestId;
+  bool _isSubmitting = false;
+  bool _isCheckingStatus = false;
+  Timer? _pollingTimer;
 
-  final List<Map<String, dynamic>> _nominalList = [
-    {'amount': 100000.0, 'display': '100.000', 'sub': 'Rp103.000', 'fee': 3000.0},
-    {'amount': 200000.0, 'display': '200.000', 'sub': 'Rp205.000', 'fee': 5000.0},
-    {'amount': 500000.0, 'display': '500.000', 'sub': 'Rp 507.000', 'fee': 7000.0},
-    {'amount': 1000000.0, 'display': '1.000.000', 'sub': 'Rp1.010.000', 'fee': 10000.0},
-    {'amount': 5000000.0, 'display': '5.000.000', 'sub': 'Rp5.020.000', 'fee': 20000.0},
-    {'amount': 10000000.0, 'display': '10.000.000', 'sub': 'Rp10.100.000', 'fee': 100000.0},
-  ];
+  List<double> get _currentNominals => _selectedMethod == 'ATM BCA'
+      ? const [100000, 200000, 300000, 400000, 500000, 600000]
+      : const [50000, 100000, 150000, 200000, 250000, 300000];
 
   @override
   void initState() {
     super.initState();
     _generateTransactionDetails();
+    _loadWithdrawalRules();
+  }
+
+  Future<void> _loadWithdrawalRules() async {
+    final rules = await ApiService.fetchCashWithdrawalRules();
+    if (!mounted || rules == null) return;
+    setState(() {
+      _remainingFreeQuota = rules['remaining_free_quota'] ?? 20;
+      _adminFee = (rules['current_admin_fee'] ?? 0).toDouble();
+    });
+  }
+
+  @override
+  void dispose() {
+    _pollingTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startStatusPolling() {
+    _pollingTimer?.cancel();
+    if (_transactionId == null || ApiService.authToken == null) return;
+    _pollingTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      _checkPendingWithdrawalStatus(silent: true);
+    });
+  }
+
+  Future<void> _checkPendingWithdrawalStatus({bool silent = false}) async {
+    if (_transactionId == null || _isCheckingStatus || _currentStep != 4) {
+      return;
+    }
+    if (!silent) {
+      setState(() => _isCheckingStatus = true);
+    }
+    final status = await ApiService.fetchTransactionStatus(_transactionId!);
+    if (!mounted || _currentStep != 4) return;
+    if (!silent) {
+      setState(() => _isCheckingStatus = false);
+    }
+    if (status == 'success') {
+      _pollingTimer?.cancel();
+      setState(() {
+        _currentStep = 5;
+      });
+    } else if (status == 'failed') {
+      _pollingTimer?.cancel();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Penarikan gagal atau saldo tidak mencukupi.'),
+          backgroundColor: Color(0xFFC62828),
+        ),
+      );
+    } else if (!silent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Menunggu konfirmasi dari kasir / ATM / Web Admin.'),
+        ),
+      );
+    }
   }
 
   void _generateTransactionDetails() {
@@ -60,13 +124,42 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
     _txDate = '${now.day} $monthName ${now.year} $timeStr WIB';
     final random = Random();
-    _txId =
-        'A22026${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}${random.nextInt(899999) + 100000}V';
-    _orderId =
-        'MLBEXIA${random.nextInt(899) + 100}FD${random.nextInt(899) + 100}C';
+    final shortHex = List.generate(
+      8,
+      (_) => random.nextInt(16).toRadixString(16).toUpperCase(),
+    ).join();
+    _txId = 'XM-TT-$shortHex';
+    _withdrawalCode = _generateLocalWithdrawalCode(_selectedMethod);
+    _expiresInMinutes =
+        (_selectedMethod == 'Indomaret' || _selectedMethod.contains('Alfamart'))
+            ? 60
+            : 15;
+  }
+
+  String _generateLocalWithdrawalCode(String method) {
+    final random = Random();
+    final digits = (random.nextInt(900000) + 100000).toString();
+    final isOutlet = method == 'Indomaret' || method.contains('Alfamart');
+    return isOutlet ? 'XM$digits' : digits;
+  }
+
+  String _newWithdrawalRequestId() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex =
+        bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
   void _handleBack() {
+    if (_currentStep == 4) {
+      _pollingTimer?.cancel();
+      Navigator.pop(context);
+      return;
+    }
     if (_currentStep > 0 && _currentStep < 4) {
       setState(() {
         _currentStep--;
@@ -82,6 +175,9 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
       return _buildPinScreen();
     }
     if (_currentStep == 4) {
+      return _buildTokenWaitingScreen();
+    }
+    if (_currentStep == 5) {
       return _buildBuktiTransaksiScreen();
     }
 
@@ -189,28 +285,16 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // VIA ATM
+        // VIA ATM (Hanya ATM BCA)
         _buildSectionHeader('VIA ATM', scale),
         _buildMethodItem(
-          name: 'Bank BCA',
+          name: 'ATM BCA',
           logoPath: 'assets/images/logo_bca.png',
           scale: scale,
           onTap: () {
             setState(() {
-              _selectedMethod = 'Bank BCA';
+              _selectedMethod = 'ATM BCA';
               _selectedMethodLogo = 'assets/images/logo_bca.png';
-              _currentStep = 1;
-            });
-          },
-        ),
-        _buildMethodItem(
-          name: 'ATMi',
-          logoPath: 'assets/images/logo_atmi.png',
-          scale: scale,
-          onTap: () {
-            setState(() {
-              _selectedMethod = 'ATMi';
-              _selectedMethodLogo = 'assets/images/logo_atmi.png';
               _currentStep = 1;
             });
           },
@@ -231,12 +315,12 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
           },
         ),
         _buildMethodItem(
-          name: 'Alfamart',
+          name: 'Alfamart / Alfamidi',
           logoPath: 'assets/images/logo_alfamart.png',
           scale: scale,
           onTap: () {
             setState(() {
-              _selectedMethod = 'Alfamart';
+              _selectedMethod = 'Alfamart / Alfamidi';
               _selectedMethodLogo = 'assets/images/logo_alfamart.png';
               _currentStep = 1;
             });
@@ -317,12 +401,14 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
               ),
             ),
             SizedBox(width: 18 * scale),
-            Text(
-              name,
-              style: GoogleFonts.robotoSlab(
-                fontSize: 15.5 * scale,
-                fontWeight: FontWeight.w600,
-                color: Colors.black,
+            Expanded(
+              child: Text(
+                name,
+                style: GoogleFonts.robotoSlab(
+                  fontSize: 15.5 * scale,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black,
+                ),
               ),
             ),
           ],
@@ -357,7 +443,30 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
           SizedBox(height: 10 * scale),
           _buildSaldoAndaPill(scale),
 
-          SizedBox(height: 28 * scale),
+          SizedBox(height: 16 * scale),
+
+          // Info Kuota Gratis Admin 20x
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 14 * scale, vertical: 9 * scale),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF5FD),
+              borderRadius: BorderRadius.circular(12 * scale),
+              border: Border.all(color: const Color(0xFFE6CCF2)),
+            ),
+            child: Text(
+              _remainingFreeQuota > 0
+                  ? 'Gratis biaya admin ($_remainingFreeQuota/20x bulan ini). Setelahnya Rp 4.000.'
+                  : 'Kuota gratis 20x bulan ini habis. Biaya admin Rp 4.000 per penarikan.',
+              style: GoogleFonts.poppins(
+                fontSize: 11.5 * scale,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFF52086B),
+              ),
+            ),
+          ),
+
+          SizedBox(height: 18 * scale),
 
           // Grid 6 Nominal Cards
           _buildNominalGrid(scale),
@@ -484,12 +593,13 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   }
 
   Widget _buildNominalGrid(double scale) {
+    final nominals = _currentNominals;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 10 * scale),
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: _nominalList.length,
+        itemCount: nominals.length,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
           mainAxisSpacing: 24 * scale,
@@ -497,11 +607,10 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
           childAspectRatio: 153.0 / 102.0,
         ),
         itemBuilder: (context, index) {
-          final item = _nominalList[index];
-          final amount = item['amount'] as double;
-          final display = item['display'] as String;
-          final sub = item['sub'] as String;
-          final fee = item['fee'] as double;
+          final amount = nominals[index];
+          final display = WalletService.formatRupiah(amount);
+          final fee = _remainingFreeQuota > 0 ? 0.0 : 4000.0;
+          final sub = 'Rp ${WalletService.formatRupiah(amount + fee)}';
           final isHighlighted =
               (_hoveredNominalIndex == index || _pressedNominalIndex == index);
 
@@ -714,7 +823,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Total Pembayaran',
+                            'Total Penarikan',
                             style: GoogleFonts.robotoSlab(
                               fontSize: 24 * scale,
                               fontWeight: FontWeight.w700,
@@ -752,6 +861,14 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                               );
                               return;
                             }
+                            _requestId = _newWithdrawalRequestId();
+                            _withdrawalCode =
+                                _generateLocalWithdrawalCode(_selectedMethod);
+                            _expiresInMinutes =
+                                (_selectedMethod == 'Indomaret' ||
+                                        _selectedMethod.contains('Alfamart'))
+                                    ? 60
+                                    : 15;
                             setState(() {
                               _currentStep = 3; // Ke PIN
                             });
@@ -793,24 +910,277 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   }
 
   Widget _buildPinScreen() {
-    return XemaPinView(
-      showDigitsInDots: false,
-      onBack: () {
-        setState(() {
-          _currentStep = 2;
-        });
-      },
-      onPinSuccess: (_) {
-        WalletService.withdrawCash(
-          method: _selectedMethod,
-          amount: _selectedAmount,
-          adminFee: _adminFee,
-          date: _txDate,
-        );
-        setState(() {
-          _currentStep = 4;
-        });
-      },
+    return Stack(
+      children: [
+        XemaPinView(
+          showDigitsInDots: false,
+          onBack: () {
+            if (_isSubmitting) return;
+            setState(() {
+              _currentStep = 2;
+            });
+          },
+          onPinSuccess: (pin) async {
+            if (_isSubmitting) return;
+            if (ApiService.authToken != null) {
+              setState(() => _isSubmitting = true);
+              final requestId = _requestId ?? _newWithdrawalRequestId();
+              _requestId = requestId;
+              final result = await ApiService.submitCashWithdrawal(
+                method: _selectedMethod,
+                amount: _selectedAmount.round(),
+                adminFee: _adminFee.round(),
+                pin: pin,
+                requestId: requestId,
+              );
+              if (!mounted) return;
+              if (result.error != null || result.transaction == null) {
+                setState(() => _isSubmitting = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      result.error ?? 'Tarik tunai gagal diproses.',
+                    ),
+                    backgroundColor: const Color(0xFFC62828),
+                  ),
+                );
+                return;
+              }
+              final tx = result.transaction!;
+              final meta = tx['metadata'] is Map<String, dynamic>
+                  ? tx['metadata'] as Map<String, dynamic>
+                  : null;
+              _requestId = null;
+              setState(() {
+                _isSubmitting = false;
+                _transactionId = (tx['id'] as num?)?.toInt();
+                _txId = (tx['reference_no'] ?? _txId).toString();
+                _withdrawalCode = (tx['target_number'] ??
+                        meta?['withdrawal_code'] ??
+                        _withdrawalCode)
+                    .toString();
+                _expiresInMinutes =
+                    (meta?['expires_in_minutes'] as num?)?.toInt() ??
+                        _expiresInMinutes;
+                _currentStep = 4;
+              });
+              _startStatusPolling();
+              return;
+            }
+
+            setState(() {
+              _currentStep = 4;
+            });
+          },
+        ),
+        if (_isSubmitting)
+          Container(
+            color: Colors.black.withValues(alpha: 0.28),
+            child: const Center(
+              child: CircularProgressIndicator(color: Color(0xFFCA31FF)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // STEP 4: LAYAR KODE TOKEN (MENUNGGU PENARIKAN / PENDING + AUTO POLLING)
+  // ===========================================================================
+  Widget _buildTokenWaitingScreen() {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final scale = screenWidth / 393.0;
+    final totalPayment = _selectedAmount + _adminFee;
+    final isAtm = _selectedMethod == 'ATM BCA';
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          _buildPurpleHeader(scale),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: 20 * scale, vertical: 18 * scale),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(18 * scale),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6E1FF),
+                      borderRadius: BorderRadius.circular(18 * scale),
+                      border: Border.all(
+                        color: const Color(0xFFD373FC),
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12 * scale,
+                            vertical: 5 * scale,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF3CD),
+                            borderRadius: BorderRadius.circular(20 * scale),
+                            border: Border.all(color: const Color(0xFFFFC107)),
+                          ),
+                          child: Text(
+                            'Menunggu Penarikan',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12 * scale,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF856404),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 12 * scale),
+                        Text(
+                          'Kode Token $_selectedMethod',
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 16 * scale,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF52086B),
+                          ),
+                        ),
+                        SizedBox(height: 8 * scale),
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            vertical: 14 * scale,
+                            horizontal: 16 * scale,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12 * scale),
+                            border: Border.all(color: const Color(0xFFCA31FF)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SelectableText(
+                                _withdrawalCode,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 28 * scale,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 3,
+                                  color: const Color(0xFF52086B),
+                                ),
+                              ),
+                              SizedBox(width: 8 * scale),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.copy_rounded,
+                                  color: Color(0xFFCA31FF),
+                                ),
+                                onPressed: () {
+                                  Clipboard.setData(
+                                    ClipboardData(text: _withdrawalCode),
+                                  );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Kode token disalin.'),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: 10 * scale),
+                        Text(
+                          'Berlaku $_expiresInMinutes menit • Total Rp ${WalletService.formatRupiah(totalPayment)}',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12.5 * scale,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 16 * scale),
+                  Container(
+                    padding: EdgeInsets.all(14 * scale),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAF5FD),
+                      borderRadius: BorderRadius.circular(12 * scale),
+                      border: Border.all(color: const Color(0xFFE6CCF2)),
+                    ),
+                    child: Text(
+                      isAtm
+                          ? '1. Pilih menu Transaksi Tanpa Kartu di ATM BCA.\n'
+                            '2. Masukkan nomor HP Xema & kode token di atas.\n'
+                            '3. Bukti transaksi akan muncul otomatis setelah penarikan dikonfirmasi.'
+                          : '1. Datang ke kasir $_selectedMethod dan sampaikan ingin Tarik Tunai Xema.\n'
+                            '2. Sebutkan kode token di atas beserta nomor HP terdaftar.\n'
+                            '3. Bukti transaksi akan muncul otomatis setelah kasir mengonfirmasi.',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5 * scale,
+                        height: 1.5,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 16 * scale),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 14 * scale,
+                        height: 14 * scale,
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFFCA31FF),
+                        ),
+                      ),
+                      SizedBox(width: 8 * scale),
+                      Flexible(
+                        child: Text(
+                          isAtm
+                              ? 'Menunggu penarikan di ATM BCA...'
+                              : 'Menunggu penarikan di kasir $_selectedMethod...',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12 * scale,
+                            color: const Color(0xFF666666),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 22 * scale),
+                  ElevatedButton(
+                    onPressed: () {
+                      _pollingTimer?.cancel();
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(builder: (_) => const BerandaScreen()),
+                        (route) => false,
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFCA31FF),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14 * scale),
+                      ),
+                      padding: EdgeInsets.symmetric(vertical: 14 * scale),
+                    ),
+                    child: Text(
+                      'Kembali ke Beranda',
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -978,9 +1348,9 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerLeft,
                                         child: Text(
-                                          'Metode Pembayaran\n(XEMA):',
+                                          'Tarik Tunai Dari:',
                                           style: GoogleFonts.robotoSlab(
-                                            fontSize: 15.5 * scale,
+                                            fontSize: 15 * scale,
                                             fontWeight: FontWeight.w500,
                                             color: Colors.black,
                                             height: 1.35,
@@ -995,10 +1365,10 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerRight,
                                         child: Text(
-                                          '${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
+                                          'XEMA - ${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
                                           textAlign: TextAlign.right,
                                           style: GoogleFonts.poppins(
-                                            fontSize: 14 * scale,
+                                            fontSize: 13.5 * scale,
                                             fontWeight: FontWeight.w500,
                                             color: Colors.black,
                                             height: 1.4,
@@ -1008,17 +1378,23 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                     ),
                                   ],
                                 ),
+                                SizedBox(height: 8 * scale),
+                                _buildReceiptRow(
+                                  'Tarik Tunai Melalui:',
+                                  _selectedMethod,
+                                  scale,
+                                ),
                               ],
                             ),
                           ),
 
-                          SizedBox(height: 24 * scale),
+                          SizedBox(height: 22 * scale),
                           Divider(
                             color: Colors.black.withValues(alpha: 0.22),
                             thickness: 1,
                             height: 1,
                           ),
-                          SizedBox(height: 22 * scale),
+                          SizedBox(height: 20 * scale),
 
                           // SUKSES! Badge
                           Center(
@@ -1032,16 +1408,20 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             ),
                           ),
 
-                          SizedBox(height: 22 * scale),
+                          SizedBox(height: 20 * scale),
 
-                          // ID Transaksi & Order ID
+                          // ID Transaksi & Kode Penarikan (Ringkas & Jelas)
                           Padding(
                             padding: EdgeInsets.symmetric(horizontal: 14 * scale),
                             child: Column(
                               children: [
                                 _buildReceiptRow('ID Transaksi:', _txId, scale),
-                                SizedBox(height: 6 * scale),
-                                _buildReceiptRow('Order ID:', _orderId, scale),
+                                SizedBox(height: 8 * scale),
+                                _buildReceiptRow(
+                                  'Kode Penarikan:',
+                                  _withdrawalCode,
+                                  scale,
+                                ),
                               ],
                             ),
                           ),

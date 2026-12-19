@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'ewallet_screen.dart';
@@ -111,18 +112,33 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 38 * scale,
-                          height: 38 * scale,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white,
-                          ),
-                          child: Icon(
-                            Icons.person,
-                            color: const Color(0xFFCA31FF),
-                            size: 26 * scale,
-                          ),
+                        ValueListenableBuilder<Uint8List?>(
+                          valueListenable:
+                              WalletService.userAvatarBytesNotifier,
+                          builder: (context, avatarBytes, _) {
+                            return Container(
+                              width: 38 * scale,
+                              height: 38 * scale,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                              child: avatarBytes != null
+                                  ? ClipOval(
+                                      child: Image.memory(
+                                        avatarBytes,
+                                        width: 38 * scale,
+                                        height: 38 * scale,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.person,
+                                      color: const Color(0xFFCA31FF),
+                                      size: 26 * scale,
+                                    ),
+                            );
+                          },
                         ),
                         SizedBox(width: 8 * scale),
                         Column(

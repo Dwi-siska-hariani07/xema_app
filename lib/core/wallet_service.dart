@@ -21,6 +21,8 @@ class WalletService {
   static final ValueNotifier<String> userEmailNotifier = ValueNotifier<String>('');
   static final ValueNotifier<String> userPhoneNotifier = ValueNotifier<String>('0851 2343 5656');
   static final ValueNotifier<String> userAddressNotifier = ValueNotifier<String>('');
+  static final ValueNotifier<Uint8List?> userAvatarBytesNotifier =
+      ValueNotifier<Uint8List?>(null);
   static String _userPin = '123456';
   static const int maxPinAttempts = 3;
   static const int freeAdminQuotaLimit = 10;
@@ -316,6 +318,7 @@ class WalletService {
     userEmailNotifier.value = '';
     userPhoneNotifier.value = '0851 2343 5656';
     userAddressNotifier.value = '';
+    userAvatarBytesNotifier.value = null;
     _userPin = '123456';
     failedPinAttemptsNotifier.value = 0;
     isPinBlockedNotifier.value = false;
@@ -414,11 +417,32 @@ class WalletService {
     },
   ]);
 
+  static String _currentMonthLabel() {
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    final now = DateTime.now();
+    return '${months[now.month - 1]} ${now.year}';
+  }
+
   static void withdrawCash({
     required String method,
     required double amount,
     required double adminFee,
     required String date,
+    String? targetNumber,
+    bool syncToApi = true,
   }) {
     final double totalDeduction = amount + adminFee;
     saldoNotifier.value = (saldoNotifier.value - totalDeduction).clamp(0, double.infinity);
@@ -438,7 +462,7 @@ class WalletService {
           }),
     );
 
-    const String currentMonth = 'November 2026';
+    final String currentMonth = _currentMonthLabel();
     if (currentGroups.isNotEmpty && currentGroups.first['month'] == currentMonth) {
       currentGroups.first['items'].insert(0, newTx);
     } else {
@@ -450,16 +474,19 @@ class WalletService {
 
     transactionsNotifier.value = currentGroups;
 
-    unawaited(
-      ApiService.submitTransaction(
-        type: 'tarik_tunai',
-        title: 'Tarik Tunai $method',
-        provider: method,
-        paymentMethod: 'Saldo Xema Wallet',
-        amount: amount.toInt(),
-        adminFee: adminFee.toInt(),
-      ),
-    );
+    if (syncToApi) {
+      unawaited(
+        ApiService.submitTransaction(
+          type: 'tarik_tunai',
+          title: 'Tarik Tunai $method',
+          targetNumber: targetNumber,
+          provider: method,
+          paymentMethod: 'Saldo Xema Wallet',
+          amount: amount.toInt(),
+          adminFee: adminFee.toInt(),
+        ),
+      );
+    }
   }
 
   /// Mencatat riwayat transaksi lokal ke notifier (dipakai bersama untuk Wallet & Bank).
@@ -540,7 +567,14 @@ class WalletService {
     );
   }
 
-  /// Menukar Xema Poin menjadi saldo wallet secara lokal dan sinkron ke API.
+  /// Menghitung nilai tukar rupiah dari jumlah Xema Poin (10 POIN = Rp 1 / 100.000 POIN = Rp 10.000).
+  static String formatPointsAsRupiah(int points) {
+    final wholeRupiah = points ~/ 10;
+    final remainder = points % 10;
+    return 'Rp ${formatRupiah(wholeRupiah)},${remainder}0';
+  }
+
+  /// Menukar Xema Poin menjadi saldo wallet secara lokal (untuk mode offline/test).
   static bool redeemPoints({
     required int pointsCost,
     required int cashReward,
@@ -549,16 +583,63 @@ class WalletService {
       return false;
     }
     pointsNotifier.value -= pointsCost;
-    recordLocalAndSyncTransaction(
-      type: 'topup',
-      title: 'Tukar ${formatRupiah(pointsCost)} Xema Poin',
-      targetNumber: 'Xema Reward',
-      paymentMethod: 'Xema Poin',
+    recordLocalTransactionOnly(
+      title: 'Tukar ${formatRupiah(pointsCost)} Xema Poin\nXema Reward',
       totalAmount: cashReward,
-      adminFee: 0,
+      deductWallet: false,
       isIncome: true,
     );
+    final updatedNotifs = List<Map<String, dynamic>>.from(
+      notificationsNotifier.value,
+    );
+    updatedNotifs.insert(0, {
+      'title': 'Penukaran Xema Poin Berhasil',
+      'body':
+          'Penukaran ${formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${formatRupiah(cashReward)} telah ditambahkan ke Xema Wallet.',
+      'date': 'Baru saja',
+      'type': 'transaction',
+      'is_read': false,
+    });
+    notificationsNotifier.value = updatedNotifs;
     return true;
+  }
+
+  /// Menukar Xema Poin menjadi saldo wallet dengan validasi dan sinkronisasi penuh ke backend MySQL & FCM.
+  static Future<({bool ok, String message})> redeemPointsWithBackend({
+    required int pointsCost,
+    required int cashReward,
+  }) async {
+    if (pointsNotifier.value < pointsCost) {
+      return (
+        ok: false,
+        message:
+            'Poin kamu belum mencukupi (${formatRupiah(pointsNotifier.value)} POIN, butuh ${formatRupiah(pointsCost)} POIN).',
+      );
+    }
+
+    if (ApiService.authToken != null) {
+      return ApiService.redeemXemaPoints(
+        pointsCost: pointsCost,
+        cashReward: cashReward,
+      );
+    }
+
+    final ok = redeemPoints(pointsCost: pointsCost, cashReward: cashReward);
+    if (ok) {
+      unawaited(
+        FirebaseService.showLocalNotification(
+          title: 'Penukaran Xema Poin Berhasil',
+          body:
+              'Penukaran ${formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${formatRupiah(cashReward)} telah ditambahkan ke Xema Wallet.',
+        ),
+      );
+    }
+    return (
+      ok: ok,
+      message: ok
+          ? 'Penukaran ${formatRupiah(pointsCost)} POIN berhasil!'
+          : 'Poin kamu belum mencukupi.',
+    );
   }
 
   /// Daftar riwayat "Bayar lagi" untuk PLN Token & Tagihan.

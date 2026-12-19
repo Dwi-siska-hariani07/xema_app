@@ -38,6 +38,10 @@ class TransactionController extends Controller
             return $this->storeBankTransfer($request, $fcmService, $transactionPin, $emailService);
         }
 
+        if ($request->input('type') === 'tarik_tunai') {
+            return $this->storeCashWithdrawal($request, $fcmService, $transactionPin, $emailService);
+        }
+
         $validated = $request->validate([
             'type' => 'required|string|in:pulsa,kuota,pln,transfer,topup,tarik_tunai,ewallet,game',
             'title' => 'required|string|max:255',
@@ -59,6 +63,12 @@ class TransactionController extends Controller
             $validated['type'] === 'topup' && in_array($validated['payment_method'], config('transfer.demo_topup_methods'), true),
             422,
             'Virtual Account ini hanya contoh. Saldo tidak berubah.'
+        );
+
+        abort_if(
+            strcasecmp($validated['payment_method'], 'Xema Poin') === 0,
+            422,
+            'Gunakan endpoint penukaran Xema Poin.'
         );
 
         if ($validated['type'] === 'topup' && $validated['payment_method'] === 'Midtrans Sandbox Gateway') {
@@ -107,9 +117,9 @@ class TransactionController extends Controller
                     return ['error' => 'Saldo Xema Wallet tidak mencukupi.'];
                 }
                 $wallet->balance -= $totalAmount;
-                $wallet->xema_points += 100;
+                $wallet->xema_points += self::calculateXemaPoints($validated['type'], $amount);
             } elseif ($status === 'success') {
-                $wallet->xema_points += 100;
+                $wallet->xema_points += self::calculateXemaPoints($validated['type'], $amount);
             }
 
             $wallet->save();
@@ -170,7 +180,7 @@ class TransactionController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Akses ditolak.'], 403);
         }
 
-        if ($transaction->status === 'pending') {
+        if ($transaction->status === 'pending' && $transaction->type !== 'tarik_tunai') {
             $remoteStatus = $this->checkMidtransTransactionStatus($transaction->reference_no);
             if (in_array($remoteStatus, ['settlement', 'capture'], true)) {
                 $transaction = self::settlePending($transaction, $fcmService);
@@ -182,6 +192,33 @@ class TransactionController extends Controller
         return response()->json([
             'status' => 'success',
             'transaction' => $transaction->fresh(),
+            'wallet' => Wallet::where('user_id', $request->user()->id)->first(),
+        ]);
+    }
+
+    public function confirmWithdrawal(Request $request, Transaction $transaction, FcmService $fcmService, TransactionEmailService $emailService): JsonResponse
+    {
+        if ($transaction->user_id !== $request->user()->id) {
+            return response()->json(['status' => 'error', 'message' => 'Akses ditolak.'], 403);
+        }
+
+        if ($transaction->type !== 'tarik_tunai') {
+            return response()->json(['status' => 'error', 'message' => 'Transaksi ini bukan tarik tunai.'], 422);
+        }
+
+        $settled = self::settlePending($transaction, $fcmService, $emailService);
+        if ($settled->status === 'failed') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Saldo Xema Wallet tidak mencukupi untuk menyelesaikan penarikan.',
+                'transaction' => $settled,
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'transaction' => $settled,
+            'wallet' => Wallet::where('user_id', $request->user()->id)->first(),
         ]);
     }
 
@@ -193,10 +230,20 @@ class TransactionController extends Controller
             if (! $locked || $locked->status !== 'pending') {
                 return;
             }
-            $locked->update(['status' => 'success']);
+
             $wallet = Wallet::where('user_id', $locked->user_id)->lockForUpdate()->first();
+            if ($locked->type === 'tarik_tunai') {
+                if (! $wallet || $wallet->balance < $locked->total_amount) {
+                    $locked->update(['status' => 'failed']);
+
+                    return;
+                }
+                $wallet->balance -= $locked->total_amount;
+            }
+
+            $locked->update(['status' => 'success']);
             if ($wallet) {
-                $wallet->xema_points += 100;
+                $wallet->xema_points += self::calculateXemaPoints($locked->type, (int) $locked->amount);
                 $wallet->save();
             }
             $settledNow = true;
@@ -215,6 +262,24 @@ class TransactionController extends Controller
         }
 
         return $fresh ?? $transaction;
+    }
+
+    private static function calculateXemaPoints(string $type, int $amount): int
+    {
+        if (! in_array($type, ['pulsa', 'kuota'], true)) {
+            return 0;
+        }
+        if ($amount < 25000) {
+            return 1000;
+        }
+        if ($amount < 50000) {
+            return 2500;
+        }
+        if ($amount < 100000) {
+            return 5000;
+        }
+
+        return 10000;
     }
 
     public function transferRules(): JsonResponse
@@ -273,7 +338,6 @@ class TransactionController extends Controller
 
             $totalAmount = $amount + $adminFee;
             $wallet->balance -= $totalAmount;
-            $wallet->xema_points += 100;
             $wallet->save();
 
             $transaction = Transaction::create([
@@ -297,6 +361,136 @@ class TransactionController extends Controller
         if ($created) {
             $fcmService->sendToUser($user, 'Transfer demo tercatat', $transaction->title, 'transaction');
             $emailService->sendIfOutgoing($user, $transaction);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'transaction' => $transaction,
+            'wallet' => $wallet,
+        ], $created ? 201 : 200);
+    }
+
+    public function cashWithdrawalRules(Request $request): JsonResponse
+    {
+        $usedCount = Transaction::where('user_id', $request->user()->id)
+            ->where('type', 'tarik_tunai')
+            ->where('status', 'success')
+            ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
+            ->count();
+        $freeLimit = 20;
+        $standardFee = 4000;
+
+        return response()->json([
+            'status' => 'success',
+            'free_quota_limit' => $freeLimit,
+            'used_count' => $usedCount,
+            'remaining_free_quota' => max(0, $freeLimit - $usedCount),
+            'standard_admin_fee' => $standardFee,
+            'current_admin_fee' => $usedCount < $freeLimit ? 0 : $standardFee,
+        ]);
+    }
+
+    private function storeCashWithdrawal(Request $request, FcmService $fcmService, TransactionPin $transactionPin, TransactionEmailService $emailService): JsonResponse
+    {
+        $channels = ['ATM BCA', 'Indomaret', 'Alfamart', 'Alfamidi', 'Alfamart / Alfamidi'];
+        $atmNominals = [100000, 200000, 300000, 400000, 500000, 600000];
+
+        $validated = $request->validate([
+            'provider' => ['required', 'string', Rule::in($channels)],
+            'amount' => ['required', 'integer', 'min:50000', 'max:5000000'],
+            'quoted_admin_fee' => ['nullable', 'integer', 'min:0'],
+            'request_id' => ['required', 'uuid'],
+            'pin' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+        ], [
+            'provider.in' => 'Kanal tarik tunai tidak dikenali.',
+            'amount.min' => 'Minimal tarik tunai adalah Rp 50.000.',
+        ]);
+
+        $provider = $validated['provider'];
+        $amount = (int) $validated['amount'];
+        $isOutlet = in_array($provider, ['Indomaret', 'Alfamart', 'Alfamidi', 'Alfamart / Alfamidi'], true);
+
+        if (! $isOutlet && ! in_array($amount, $atmNominals, true)) {
+            throw ValidationException::withMessages([
+                'amount' => 'Nominal tarik tunai ATM BCA harus 100.000 s.d. 600.000 (kelipatan 100.000).',
+            ]);
+        }
+        if ($isOutlet && $amount % 50000 !== 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'Nominal tarik tunai Indomaret/Alfamart harus minimal Rp 50.000 dan kelipatan Rp 50.000.',
+            ]);
+        }
+
+        $user = $request->user();
+        $transactionPin->verify($user, $validated['pin']);
+
+        $reference = 'XM-TT-'.strtoupper(substr(hash('sha256', $user->id.':'.strtolower($validated['request_id'])), 0, 8));
+
+        [$transaction, $wallet, $created] = DB::transaction(function () use ($user, $validated, $provider, $amount, $isOutlet, $reference) {
+            $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
+            if (! $wallet) {
+                throw ValidationException::withMessages(['wallet' => 'Saldo Xema belum tersedia.']);
+            }
+
+            $existing = Transaction::where('user_id', $user->id)->where('reference_no', $reference)->first();
+            if ($existing) {
+                if ($existing->provider !== $provider || $existing->amount !== $amount) {
+                    abort(409, 'Nominal atau metode berbeda dari permintaan tarik tunai sebelumnya.');
+                }
+
+                return [$existing, $wallet, false];
+            }
+
+            $usedFreeCount = Transaction::where('user_id', $user->id)
+                ->where('type', 'tarik_tunai')
+                ->where('status', 'success')
+                ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
+                ->count();
+            $adminFee = $usedFreeCount < 20 ? 0 : 4000;
+            $totalAmount = $amount + $adminFee;
+
+            if (isset($validated['quoted_admin_fee']) && (int) $validated['quoted_admin_fee'] !== $adminFee) {
+                abort(409, 'Biaya admin berubah. Muat ulang halaman Tarik Tunai.');
+            }
+
+            if ($wallet->balance < $totalAmount) {
+                throw ValidationException::withMessages(['amount' => 'Saldo Xema Wallet tidak mencukupi untuk nominal dan biaya admin.']);
+            }
+
+            $withdrawalCode = ($isOutlet ? 'XM' : '').str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $expiresMinutes = $isOutlet ? 60 : 15;
+
+            $transaction = Transaction::create([
+                'user_id' => $user->id,
+                'reference_no' => $reference,
+                'type' => 'tarik_tunai',
+                'title' => 'Tarik Tunai '.$provider,
+                'target_number' => $withdrawalCode,
+                'provider' => $provider,
+                'payment_method' => 'Saldo Xema Wallet',
+                'amount' => $amount,
+                'admin_fee' => $adminFee,
+                'total_amount' => $totalAmount,
+                'status' => 'pending',
+                'metadata' => [
+                    'withdrawal_code' => $withdrawalCode,
+                    'channel_type' => $isOutlet ? 'outlet' : 'atm',
+                    'expires_at' => now()->addMinutes($expiresMinutes)->toIso8601String(),
+                    'expires_in_minutes' => $expiresMinutes,
+                ],
+            ]);
+
+            return [$transaction, $wallet, true];
+        }, 3);
+
+        if ($created) {
+            $code = (string) ($transaction->target_number ?? '');
+            $fcmService->sendToUser(
+                $user,
+                'Kode Tarik Tunai Xema',
+                "Gunakan token {$code} di {$provider} untuk menyelesaikan penarikan.",
+                'transaction'
+            );
         }
 
         return response()->json([

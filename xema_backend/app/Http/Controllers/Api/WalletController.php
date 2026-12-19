@@ -5,15 +5,25 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\EwalletAccount;
 use App\Models\PushNotification;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class WalletController extends Controller
 {
+    private const REDEEM_OPTIONS = [
+        100000 => 10000,
+        200000 => 20000,
+        500000 => 50000,
+        1000000 => 100000,
+    ];
     public function show(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -30,6 +40,88 @@ class WalletController extends Controller
             'status' => 'success',
             'wallet' => $wallet,
         ]);
+    }
+
+    public function redeemPoints(Request $request, FcmService $fcmService): JsonResponse
+    {
+        $validated = $request->validate([
+            'points_cost' => ['required', 'integer', Rule::in(array_keys(self::REDEEM_OPTIONS))],
+        ]);
+
+        $pointsCost = (int) $validated['points_cost'];
+        $cashReward = self::REDEEM_OPTIONS[$pointsCost];
+        $user = $request->user();
+        $referenceNo = 'XM-POIN-'.date('YmdHis').'-'.Str::upper(Str::random(4));
+        $formattedPts = number_format($pointsCost, 0, ',', '.');
+
+        $result = DB::transaction(function () use ($user, $pointsCost, $cashReward, $referenceNo, $formattedPts) {
+            $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
+            if (! $wallet) {
+                $wallet = Wallet::create([
+                    'user_id' => $user->id,
+                    'balance' => 1500000,
+                    'xema_points' => 2500,
+                    'gold_grams' => 0,
+                ]);
+            }
+
+            if ($wallet->xema_points < $pointsCost) {
+                return [
+                    'error' => "Poin kamu belum mencukupi ({$wallet->xema_points} POIN, butuh {$formattedPts} POIN).",
+                    'wallet' => $wallet,
+                ];
+            }
+
+            $wallet->xema_points -= $pointsCost;
+            $wallet->balance += $cashReward;
+            $wallet->save();
+
+            $transaction = Transaction::create([
+                'user_id' => $user->id,
+                'reference_no' => $referenceNo,
+                'type' => 'redeem_points',
+                'title' => "Tukar {$formattedPts} Xema Poin",
+                'target_number' => 'Xema Reward',
+                'provider' => 'Xema Poin',
+                'payment_method' => 'Xema Poin',
+                'amount' => $cashReward,
+                'admin_fee' => 0,
+                'total_amount' => $cashReward,
+                'status' => 'success',
+                'metadata' => [
+                    'points_cost' => $pointsCost,
+                    'cash_reward' => $cashReward,
+                ],
+            ]);
+
+            return [
+                'transaction' => $transaction,
+                'wallet' => $wallet,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $result['error'],
+                'wallet' => $result['wallet'],
+            ], 422);
+        }
+
+        $formattedCash = number_format($cashReward, 0, ',', '.');
+        $fcmService->sendToUser(
+            $user,
+            'Penukaran Xema Poin Berhasil',
+            "Penukaran {$formattedPts} Xema Poin berhasil! Saldo Rp {$formattedCash} telah ditambahkan ke Xema Wallet.",
+            'transaction'
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Penukaran {$formattedPts} POIN berhasil!",
+            'transaction' => $result['transaction'],
+            'wallet' => $result['wallet'],
+        ], 201);
     }
 
     public function lookup(Request $request): JsonResponse

@@ -36,15 +36,18 @@ Route::middleware(['auth:sanctum', RequireCompletedFirebaseProfile::class])->gro
     Route::post('/gold/buy', [GoldController::class, 'buy']);
     Route::post('/gold/sell/quote', [GoldController::class, 'sellQuote']);
     Route::post('/gold/sell', [GoldController::class, 'sell']);
+    Route::post('/wallet/redeem-points', [WalletController::class, 'redeemPoints']);
     Route::get('/wallet/lookup', [WalletController::class, 'lookup']);
     Route::get('/notifications', [WalletController::class, 'notifications']);
     Route::post('/notifications/test', [WalletController::class, 'sendTestNotification']);
 
     Route::get('/transfer-rules', [TransactionController::class, 'transferRules']);
+    Route::get('/tarik-tunai/rules', [TransactionController::class, 'cashWithdrawalRules']);
     Route::post('/topups/midtrans/check', [TransactionController::class, 'checkMidtransTopup'])->middleware('throttle:15,1');
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::post('/transactions', [TransactionController::class, 'store']);
     Route::get('/transactions/{transaction}/status', [TransactionController::class, 'showStatus']);
+    Route::post('/transactions/{transaction}/confirm-withdrawal', [TransactionController::class, 'confirmWithdrawal']);
 
     Route::get('/shipments', [ShipmentController::class, 'index']);
     Route::post('/shipments', [ShipmentController::class, 'store']);

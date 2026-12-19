@@ -37,7 +37,7 @@ class AuthController extends Controller
         abort_unless(is_string($apiKey) && $apiKey !== '', 503, 'Verifikasi Firebase belum dikonfigurasi.');
 
         try {
-            $response = Http::connectTimeout(3)->timeout(7)
+            $response = Http::connectTimeout(5)->timeout(12)
                 ->withQueryParameters(['key' => $apiKey])
                 ->post('https://identitytoolkit.googleapis.com/v1/accounts:lookup', [
                     'idToken' => $validated['firebase_id_token'],

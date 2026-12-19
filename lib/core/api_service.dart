@@ -118,7 +118,7 @@ class ApiService {
                   '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-${birthDate.day.toString().padLeft(2, '0')}',
           }),
         )
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 25));
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final status = data['status'];
@@ -208,7 +208,7 @@ class ApiService {
             Uri.parse('$baseUrl/transactions'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -224,7 +224,9 @@ class ApiService {
         final items = rows.map<Map<String, dynamic>>((row) {
           final map = row as Map<String, dynamic>;
           final type = (map['type'] ?? '').toString();
-          final isIncome = type == 'topup' || type == 'jual_emas';
+          final isIncome = type == 'topup' ||
+              type == 'jual_emas' ||
+              type == 'redeem_points';
           final paymentStatus = (map['status'] ?? 'success').toString().toLowerCase();
           final isPending = const ['pending', 'processing', 'waiting_payment'].contains(paymentStatus);
           final unsettled = paymentStatus != 'success';
@@ -260,7 +262,7 @@ class ApiService {
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/transfer-rules'), headers: _headers(authenticated: true))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -322,6 +324,91 @@ class ApiService {
     return (
       transaction: null,
       error: 'Status transfer belum diketahui. Coba lagi dengan tujuan dan nominal yang sama.',
+    );
+  }
+
+  static Future<Map<String, int>?> fetchCashWithdrawalRules() async {
+    if (authToken == null) return null;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/tarik-tunai/rules'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return {
+          'free_quota_limit': (data['free_quota_limit'] as num?)?.toInt() ?? 20,
+          'used_count': (data['used_count'] as num?)?.toInt() ?? 0,
+          'remaining_free_quota':
+              (data['remaining_free_quota'] as num?)?.toInt() ?? 20,
+          'standard_admin_fee':
+              (data['standard_admin_fee'] as num?)?.toInt() ?? 4000,
+          'current_admin_fee':
+              (data['current_admin_fee'] as num?)?.toInt() ?? 0,
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchCashWithdrawalRules: $e');
+    }
+    return null;
+  }
+
+  static Future<({Map<String, dynamic>? transaction, String? error})>
+      submitCashWithdrawal({
+    required String method,
+    required int amount,
+    required int adminFee,
+    required String pin,
+    required String requestId,
+  }) async {
+    if (authToken == null) {
+      return (transaction: null, error: 'Silakan login kembali.');
+    }
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/transactions'),
+            headers: _headers(authenticated: true),
+            body: jsonEncode({
+              'type': 'tarik_tunai',
+              'provider': method,
+              'amount': amount,
+              'quoted_admin_fee': adminFee,
+              'pin': pin,
+              'request_id': requestId,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        _applyWalletSnapshot(data['wallet'] as Map<String, dynamic>);
+        await fetchTransactions();
+        await fetchNotifications();
+        return (
+          transaction: data['transaction'] as Map<String, dynamic>,
+          error: null,
+        );
+      }
+      if ([401, 409, 422, 429].contains(response.statusCode)) {
+        final errors = data['errors'] as Map<String, dynamic>?;
+        final firstError =
+            errors == null || errors.isEmpty ? null : errors.values.first;
+        return (
+          transaction: null,
+          error: firstError is List && firstError.isNotEmpty
+              ? firstError.first.toString()
+              : data['message']?.toString() ?? 'Tarik tunai gagal diproses.',
+        );
+      }
+    } catch (e) {
+      debugPrint('ApiService submitCashWithdrawal: $e');
+    }
+    return (
+      transaction: null,
+      error: 'Status tarik tunai belum diketahui. Coba lagi.',
     );
   }
 
@@ -404,17 +491,63 @@ class ApiService {
             Uri.parse('$baseUrl/transactions/$transactionId/status'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final tx = decoded['transaction'] as Map<String, dynamic>?;
-        return tx?['status']?.toString().toLowerCase();
+        final wallet = decoded['wallet'] as Map<String, dynamic>?;
+        final status = tx?['status']?.toString().toLowerCase();
+        if (status == 'success' && wallet != null) {
+          _applyWalletSnapshot(wallet);
+          await fetchTransactions();
+          await fetchNotifications();
+        }
+        return status;
       }
     } catch (e) {
       debugPrint('ApiService fetchTransactionStatus error: $e');
     }
     return null;
+  }
+
+  static Future<({Map<String, dynamic>? transaction, String? error})>
+      confirmCashWithdrawal(int transactionId) async {
+    if (authToken == null) {
+      return (transaction: null, error: 'Silakan login kembali.');
+    }
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/transactions/$transactionId/confirm-withdrawal'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 10));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        final wallet = data['wallet'] as Map<String, dynamic>?;
+        if (wallet != null) {
+          _applyWalletSnapshot(wallet);
+        }
+        await fetchTransactions();
+        await fetchNotifications();
+        return (
+          transaction: data['transaction'] as Map<String, dynamic>?,
+          error: null,
+        );
+      }
+      return (
+        transaction: null,
+        error: data['message']?.toString() ?? 'Gagal mengonfirmasi penarikan.',
+      );
+    } catch (e) {
+      debugPrint('ApiService confirmCashWithdrawal: $e');
+      return (
+        transaction: null,
+        error: 'Gagal terhubung ke server untuk konfirmasi.',
+      );
+    }
   }
 
   /// Mengambil tarif ongkos kirim ekspedisi dari Laravel REST API.
@@ -434,7 +567,7 @@ class ApiService {
               'weight_gram': weightGram,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -456,7 +589,7 @@ class ApiService {
             Uri.parse('$baseUrl/shipments'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final list = data['data'] as List<dynamic>? ?? [];
@@ -510,6 +643,78 @@ class ApiService {
       debugPrint('ApiService createShipment error: $e');
     }
     return null;
+  }
+
+  static Future<void> fetchWallet() async {
+    if (authToken == null) return;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/wallet'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final wallet = data['wallet'] as Map<String, dynamic>?;
+        if (wallet != null) {
+          _applyWalletSnapshot(wallet);
+        }
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchWallet error: $e');
+    }
+  }
+
+  static Future<({bool ok, String message})> redeemXemaPoints({
+    required int pointsCost,
+    int? cashReward,
+  }) async {
+    if (authToken == null) {
+      return (ok: false, message: 'Silakan login kembali.');
+    }
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/wallet/redeem-points'),
+            headers: _headers(authenticated: true),
+            body: jsonEncode({'points_cost': pointsCost}),
+          )
+          .timeout(const Duration(seconds: 12));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final wallet = data['wallet'] as Map<String, dynamic>?;
+      if (wallet != null) {
+        _applyWalletSnapshot(wallet);
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        await Future.wait([fetchTransactions(), fetchNotifications()]);
+        final tx = data['transaction'] as Map<String, dynamic>?;
+        final resolvedCash =
+            (tx?['total_amount'] as num?)?.toInt() ?? cashReward ?? (pointsCost ~/ 10);
+        await FirebaseService.showLocalNotification(
+          title: 'Penukaran Xema Poin Berhasil',
+          body:
+              'Penukaran ${WalletService.formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${WalletService.formatRupiah(resolvedCash)} telah ditambahkan ke Xema Wallet.',
+        );
+        return (
+          ok: true,
+          message: data['message']?.toString() ?? 'Penukaran Xema Poin berhasil!',
+        );
+      }
+
+      return (
+        ok: false,
+        message: data['message']?.toString() ?? 'Penukaran Xema Poin gagal.',
+      );
+    } catch (e) {
+      debugPrint('ApiService redeemXemaPoints error: $e');
+      return (
+        ok: false,
+        message: 'Tidak dapat terhubung ke server Xema saat menukar poin.',
+      );
+    }
   }
 
   static void _applyWalletSnapshot(Map<String, dynamic> wallet) {
@@ -626,7 +831,7 @@ class ApiService {
             Uri.parse('$baseUrl/notifications'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final rows = decoded['data'] as List<dynamic>? ?? [];

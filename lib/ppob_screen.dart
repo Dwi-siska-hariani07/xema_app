@@ -1615,123 +1615,131 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
   late String _currentPhone;
   bool _isKeypadOpen = false;
 
-  // Daftar Nominal Pulsa Reguler (8 Pilihan) — label sementara "Instan" tanpa batas hari
+  // Daftar Nominal Pulsa Reguler (8 Pilihan) — badge Xema Poin Opsi C sesuai nominal
   final List<Map<String, dynamic>> _pulsaItems = [
     {
       'title': '10rb',
-      'badge': 'Instan',
+      'badge': '+1.000',
       'subtitle': '',
       'price': 'Rp10.000',
       'basePrice': 10000
     },
     {
       'title': '20rb',
-      'badge': 'Instan',
+      'badge': '+1.000',
       'subtitle': '',
       'price': 'Rp20.000',
       'basePrice': 20000
     },
     {
       'title': '30rb',
-      'badge': 'Instan',
+      'badge': '+2.500',
       'subtitle': '',
       'price': 'Rp30.000',
       'basePrice': 30000
     },
     {
       'title': '45rb',
-      'badge': 'Instan',
+      'badge': '+2.500',
       'subtitle': '',
       'price': 'Rp45.000',
       'basePrice': 45000
     },
     {
       'title': '50rb',
-      'badge': 'Instan',
+      'badge': '+5.000',
       'subtitle': '',
       'price': 'Rp50.000',
       'basePrice': 50000
     },
     {
       'title': '75rb',
-      'badge': 'Instan',
+      'badge': '+5.000',
       'subtitle': '',
       'price': 'Rp75.000',
       'basePrice': 75000
     },
     {
       'title': '100rb',
-      'badge': 'Instan',
+      'badge': '+10.000',
       'subtitle': '',
       'price': 'Rp100.000',
       'basePrice': 100000
     },
     {
       'title': '200rb',
-      'badge': 'Instan',
+      'badge': '+10.000',
       'subtitle': '',
       'price': 'Rp200.000',
       'basePrice': 200000
     },
   ];
 
-  // Daftar Paket Data Kuota Telkomsel (8 Pilihan)
+  // Daftar Paket Data Kuota (8 Pilihan berurutan dari 10k, tanpa nominal kembar)
   final List<Map<String, dynamic>> _kuotaItems = [
     {
-      'title': '50rb',
-      'badge': '14 GB',
-      'subtitle': 'Berlaku untuk 30 hari',
-      'price': 'Rp50.000',
-      'basePrice': 50000
-    },
-    {
-      'title': '50rb',
-      'badge': '15 GB',
-      'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp50.000',
-      'basePrice': 50000
-    },
-    {
-      'title': '35rb',
-      'badge': '5 GB',
-      'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp35.000',
-      'basePrice': 35000
-    },
-    {
-      'title': '50rb',
-      'badge': '15 GB',
-      'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp50.000',
-      'basePrice': 50000
-    },
-    {
-      'title': '30rb',
-      'badge': '12 GB',
-      'subtitle': 'Berlaku untuk 14 hari',
-      'price': 'Rp30.000',
-      'basePrice': 30000
-    },
-    {
-      'title': '50rb',
-      'badge': '15 GB',
-      'subtitle': 'Berlaku untuk 7 hari',
-      'price': 'Rp50.000',
-      'basePrice': 50000
-    },
-    {
       'title': '10rb',
-      'badge': '3 GB',
+      'badge': '+1.000',
+      'quota': '3 GB',
       'subtitle': 'Berlaku untuk 3 hari',
       'price': 'Rp10.000',
       'basePrice': 10000
     },
     {
       'title': '20rb',
-      'badge': '8 GB',
+      'badge': '+1.000',
+      'quota': '7 GB',
       'subtitle': 'Berlaku untuk 7 hari',
       'price': 'Rp20.000',
       'basePrice': 20000
+    },
+    {
+      'title': '30rb',
+      'badge': '+2.500',
+      'quota': '10 GB',
+      'subtitle': 'Berlaku untuk 14 hari',
+      'price': 'Rp30.000',
+      'basePrice': 30000
+    },
+    {
+      'title': '35rb',
+      'badge': '+2.500',
+      'quota': '11 GB',
+      'subtitle': 'Berlaku untuk 14 hari',
+      'price': 'Rp35.000',
+      'basePrice': 35000
+    },
+    {
+      'title': '50rb',
+      'badge': '+5.000',
+      'quota': '15 GB',
+      'subtitle': 'Berlaku untuk 30 hari',
+      'price': 'Rp50.000',
+      'basePrice': 50000
+    },
+    {
+      'title': '75rb',
+      'badge': '+5.000',
+      'quota': '25 GB',
+      'subtitle': 'Berlaku untuk 30 hari',
+      'price': 'Rp75.000',
+      'basePrice': 75000
+    },
+    {
+      'title': '100rb',
+      'badge': '+10.000',
+      'quota': '35 GB',
+      'subtitle': 'Berlaku untuk 30 hari',
+      'price': 'Rp100.000',
+      'basePrice': 100000
+    },
+    {
+      'title': '150rb',
+      'badge': '+10.000',
+      'quota': '55 GB',
+      'subtitle': 'Berlaku untuk 30 hari',
+      'price': 'Rp150.000',
+      'basePrice': 150000
     },
   ];
 
@@ -1864,7 +1872,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
           phoneNumber: _currentPhone,
           isKuota: _selectedTab == 1,
           title: item['title'] as String,
-          badge: item['badge'] as String,
+          badge: (item['quota'] as String?) ?? (item['badge'] as String),
           subtitle: item['subtitle'] as String,
           priceFormatted: item['price'] as String,
           basePrice: item['basePrice'] as int,
@@ -2232,12 +2240,12 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: currentItems.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
                     childAspectRatio:
-                        153 / 110, // Layout W153 H110 persis Figma
+                        _selectedTab == 1 ? 153 / 118 : 153 / 110,
                   ),
                   itemBuilder: (context, index) {
                     final item = currentItems[index];
@@ -2286,6 +2294,7 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
   Widget build(BuildContext context) {
     final title = widget.item['title'] as String;
     final badge = widget.item['badge'] as String;
+    final quota = (widget.item['quota'] as String?) ?? '';
     final subtitle = widget.item['subtitle'] as String;
     final price = widget.item['price'] as String;
 
@@ -2330,7 +2339,7 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Baris Atas: Nominal Utama (Ukuran 32) & Badge Top-Right
+                // Baris Atas: Nominal Utama & Badge Poin Top-Right
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2342,7 +2351,7 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
                         child: Text(
                           title,
                           style: GoogleFonts.robotoSlab(
-                            fontSize: 32, // Ukuran font nominal utama
+                            fontSize: widget.isKuota ? 28 : 32,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFF000000),
                             height: 1.0,
@@ -2366,7 +2375,7 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
                           child: Text(
                             badge,
                             style: GoogleFonts.robotoSlab(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                               height: 1.0,
@@ -2378,7 +2387,19 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
                   ],
                 ),
 
-                // Keterangan Subtitle (Masa aktif pulsa / kuota data) - Dibuat lebih terang & jelas kontras
+                // Kuota (e.g. 14 GB) tepat di bawah nominal dengan ukuran jelas
+                if (quota.isNotEmpty)
+                  Text(
+                    quota,
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF52086B),
+                      height: 1.1,
+                    ),
+                  ),
+
+                // Keterangan Subtitle (Masa aktif pulsa / kuota data)
                 if (subtitle.isNotEmpty)
                   Text(
                     subtitle,
