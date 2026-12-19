@@ -52,10 +52,10 @@ class AuthController extends Controller
         abort_if($response->serverError() || $response->status() === 429, 503, 'Firebase belum bisa dijangkau.');
         $identity = $response->json('users.0');
         abort_unless($response->successful() && is_array($identity) && ! empty($identity['localId']) && ! empty($identity['email']), 401, 'Sesi Firebase tidak valid.');
-        abort_unless(($identity['emailVerified'] ?? false) === true, 403, 'Verifikasi email terlebih dahulu.');
-
         $uid = $identity['localId'];
         $email = strtolower($identity['email']);
+        $otpVerified = Cache::has('xema_signup_verified:'.$email);
+        abort_unless(($identity['emailVerified'] ?? false) === true || $otpVerified, 403, 'Verifikasi email terlebih dahulu.');
         $sessionUser = $request->bearerToken() ? auth('sanctum')->user() : null;
 
         $result = DB::transaction(function () use ($validated, $uid, $email, $sessionUser) {
@@ -260,6 +260,7 @@ class AuthController extends Controller
         }
 
         Cache::forget('xema_signup_otp:'.$email);
+        Cache::put('xema_signup_verified:'.$email, true, now()->addMinutes(30));
 
         return response()->json([
             'status' => 'success',

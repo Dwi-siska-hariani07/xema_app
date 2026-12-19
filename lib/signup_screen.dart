@@ -270,7 +270,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final password = _passwordController.text;
     final birthDate = _selectedDate!;
     String? createdUid;
-    var verificationSent = false;
 
     try {
       if (widget.nextScreenBuilder == null) {
@@ -317,13 +316,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   if (user == null || user.uid != createdUid) {
                     throw StateError('Silakan masuk untuk melanjutkan aktivasi akun.');
                   }
-                  await user.reload();
-                  final refreshed = FirebaseService.currentUser!;
-                  if (!refreshed.emailVerified && !verificationSent) {
-                    await refreshed.sendEmailVerification();
-                    verificationSent = true;
-                  }
-                  await FirebaseService.requireVerifiedEmail(sendIfUnverified: false);
                   final status = await ApiService.syncFirebaseSession(
                     pin: pin,
                     name: name,
