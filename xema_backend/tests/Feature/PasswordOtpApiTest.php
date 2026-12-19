@@ -82,4 +82,32 @@ class PasswordOtpApiTest extends TestCase
 
         $this->assertFalse(Cache::has('xema_signup_otp:baru@gmail.com'));
     }
+
+    public function test_send_password_otp_by_phone_resolves_registered_email(): void
+    {
+        Mail::fake();
+
+        User::factory()->create([
+            'email' => 'annisaliandes02@gmail.com',
+            'phone' => '085123435656',
+            'password' => Hash::make('oldpass123'),
+        ]);
+
+        // Unregistered phone fails with 422
+        $this->postJson('/api/auth/password-otp/send', [
+            'phone' => '081111111111',
+        ])->assertStatus(422)
+            ->assertJsonPath('status', 'error');
+
+        // Registered phone (even with spaces/+62) resolves user email and sends OTP
+        $send = $this->postJson('/api/auth/password-otp/send', [
+            'phone' => '0851 2343 5656',
+        ]);
+
+        $send->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('email', 'annisaliandes02@gmail.com');
+
+        $this->assertTrue(Cache::has('xema_pw_otp:annisaliandes02@gmail.com'));
+    }
 }

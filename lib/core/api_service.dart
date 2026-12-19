@@ -391,14 +391,23 @@ class ApiService {
     }
   }
 
-  static Future<({bool ok, String message})> sendPasswordOtp(
-      String email) async {
+  static Future<({bool ok, String message, String? email})> sendPasswordOtp({
+    String? email,
+    String? phone,
+  }) async {
     try {
+      final payload = <String, dynamic>{};
+      if (email != null && email.trim().isNotEmpty) {
+        payload['email'] = email.trim();
+      }
+      if (phone != null && phone.trim().isNotEmpty) {
+        payload['phone'] = phone.trim();
+      }
       final response = await http
           .post(
             Uri.parse('$baseUrl/auth/password-otp/send'),
             headers: _headers(),
-            body: jsonEncode({'email': email.trim()}),
+            body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 12));
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -407,17 +416,20 @@ class ApiService {
           ok: true,
           message: data['message']?.toString() ??
               'Kode OTP 6 digit telah dikirim ke email.',
+          email: data['email']?.toString(),
         );
       }
       return (
         ok: false,
         message: data['message']?.toString() ?? 'Gagal mengirim OTP ke email.',
+        email: null,
       );
     } catch (e) {
       debugPrint('ApiService sendPasswordOtp: $e');
       return (
         ok: false,
         message: 'Tidak dapat terhubung ke server untuk mengirim OTP.',
+        email: null,
       );
     }
   }

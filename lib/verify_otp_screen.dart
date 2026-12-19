@@ -263,12 +263,13 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                           String msg = 'Kode OTP baru dikirim!';
                           Color bg = const Color(0xFF52086B);
                           if (widget.email != null) {
-                            final res =
-                                await ApiService.sendPasswordOtp(widget.email!);
+                            final res = await ApiService.sendPasswordOtp(
+                              email: widget.email!,
+                            );
                             msg = res.message;
                             if (!res.ok) bg = const Color(0xFFC62828);
                           }
-                          if (!mounted) return;
+                          if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(msg),
@@ -341,7 +342,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                               email: widget.email!,
                               otp: otpCode,
                             );
-                            if (!mounted) return;
+                            if (!context.mounted) return;
                             if (!res.ok) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(

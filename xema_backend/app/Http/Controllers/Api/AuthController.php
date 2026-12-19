@@ -271,24 +271,85 @@ class AuthController extends Controller
     public function sendPasswordOtp(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['nullable', 'required_without:phone', 'email'],
+            'phone' => ['nullable', 'required_without:email', 'string'],
         ]);
 
-        $email = strtolower(trim($validated['email']));
-        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
-        if (! $user) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Email belum terdaftar di Xema.',
-            ], 422);
+        if (! empty($validated['email'])) {
+            $email = strtolower(trim($validated['email']));
+            $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+            if (! $user) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Email belum terdaftar di Xema.',
+                ], 422);
+            }
+        } else {
+            $normalizedPhone = $this->normalizePhone((string) ($validated['phone'] ?? ''));
+            if (strlen($normalizedPhone) < 8) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Nomor handphone tidak valid.',
+                ], 422);
+            }
+
+            $user = User::whereNotNull('phone')
+                ->where('phone', '!=', '')
+                ->get(['id', 'email', 'phone'])
+                ->first(fn (User $candidate) => $this->normalizePhone((string) $candidate->phone) === $normalizedPhone);
+
+            if (! $user || empty($user->email)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Nomor handphone belum terdaftar di Xema.',
+                ], 422);
+            }
+
+            $email = strtolower(trim($user->email));
         }
 
-        return $this->dispatchEmailOtp(
+        $otpResponse = $this->dispatchEmailOtp(
             'xema_pw_otp:'.$email,
             $email,
             'Kode OTP Reset Password Xema',
             'Reset Password'
         );
+
+        if ($otpResponse->getStatusCode() !== 200) {
+            return $otpResponse;
+        }
+
+        $payload = $otpResponse->getData(true);
+        $payload['email'] = $email;
+        if (empty($validated['email'])) {
+            $maskedEmail = $this->maskEmail($email);
+            $payload['message'] = "Kode OTP 6 digit telah dikirim ke Gmail terdaftar ({$maskedEmail}).";
+        }
+
+        return response()->json($payload);
+    }
+
+    private function normalizePhone(string $raw): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', $raw) ?? '';
+        if (str_starts_with($digits, '62')) {
+            return '0'.substr($digits, 2);
+        }
+
+        return $digits;
+    }
+
+    private function maskEmail(string $email): string
+    {
+        $parts = explode('@', $email, 2);
+        if (count($parts) !== 2) {
+            return $email;
+        }
+
+        [$local, $domain] = $parts;
+        $visible = substr($local, 0, min(2, strlen($local)));
+
+        return $visible.'***@'.$domain;
     }
 
     public function verifyPasswordOtp(Request $request): JsonResponse

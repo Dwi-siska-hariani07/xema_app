@@ -19,6 +19,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
 
   // State keyboard numerik in-app
   bool isKeyboardOpen = false;
+  bool _isSendingOtp = false;
 
   // Kode Warna Presisi Figma Xema
   final Color primaryPurple = const Color(0xFFB952DD); // #B952DD Tombol Get OTP
@@ -149,112 +150,52 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     emailCtrl.dispose();
   }
 
-  Future<void> _showEmailOtpDialog() async {
-    final emailCtrl = TextEditingController(
-      text: WalletService.userEmail.isNotEmpty ? WalletService.userEmail : '',
-    );
-    bool sending = false;
-    String? errorMsg;
+  Future<void> _handleGetOtp() async {
+    if (_isSendingOtp) return;
+    final phoneErr = WalletService.validateProviderPhone(_phoneController.text);
+    if (phoneErr != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              phoneErr,
+              style: GoogleFonts.poppins(fontSize: 12.5),
+            ),
+            backgroundColor: const Color(0xFFC62828),
+          ),
+        );
+      return;
+    }
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+    setState(() => _isSendingOtp = true);
+    final normalizedPhone =
+        WalletService.normalizePhoneDigits(_phoneController.text);
+    final res = await ApiService.sendPasswordOtp(phone: normalizedPhone);
+    if (!mounted) return;
+    setState(() => _isSendingOtp = false);
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            res.message,
+            style: GoogleFonts.poppins(fontSize: 12.5),
           ),
-          title: Text(
-            'Kirim OTP ke Email',
-            style: GoogleFonts.poppins(
-              fontWeight: FontWeight.w700,
-              fontSize: 17,
-              color: const Color(0xFF52086B),
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Masukkan email (Gmail) akun Xema kamu untuk menerima kode OTP 6 digit acak:',
-                style: GoogleFonts.poppins(fontSize: 12.5, color: Colors.black87),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  hintText: 'nama@gmail.com',
-                  errorText: errorMsg,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: sending ? null : () => Navigator.pop(ctx),
-              child: Text('Batal', style: GoogleFonts.poppins(color: Colors.grey[700])),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryPurple,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: sending
-                  ? null
-                  : () async {
-                      final email = emailCtrl.text.trim();
-                      if (email.isEmpty || !email.contains('@')) {
-                        setDialogState(
-                            () => errorMsg = 'Masukkan alamat email yang valid.');
-                        return;
-                      }
-                      setDialogState(() {
-                        sending = true;
-                        errorMsg = null;
-                      });
-                      final res = await ApiService.sendPasswordOtp(email);
-                      if (!ctx.mounted) return;
-                      if (!res.ok) {
-                        setDialogState(() {
-                          sending = false;
-                          errorMsg = res.message;
-                        });
-                        return;
-                      }
-                      Navigator.pop(ctx);
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(res.message, style: GoogleFonts.poppins()),
-                          backgroundColor: const Color(0xFF28A745),
-                        ),
-                      );
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => VerifyOtpScreen(email: email),
-                        ),
-                      );
-                    },
-              child: Text(
-                sending ? 'Mengirim...' : 'Kirim OTP',
-                style: GoogleFonts.poppins(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+          backgroundColor:
+              res.ok ? const Color(0xFF28A745) : const Color(0xFFC62828),
         ),
-      ),
-    );
-    emailCtrl.dispose();
+      );
+
+    if (res.ok && res.email != null && res.email!.isNotEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => VerifyOtpScreen(email: res.email),
+        ),
+      );
+    }
   }
 
   @override
@@ -471,26 +412,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                   width: 326,
                   height: 55,
                   child: GestureDetector(
-                    onTap: () {
-                      final phoneErr = WalletService.validateProviderPhone(
-                        _phoneController.text,
-                      );
-                      if (phoneErr != null) {
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                phoneErr,
-                                style: GoogleFonts.poppins(fontSize: 12.5),
-                              ),
-                              backgroundColor: const Color(0xFFC62828),
-                            ),
-                          );
-                        return;
-                      }
-                      _showEmailOtpDialog();
-                    },
+                    onTap: _isSendingOtp ? null : _handleGetOtp,
                     child: Container(
                       decoration: BoxDecoration(
                         color: primaryPurple,
@@ -508,14 +430,23 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                         ],
                       ),
                       child: Center(
-                        child: Text(
-                          'Get OTP',
-                          style: GoogleFonts.poppins(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+                        child: _isSendingOtp
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(
+                                'Get OTP',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
                       ),
                     ),
                   ),
