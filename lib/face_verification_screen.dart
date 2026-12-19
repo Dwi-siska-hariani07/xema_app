@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'beranda_screen.dart';
 
 class FaceVerificationScreen extends StatefulWidget {
@@ -27,30 +31,290 @@ enum FaceVerifyStep {
 class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   FaceVerifyStep _currentStep = FaceVerifyStep.guideline;
 
+  CameraController? _cameraController;
+  CameraDescription? _activeCamera;
+  FaceDetector? _faceDetector;
+  Timer? _livenessTimer;
+
+  bool _isInitializingCamera = false;
+  bool _isProcessingFrame = false;
+  bool _sawEyesOpen = false;
+  bool _sawBlink = false;
+  bool _livenessCompleted = false;
+  int _failedAttempts = 0;
+  String? _cameraError;
+  String _instructionTitle = 'Kedipkan Mata';
+  String _statusMessage = 'Posisikan wajah lurus di dalam lingkaran';
+
   // Warna presisi sesuai desain Figma
   final Color primaryPurple = const Color(0xFFC75FEB); // Ungu tombol & aksen
   final Color lightPurpleDome = const Color(0xFFE497FF); // Kubah lengkung kanan atas
   final Color bannerPurple = const Color(0xFFC75FEB); // Strip ungu Melakukan Verifikasi Wajah
   final Color textDark = const Color(0xFF1E1E1E);
 
-  void _startFaceVerification() {
+  @override
+  void dispose() {
+    _disposeCameraResources();
+    super.dispose();
+  }
+
+  Future<void> _disposeCameraResources() async {
+    _livenessTimer?.cancel();
+    _livenessTimer = null;
+    final controller = _cameraController;
+    _cameraController = null;
+    if (controller != null) {
+      try {
+        if (controller.value.isStreamingImages) {
+          await controller.stopImageStream();
+        }
+      } catch (_) {}
+      try {
+        await controller.dispose();
+      } catch (_) {}
+    }
+    try {
+      await _faceDetector?.close();
+    } catch (_) {}
+    _faceDetector = null;
+  }
+
+  Future<void> _startFaceVerification() async {
+    if (_failedAttempts >= 3) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Batas maksimal 3 kali percobaan tercapai.'),
+            backgroundColor: Color(0xFFC62828),
+          ),
+        );
+      return;
+    }
+
+    await _disposeCameraResources();
+    if (!mounted) return;
+
     setState(() {
       _currentStep = FaceVerifyStep.blinking;
+      _isInitializingCamera = true;
+      _cameraError = null;
+      _sawEyesOpen = false;
+      _sawBlink = false;
+      _livenessCompleted = false;
+      _instructionTitle = 'Kedipkan Mata';
+      _statusMessage = 'Membuka kamera depan...';
     });
 
-    // Simulasi deteksi kedipan mata setelah 2.5 detik
-    Timer(const Duration(milliseconds: 2500), () {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        throw CameraException(
+          'no_camera',
+          'Kamera tidak ditemukan di perangkat/emulator ini.',
+        );
+      }
+
+      _activeCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.front,
+        orElse: () => cameras.first,
+      );
+
+      _faceDetector = FaceDetector(
+        options: FaceDetectorOptions(
+          enableClassification: true,
+          minFaceSize: 0.2,
+          performanceMode: FaceDetectorMode.fast,
+        ),
+      );
+
+      final controller = CameraController(
+        _activeCamera!,
+        ResolutionPreset.medium,
+        enableAudio: false,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.nv21
+            : ImageFormatGroup.bgra8888,
+      );
+      _cameraController = controller;
+      await controller.initialize();
       if (!mounted) return;
+
       setState(() {
-        _currentStep = FaceVerifyStep.scanning;
+        _isInitializingCamera = false;
+        _statusMessage = 'Posisikan wajah lurus di dalam lingkaran';
       });
 
-      // Proses scanning wajah selama 2 detik
-      Timer(const Duration(milliseconds: 2200), () {
-        if (!mounted) return;
+      _startLivenessTimeout();
+      await controller.startImageStream(_processCameraImage);
+    } catch (e) {
+      await _disposeCameraResources();
+      if (!mounted) return;
+      setState(() {
+        _isInitializingCamera = false;
+        _cameraError =
+            'Kamera depan belum tersedia di perangkat/emulator ini.';
+        _statusMessage = 'Gunakan webcam emulator atau Mode Demo di bawah.';
+      });
+    }
+  }
+
+  void _startLivenessTimeout() {
+    _livenessTimer?.cancel();
+    _livenessTimer = Timer(const Duration(seconds: 20), () async {
+      if (!mounted || _livenessCompleted) return;
+      await _disposeCameraResources();
+      if (!mounted) return;
+      setState(() {
+        _failedAttempts++;
+        _cameraError = _failedAttempts >= 3
+            ? 'Gagal 3 kali. Silakan kembali dan ulangi proses.'
+            : 'Waktu habis sebelum kedipan terdeteksi.';
+        _statusMessage = _failedAttempts >= 3
+            ? 'Batas maksimal 3 kali percobaan tercapai.'
+            : 'Percobaan gagal. Tekan Coba Lagi.';
+      });
+    });
+  }
+
+  Future<void> _processCameraImage(CameraImage image) async {
+    if (_isProcessingFrame || _livenessCompleted || _faceDetector == null) {
+      return;
+    }
+    _isProcessingFrame = true;
+
+    try {
+      final inputImage = _toInputImage(image);
+      if (inputImage == null) {
+        _isProcessingFrame = false;
+        return;
+      }
+
+      final faces = await _faceDetector!.processImage(inputImage);
+      if (!mounted || _livenessCompleted) {
+        _isProcessingFrame = false;
+        return;
+      }
+
+      if (faces.isEmpty) {
         setState(() {
-          _currentStep = FaceVerifyStep.successDialog;
+          _statusMessage = 'Wajah belum terdeteksi, hadap kamera depan';
         });
+      } else if (faces.length > 1) {
+        setState(() {
+          _statusMessage = 'Pastikan hanya 1 wajah di depan kamera';
+        });
+      } else {
+        final face = faces.first;
+        final left = face.leftEyeOpenProbability;
+        final right = face.rightEyeOpenProbability;
+        if (left != null && right != null) {
+          if (!_sawEyesOpen && left > 0.55 && right > 0.55) {
+            setState(() {
+              _sawEyesOpen = true;
+              _statusMessage = 'Wajah terdeteksi! Kedipkan mata sekarang';
+            });
+          } else if (_sawEyesOpen &&
+              !_sawBlink &&
+              (left < 0.28 || right < 0.28)) {
+            setState(() {
+              _sawBlink = true;
+              _statusMessage = 'Kedipan terdeteksi, buka mata kembali...';
+            });
+          } else if (_sawBlink && left > 0.55 && right > 0.55) {
+            await _completeLivenessScan();
+          }
+        }
+      }
+    } catch (_) {
+      // Abaikan frame yang gagal diproses
+    } finally {
+      _isProcessingFrame = false;
+    }
+  }
+
+  InputImage? _toInputImage(CameraImage image) {
+    final camera = _activeCamera;
+    final controller = _cameraController;
+    if (camera == null || controller == null) return null;
+
+    final sensorOrientation = camera.sensorOrientation;
+    InputImageRotation? rotation;
+    if (Platform.isIOS) {
+      rotation = InputImageRotationValue.fromRawValue(sensorOrientation);
+    } else if (Platform.isAndroid) {
+      const orientations = {
+        DeviceOrientation.portraitUp: 0,
+        DeviceOrientation.landscapeLeft: 90,
+        DeviceOrientation.portraitDown: 180,
+        DeviceOrientation.landscapeRight: 270,
+      };
+      var rotationCompensation =
+          orientations[controller.value.deviceOrientation];
+      if (rotationCompensation == null) return null;
+      if (camera.lensDirection == CameraLensDirection.front) {
+        rotationCompensation = (sensorOrientation + rotationCompensation) % 360;
+      } else {
+        rotationCompensation =
+            (sensorOrientation - rotationCompensation + 360) % 360;
+      }
+      rotation = InputImageRotationValue.fromRawValue(rotationCompensation);
+    }
+    if (rotation == null) return null;
+
+    final format = InputImageFormatValue.fromRawValue(image.format.raw);
+    if (format == null ||
+        (Platform.isAndroid && format != InputImageFormat.nv21) ||
+        (Platform.isIOS && format != InputImageFormat.bgra8888)) {
+      return null;
+    }
+    if (image.planes.length != 1) return null;
+    final plane = image.planes.first;
+
+    return InputImage.fromBytes(
+      bytes: plane.bytes,
+      metadata: InputImageMetadata(
+        size: Size(image.width.toDouble(), image.height.toDouble()),
+        rotation: rotation,
+        format: format,
+        bytesPerRow: plane.bytesPerRow,
+      ),
+    );
+  }
+
+  Future<void> _completeLivenessScan() async {
+    if (_livenessCompleted) return;
+    _livenessCompleted = true;
+    await _disposeCameraResources();
+    if (!mounted) return;
+
+    setState(() {
+      _currentStep = FaceVerifyStep.scanning;
+      _instructionTitle = 'Memverifikasi Wajah';
+      _statusMessage = 'Kedipan mata valid (manusia asli)';
+    });
+
+    Timer(const Duration(milliseconds: 1600), () {
+      if (!mounted) return;
+      setState(() {
+        _currentStep = FaceVerifyStep.successDialog;
+      });
+    });
+  }
+
+  void _runDemoFallback() {
+    _livenessCompleted = false;
+    setState(() {
+      _cameraError = null;
+      _currentStep = FaceVerifyStep.scanning;
+      _instructionTitle = 'Simulasi Verifikasi';
+      _statusMessage = 'Memverifikasi liveness wajah...';
+    });
+
+    Timer(const Duration(milliseconds: 1800), () {
+      if (!mounted) return;
+      setState(() {
+        _currentStep = FaceVerifyStep.successDialog;
       });
     });
   }
@@ -313,23 +577,19 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildGuidelinePoint(
-                          'Pastikan wajah kamu terlihat dengan pencahayaan yang cukup, tidak buram dan tidak gelap.',
+                          'Pastikan wajah terlihat jelas di dalam bingkai dengan pencahayaan cukup, tidak buram dan tidak gelap.',
                         ),
                         const SizedBox(height: 7),
                         _buildGuidelinePoint(
-                          'Kedipkan mata untuk verifikasi wajah.',
+                          'Verifikasi ini memastikan kamu adalah pengguna asli (anti-bot) tanpa perlu melampirkan foto KTP.',
                         ),
                         const SizedBox(height: 7),
                         _buildGuidelinePoint(
-                          'Foto yang diambil tidak perlu disertai foto KTP.',
+                          'Posisikan wajah lurus menghadap kamera depan, lalu kedipkan mata saat diminta.',
                         ),
                         const SizedBox(height: 7),
                         _buildGuidelinePoint(
-                          'Pastikan scan wajah dengan posisi lurus.',
-                        ),
-                        const SizedBox(height: 7),
-                        _buildGuidelinePoint(
-                          'Pengambilan gambar hanya dapat dilakukan maksimal 3 kali.',
+                          'Percobaan verifikasi hanya dapat dilakukan maksimal 3 kali.',
                         ),
                       ],
                     ),
@@ -388,6 +648,8 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   // ===========================================================================
   Widget _buildScanningStep() {
     final isScanning = _currentStep == FaceVerifyStep.scanning;
+    final hasCameraPreview =
+        _cameraController != null && _cameraController!.value.isInitialized;
 
     return Positioned.fill(
       top: 110,
@@ -408,60 +670,104 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 36),
+          const SizedBox(height: 30),
 
           // Teks Instruksi: "Kedipkan Mata" ungu di tengah
           Text(
-            'Kedipkan Mata',
+            _instructionTitle,
             style: GoogleFonts.robotoSlab(
               fontSize: 20,
               fontWeight: FontWeight.bold,
               color: primaryPurple,
             ),
           ),
-          const SizedBox(height: 44),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Text(
+              _statusMessage,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
 
-          // Lingkaran Preview Wajah (210x210):
-          // Screen 2 polos tanpa border/glow, Screen 3 border ungu solid tipis tanpa glow buram
+          // Lingkaran Preview Kamera / Wajah (210x210)
           Center(
             child: Container(
               width: 210,
               height: 210,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: isScanning
-                    ? Border.all(
-                        color: primaryPurple,
-                        width: 2.5,
-                      )
-                    : null,
+                border: Border.all(
+                  color: isScanning
+                      ? primaryPurple
+                      : (_sawBlink
+                          ? const Color(0xFF28A745)
+                          : primaryPurple.withValues(alpha: 0.45)),
+                  width: 3,
+                ),
               ),
               child: ClipOval(
-                child: Image.asset(
-                  'assets/images/face_avatar_v.png',
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    'assets/images/face_photo_correct.png',
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: const Color(0xFFF3D8FF),
-                      child: const Icon(
-                        Icons.face,
-                        size: 100,
-                        color: Color(0xFF772096),
-                      ),
-                    ),
-                  ),
-                ),
+                child: hasCameraPreview
+                    ? FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width:
+                              _cameraController!.value.previewSize?.height ??
+                                  210,
+                          height:
+                              _cameraController!.value.previewSize?.width ??
+                                  210,
+                          child: CameraPreview(_cameraController!),
+                        ),
+                      )
+                    : (_cameraError != null
+                        ? Container(
+                            color: const Color(0xFFF6ECFA),
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.videocam_off_outlined,
+                                  size: 48,
+                                  color: primaryPurple,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _cameraError!,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    color: textDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Image.asset(
+                            'assets/images/face_avatar_v.png',
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: const Color(0xFFF3D8FF),
+                              child: const Icon(
+                                Icons.face,
+                                size: 100,
+                                color: Color(0xFF772096),
+                              ),
+                            ),
+                          )),
               ),
             ),
           ),
-          const SizedBox(height: 35),
+          const SizedBox(height: 24),
 
-          // Indikator Loading saat Scanning (Screen 3)
-          if (isScanning)
+          if (_isInitializingCamera || isScanning)
             Column(
               children: [
                 SizedBox(
@@ -472,15 +778,77 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
                     valueColor: AlwaysStoppedAnimation<Color>(primaryPurple),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
-                  'Sedang memverifikasi...',
+                  isScanning
+                      ? 'Sedang memverifikasi...'
+                      : 'Menyiapkan kamera depan...',
                   style: GoogleFonts.robotoSlab(
                     fontSize: 12,
                     color: Colors.grey.shade600,
                   ),
                 ),
               ],
+            )
+          else if (_cameraError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 36),
+              child: Column(
+                children: [
+                  if (_failedAttempts < 3)
+                    SizedBox(
+                      width: double.infinity,
+                      height: 42,
+                      child: OutlinedButton(
+                        onPressed: _startFaceVerification,
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: primaryPurple),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          'Coba Kamera Lagi (${3 - _failedAttempts}x sisa)',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: primaryPurple,
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 42,
+                    child: ElevatedButton(
+                      onPressed: _runDemoFallback,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryPurple,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        'Lanjutkan Mode Demo',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Text(
+              'Percobaan ke-${_failedAttempts + 1} dari 3',
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                color: Colors.grey.shade600,
+              ),
             ),
         ],
       ),
@@ -551,11 +919,9 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // Teks "Reset Successfull" / "Verification Success"
+                // Teks "Verification Successfull"
                 Text(
-                  widget.isFromResetPassword
-                      ? 'Reset Successfull'
-                      : 'Verification Successfull',
+                  'Verification Successfull',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
                     fontSize: 18,
@@ -577,7 +943,9 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        widget.isFromResetPassword ? 'Lanjut' : 'Lanjut ke Beranda',
+                        widget.isFromResetPassword
+                            ? 'Lanjut Reset Password'
+                            : 'Lanjut ke Beranda',
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
