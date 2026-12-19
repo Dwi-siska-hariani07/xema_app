@@ -69,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 2: Konfirmasi Tarik Tunai
-    expect(find.text('Total Pembayaran'), findsOneWidget);
+    expect(find.text('Total Penarikan'), findsOneWidget);
     expect(find.text('Rp 200.000'), findsOneWidget);
     expect(find.text('Konfirmasi'), findsOneWidget);
 

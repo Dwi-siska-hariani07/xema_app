@@ -360,6 +360,7 @@ class TransactionController extends Controller
         $usedCount = Transaction::where('user_id', $request->user()->id)
             ->where('type', 'tarik_tunai')
             ->where('status', 'success')
+            ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
             ->count();
         $freeLimit = 20;
         $standardFee = 4000;
@@ -428,6 +429,7 @@ class TransactionController extends Controller
             $usedFreeCount = Transaction::where('user_id', $user->id)
                 ->where('type', 'tarik_tunai')
                 ->where('status', 'success')
+                ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
                 ->count();
             $adminFee = $usedFreeCount < 20 ? 0 : 4000;
             $totalAmount = $amount + $adminFee;

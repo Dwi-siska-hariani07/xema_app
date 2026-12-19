@@ -493,8 +493,8 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
             ),
             child: Text(
               _remainingFreeQuota > 0
-                  ? 'Gratis biaya admin ($_remainingFreeQuota/20x penarikan tersisa). Setelahnya Rp 4.000.'
-                  : 'Kuota gratis 20x habis. Biaya admin Rp 4.000 per penarikan.',
+                  ? 'Gratis biaya admin ($_remainingFreeQuota/20x bulan ini). Setelahnya Rp 4.000.'
+                  : 'Kuota gratis 20x bulan ini habis. Biaya admin Rp 4.000 per penarikan.',
               style: GoogleFonts.poppins(
                 fontSize: 11.5 * scale,
                 fontWeight: FontWeight.w500,
@@ -860,7 +860,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Total Pembayaran',
+                            'Total Penarikan',
                             style: GoogleFonts.robotoSlab(
                               fontSize: 24 * scale,
                               fontWeight: FontWeight.w700,
