@@ -1688,7 +1688,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
     {
       'title': '20rb',
       'badge': '+1.000',
-      'quota': '8 GB',
+      'quota': '7 GB',
       'subtitle': 'Berlaku untuk 7 hari',
       'price': 'Rp20.000',
       'basePrice': 20000
@@ -1696,7 +1696,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
     {
       'title': '30rb',
       'badge': '+2.500',
-      'quota': '12 GB',
+      'quota': '10 GB',
       'subtitle': 'Berlaku untuk 14 hari',
       'price': 'Rp30.000',
       'basePrice': 30000
@@ -1704,7 +1704,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
     {
       'title': '35rb',
       'badge': '+2.500',
-      'quota': '15 GB',
+      'quota': '11 GB',
       'subtitle': 'Berlaku untuk 14 hari',
       'price': 'Rp35.000',
       'basePrice': 35000
@@ -1712,7 +1712,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
     {
       'title': '50rb',
       'badge': '+5.000',
-      'quota': '14 GB',
+      'quota': '15 GB',
       'subtitle': 'Berlaku untuk 30 hari',
       'price': 'Rp50.000',
       'basePrice': 50000
