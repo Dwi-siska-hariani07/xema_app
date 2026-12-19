@@ -1566,7 +1566,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    'TIPS:',
+                                    'KETENTUAN:',
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 18,
                                       fontWeight: FontWeight.bold,
