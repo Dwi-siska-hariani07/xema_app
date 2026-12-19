@@ -156,48 +156,95 @@ class _KoinScreenState extends State<KoinScreen> {
                 child: Column(
                   children: [
                     // ========================================================
-                    // 2. KARTU TOTAL POIN (GAMBAR KEDUA FIGMA 100% PERSIS)
+                    // 2. KARTU TOTAL POIN DINAMIS (OTOMATIS DARI DATABASE)
                     // ========================================================
-                    Image.asset(
-                      'assets/images/koin_total_card.png',
-                      width: double.infinity,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 8),
                     ValueListenableBuilder<int>(
                       valueListenable: WalletService.pointsNotifier,
                       builder: (context, pts, _) {
                         return Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF6E7FF),
-                            borderRadius: BorderRadius.circular(14),
+                            color: const Color(0xFFE9CAF7),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: const Color(0xFFCA31FF),
+                              width: 1.4,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x40772096),
+                                blurRadius: 10,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  'Poin Aktif Kamu:',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF52086B),
-                                  ),
+                              Image.asset(
+                                'assets/images/coin_stack_hd.png',
+                                width: 86,
+                                height: 102,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.monetization_on,
+                                  color: Color(0xFFE5A93C),
+                                  size: 64,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  '${WalletService.formatRupiah(pts)} POIN',
-                                  textAlign: TextAlign.right,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.robotoSlab(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFFCA31FF),
-                                  ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Total Poin',
+                                      style: GoogleFonts.robotoSlab(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF42045C),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              WalletService.formatRupiah(pts),
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.black,
+                                                height: 1.1,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              WalletService
+                                                  .formatPointsAsRupiah(pts),
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.bold,
+                                                color: const Color(0xFF42045C),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],

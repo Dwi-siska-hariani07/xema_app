@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -89,10 +90,12 @@ class FirebaseService {
       final notification = message.notification;
       if (notification == null) return;
 
+      final title = notification.title ?? 'Xema App';
+      final body = notification.body ?? '';
       _localNotifications.show(
-        id: notification.hashCode,
-        title: notification.title ?? 'Xema App',
-        body: notification.body ?? '',
+        id: title.hashCode ^ body.hashCode,
+        title: title,
+        body: body,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             _highImportanceChannel.id,
@@ -105,6 +108,33 @@ class FirebaseService {
         ),
       );
     });
+  }
+
+  /// Menampilkan pop-up notifikasi langsung di perangkat Android saat penukaran poin atau transaksi berhasil.
+  static Future<void> showLocalNotification({
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb || !isReady) return;
+    try {
+      await _localNotifications.show(
+        id: title.hashCode ^ body.hashCode,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _highImportanceChannel.id,
+            _highImportanceChannel.name,
+            channelDescription: _highImportanceChannel.description,
+            importance: Importance.max,
+            priority: Priority.high,
+            icon: '@mipmap/ic_launcher',
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Gagal menampilkan notifikasi lokal: $e');
+    }
   }
 
   static Future<void> _ensureGoogleInitialized() async {
@@ -247,6 +277,9 @@ class FirebaseService {
     }
     if (error is GoogleSignInException) {
       return 'Login Google gagal: ${error.description ?? error.code.name}';
+    }
+    if (error is TimeoutException) {
+      return 'Koneksi ke server melebihi batas waktu. Pastikan server backend dan internet aktif, lalu coba lagi.';
     }
     return 'Terjadi kesalahan: $error';
   }

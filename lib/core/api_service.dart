@@ -92,7 +92,7 @@ class ApiService {
                   '${birthDate.year.toString().padLeft(4, '0')}-${birthDate.month.toString().padLeft(2, '0')}-${birthDate.day.toString().padLeft(2, '0')}',
           }),
         )
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 25));
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final status = data['status'];
@@ -159,7 +159,7 @@ class ApiService {
             Uri.parse('$baseUrl/transactions'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -213,7 +213,7 @@ class ApiService {
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/transfer-rules'), headers: _headers(authenticated: true))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
@@ -357,7 +357,7 @@ class ApiService {
             Uri.parse('$baseUrl/transactions/$transactionId/status'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -387,7 +387,7 @@ class ApiService {
               'weight_gram': weightGram,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -409,7 +409,7 @@ class ApiService {
             Uri.parse('$baseUrl/shipments'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final list = data['data'] as List<dynamic>? ?? [];
@@ -473,7 +473,7 @@ class ApiService {
             Uri.parse('$baseUrl/wallet'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final wallet = data['wallet'] as Map<String, dynamic>?;
@@ -488,6 +488,7 @@ class ApiService {
 
   static Future<({bool ok, String message})> redeemXemaPoints({
     required int pointsCost,
+    int? cashReward,
   }) async {
     if (authToken == null) {
       return (ok: false, message: 'Silakan login kembali.');
@@ -500,7 +501,7 @@ class ApiService {
             headers: _headers(authenticated: true),
             body: jsonEncode({'points_cost': pointsCost}),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 12));
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final wallet = data['wallet'] as Map<String, dynamic>?;
       if (wallet != null) {
@@ -509,6 +510,14 @@ class ApiService {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         await Future.wait([fetchTransactions(), fetchNotifications()]);
+        final tx = data['transaction'] as Map<String, dynamic>?;
+        final resolvedCash =
+            (tx?['total_amount'] as num?)?.toInt() ?? cashReward ?? (pointsCost ~/ 10);
+        await FirebaseService.showLocalNotification(
+          title: 'Penukaran Xema Poin Berhasil',
+          body:
+              'Penukaran ${WalletService.formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${WalletService.formatRupiah(resolvedCash)} telah ditambahkan ke Xema Wallet.',
+        );
         return (
           ok: true,
           message: data['message']?.toString() ?? 'Penukaran Xema Poin berhasil!',
@@ -642,7 +651,7 @@ class ApiService {
             Uri.parse('$baseUrl/notifications'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final rows = decoded['data'] as List<dynamic>? ?? [];

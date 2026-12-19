@@ -543,6 +543,13 @@ class WalletService {
     );
   }
 
+  /// Menghitung nilai tukar rupiah dari jumlah Xema Poin (10 POIN = Rp 1 / 100.000 POIN = Rp 10.000).
+  static String formatPointsAsRupiah(int points) {
+    final wholeRupiah = points ~/ 10;
+    final remainder = points % 10;
+    return 'Rp ${formatRupiah(wholeRupiah)},${remainder}0';
+  }
+
   /// Menukar Xema Poin menjadi saldo wallet secara lokal (untuk mode offline/test).
   static bool redeemPoints({
     required int pointsCost,
@@ -558,6 +565,18 @@ class WalletService {
       deductWallet: false,
       isIncome: true,
     );
+    final updatedNotifs = List<Map<String, dynamic>>.from(
+      notificationsNotifier.value,
+    );
+    updatedNotifs.insert(0, {
+      'title': 'Penukaran Xema Poin Berhasil',
+      'body':
+          'Penukaran ${formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${formatRupiah(cashReward)} telah ditambahkan ke Xema Wallet.',
+      'date': 'Baru saja',
+      'type': 'transaction',
+      'is_read': false,
+    });
+    notificationsNotifier.value = updatedNotifs;
     return true;
   }
 
@@ -575,10 +594,22 @@ class WalletService {
     }
 
     if (ApiService.authToken != null) {
-      return ApiService.redeemXemaPoints(pointsCost: pointsCost);
+      return ApiService.redeemXemaPoints(
+        pointsCost: pointsCost,
+        cashReward: cashReward,
+      );
     }
 
     final ok = redeemPoints(pointsCost: pointsCost, cashReward: cashReward);
+    if (ok) {
+      unawaited(
+        FirebaseService.showLocalNotification(
+          title: 'Penukaran Xema Poin Berhasil',
+          body:
+              'Penukaran ${formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${formatRupiah(cashReward)} telah ditambahkan ke Xema Wallet.',
+        ),
+      );
+    }
     return (
       ok: ok,
       message: ok
