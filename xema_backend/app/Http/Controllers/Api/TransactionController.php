@@ -170,10 +170,14 @@ class TransactionController extends Controller
 
         if ($result['transaction']->status === 'success') {
             $formattedAmount = number_format($totalAmount, 0, ',', '.');
+            $earnedPoints = self::calculateXemaPoints($validated['type'], $amount);
+            $pointsSuffix = $earnedPoints > 0
+                ? ' Selamat, kamu mendapat +'.number_format($earnedPoints, 0, ',', '.').' Xema Poin!'
+                : '';
             $fcmService->sendToUser(
                 $user,
                 'Transaksi Xema Berhasil',
-                "{$validated['title']} senilai Rp {$formattedAmount} berhasil diproses.",
+                "{$validated['title']} senilai Rp {$formattedAmount} berhasil diproses.{$pointsSuffix}",
                 'transaction'
             );
             $emailService->sendIfOutgoing($user, $result['transaction']);
@@ -267,10 +271,14 @@ class TransactionController extends Controller
         $fresh = $transaction->fresh();
         if ($settledNow && $fresh && $fresh->user) {
             $formattedAmount = number_format($fresh->total_amount, 0, ',', '.');
+            $earnedPoints = self::calculateXemaPoints($fresh->type, (int) $fresh->amount);
+            $pointsSuffix = $earnedPoints > 0
+                ? ' Selamat, kamu mendapat +'.number_format($earnedPoints, 0, ',', '.').' Xema Poin!'
+                : '';
             $fcmService->sendToUser(
                 $fresh->user,
                 'Transaksi Xema Berhasil',
-                "{$fresh->title} senilai Rp {$formattedAmount} berhasil dibayar.",
+                "{$fresh->title} senilai Rp {$formattedAmount} berhasil dibayar.{$pointsSuffix}",
                 'transaction'
             );
             ($emailService ?? app(TransactionEmailService::class))->sendIfOutgoing($fresh->user, $fresh);

@@ -173,6 +173,12 @@ class XemaPointsRedeemApiTest extends TestCase
             ->assertStatus(201)
             ->assertJsonPath('wallet.xema_points', 1000);
 
+        $this->assertDatabaseHas('push_notifications', [
+            'user_id' => $user->id,
+            'title' => 'Transaksi Xema Berhasil',
+            'body' => 'Pulsa 10rb senilai Rp 7.000 berhasil diproses. Selamat, kamu mendapat +1.000 Xema Poin!',
+        ]);
+
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/transactions', [
                 'type' => 'kuota',
