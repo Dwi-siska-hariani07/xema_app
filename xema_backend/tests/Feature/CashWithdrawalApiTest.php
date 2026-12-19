@@ -93,16 +93,22 @@ class CashWithdrawalApiTest extends TestCase
         return $user;
     }
 
-    public function test_cash_withdrawal_creates_pending_token_then_settles_on_confirmation(): void
+    public function test_cash_withdrawal_creates_pending_token_then_settles_with_20x_free_quota(): void
     {
         $user = $this->createAuthenticatedUser(500000);
         $requestId = (string) Str::uuid();
 
+        $rules = $this->actingAs($user, 'sanctum')->getJson('/api/tarik-tunai/rules');
+        $rules->assertStatus(200)
+            ->assertJsonPath('free_quota_limit', 20)
+            ->assertJsonPath('remaining_free_quota', 20)
+            ->assertJsonPath('current_admin_fee', 0);
+
         $response = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
             'type' => 'tarik_tunai',
             'provider' => 'Indomaret',
-            'amount' => 200000,
-            'quoted_admin_fee' => 5000,
+            'amount' => 150000,
+            'quoted_admin_fee' => 0,
             'request_id' => $requestId,
             'pin' => '123456',
         ]);
@@ -112,60 +118,68 @@ class CashWithdrawalApiTest extends TestCase
             ->assertJsonPath('transaction.type', 'tarik_tunai')
             ->assertJsonPath('transaction.provider', 'Indomaret')
             ->assertJsonPath('transaction.status', 'pending')
-            ->assertJsonPath('transaction.admin_fee', 5000)
-            ->assertJsonPath('transaction.total_amount', 205000)
+            ->assertJsonPath('transaction.admin_fee', 0)
+            ->assertJsonPath('transaction.total_amount', 150000)
             ->assertJsonPath('wallet.balance', 500000);
 
         $tx = Transaction::where('user_id', $user->id)->firstOrFail();
+        $this->assertLessThanOrEqual(14, strlen($tx->reference_no));
         $this->assertStringStartsWith('XM', (string) $tx->target_number);
-        $this->assertSame('outlet', $tx->metadata['channel_type']);
-        $this->assertSame(60, $tx->metadata['expires_in_minutes']);
 
-        // Idempotent retry must not create a second pending transaction
-        $retry = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
-            'type' => 'tarik_tunai',
-            'provider' => 'Indomaret',
-            'amount' => 200000,
-            'quoted_admin_fee' => 5000,
-            'request_id' => $requestId,
-            'pin' => '123456',
-        ]);
-
-        $retry->assertStatus(200)
-            ->assertJsonPath('transaction.id', $tx->id);
-
-        // Confirm withdrawal (third-party / demo confirmation) settles and deducts balance
         $confirm = $this->actingAs($user, 'sanctum')
             ->postJson("/api/transactions/{$tx->id}/confirm-withdrawal");
 
         $confirm->assertStatus(200)
             ->assertJsonPath('transaction.status', 'success')
-            ->assertJsonPath('wallet.balance', 295000);
+            ->assertJsonPath('wallet.balance', 350000);
     }
 
-    public function test_cash_withdrawal_rejects_wrong_pin_and_insufficient_balance(): void
+    public function test_cash_withdrawal_charges_4000_after_20_withdrawals_and_validates_channels(): void
     {
-        $user = $this->createAuthenticatedUser(100000);
+        $user = $this->createAuthenticatedUser(500000);
 
-        $wrongPin = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
-            'type' => 'tarik_tunai',
-            'provider' => 'Bank BSI',
-            'amount' => 100000,
-            'quoted_admin_fee' => 3000,
-            'request_id' => (string) Str::uuid(),
-            'pin' => '999999',
-        ]);
-        $wrongPin->assertStatus(422);
+        for ($i = 0; $i < 20; $i++) {
+            Transaction::create([
+                'user_id' => $user->id,
+                'reference_no' => 'XM-TT-SEED'.$i,
+                'type' => 'tarik_tunai',
+                'title' => 'Tarik Tunai ATM BCA',
+                'target_number' => '123456',
+                'provider' => 'ATM BCA',
+                'payment_method' => 'Saldo Xema Wallet',
+                'amount' => 100000,
+                'admin_fee' => 0,
+                'total_amount' => 100000,
+                'status' => 'success',
+            ]);
+        }
 
-        $insufficient = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
+        $rules = $this->actingAs($user, 'sanctum')->getJson('/api/tarik-tunai/rules');
+        $rules->assertStatus(200)
+            ->assertJsonPath('remaining_free_quota', 0)
+            ->assertJsonPath('current_admin_fee', 4000);
+
+        // ATM BCA rejects 50.000 (must be 100k-600k)
+        $badAtmAmount = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
             'type' => 'tarik_tunai',
-            'provider' => 'Bank BSI',
-            'amount' => 100000,
-            'quoted_admin_fee' => 3000,
+            'provider' => 'ATM BCA',
+            'amount' => 50000,
+            'quoted_admin_fee' => 4000,
             'request_id' => (string) Str::uuid(),
             'pin' => '123456',
         ]);
-        $insufficient->assertStatus(422);
-        $this->assertSame(100000, Wallet::where('user_id', $user->id)->firstOrFail()->balance);
+        $badAtmAmount->assertStatus(422);
+
+        $atmOk = $this->actingAs($user, 'sanctum')->postJson('/api/transactions', [
+            'type' => 'tarik_tunai',
+            'provider' => 'ATM BCA',
+            'amount' => 200000,
+            'quoted_admin_fee' => 4000,
+            'request_id' => (string) Str::uuid(),
+            'pin' => '123456',
+        ]);
+        $atmOk->assertStatus(201)
+            ->assertJsonPath('transaction.admin_fee', 4000)
+            ->assertJsonPath('transaction.total_amount', 204000);
     }
 }

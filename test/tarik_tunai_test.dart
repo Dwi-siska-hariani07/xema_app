@@ -45,23 +45,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Step 0: Pilih Metode (Hanya Bank BSI, Indomaret, Alfamart / Alfamidi)
+    // Step 0: Pilih Metode (Hanya ATM BCA, Indomaret, Alfamart / Alfamidi)
     expect(find.text('VIA ATM'), findsOneWidget);
-    expect(find.text('Bank BSI'), findsOneWidget);
-    expect(find.text('Bank BCA'), findsNothing);
+    expect(find.text('ATM BCA'), findsOneWidget);
+    expect(find.text('Bank BSI'), findsNothing);
     expect(find.text('ATMi'), findsNothing);
     expect(find.text('VIA kasir outlet'), findsOneWidget);
     expect(find.text('Indomaret'), findsOneWidget);
     expect(find.text('Alfamart / Alfamidi'), findsOneWidget);
 
-    // Tap 'Bank BSI'
-    await tester.tap(find.text('Bank BSI'));
+    // Tap 'ATM BCA'
+    await tester.tap(find.text('ATM BCA'));
     await tester.pumpAndSettle();
 
-    // Step 1: Nominal Selection
+    // Step 1: Nominal Selection (ATM BCA: 100k - 600k, Gratis admin 20x)
     expect(find.text('Sumber saldo'), findsOneWidget);
     expect(find.text('200.000'), findsOneWidget);
-    expect(find.text('Rp205.000'), findsOneWidget);
+    expect(find.text('600.000'), findsOneWidget);
+    expect(find.text('Rp 200.000'), findsOneWidget);
 
     // Tap nominal '200.000'
     await tester.tap(find.text('200.000'));
@@ -69,7 +70,7 @@ void main() {
 
     // Step 2: Konfirmasi Tarik Tunai
     expect(find.text('Total Pembayaran'), findsOneWidget);
-    expect(find.text('Rp 205.000'), findsOneWidget);
+    expect(find.text('Rp 200.000'), findsOneWidget);
     expect(find.text('Konfirmasi'), findsOneWidget);
 
     // Tap Konfirmasi
@@ -90,7 +91,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
     expect(find.text('Menunggu Penarikan'), findsOneWidget);
-    expect(find.text('Kode Token Bank BSI'), findsOneWidget);
+    expect(find.text('Kode Token ATM BCA'), findsOneWidget);
     expect(find.text('Simulasi Kasir/ATM Konfirmasi'), findsOneWidget);
     // Saldo belum terpotong sebelum konfirmasi pihak ketiga
     expect(WalletService.saldo, 76565000.0);
@@ -101,12 +102,16 @@ void main() {
 
     // Step 5: Bukti Transaksi
     expect(find.text('SUKSES!'), findsOneWidget);
+    expect(find.text('Tarik Tunai Dari:'), findsOneWidget);
+    expect(find.text('Tarik Tunai Melalui:'), findsOneWidget);
+    expect(find.text('ID Transaksi:'), findsOneWidget);
     expect(find.text('Kode Penarikan:'), findsOneWidget);
+    expect(find.text('Order ID:'), findsNothing);
     expect(find.text('TOTAL'), findsOneWidget);
-    expect(find.text('Rp 205.000'), findsOneWidget);
+    expect(find.text('Rp 200.000'), findsOneWidget);
     expect(find.text('OK'), findsOneWidget);
 
-    // Verifikasi saldo berkurang setelah konfirmasi
-    expect(WalletService.saldo, 76360000.0);
+    // Verifikasi saldo berkurang setelah konfirmasi (gratis admin 20x)
+    expect(WalletService.saldo, 76365000.0);
   });
 }

@@ -37,6 +37,7 @@ Route::middleware(['auth:sanctum', RequireCompletedFirebaseProfile::class])->gro
     Route::post('/notifications/test', [WalletController::class, 'sendTestNotification']);
 
     Route::get('/transfer-rules', [TransactionController::class, 'transferRules']);
+    Route::get('/tarik-tunai/rules', [TransactionController::class, 'cashWithdrawalRules']);
     Route::post('/topups/midtrans/check', [TransactionController::class, 'checkMidtransTopup'])->middleware('throttle:15,1');
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::post('/transactions', [TransactionController::class, 'store']);
