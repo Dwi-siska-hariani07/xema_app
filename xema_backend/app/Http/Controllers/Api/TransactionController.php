@@ -117,8 +117,8 @@ class TransactionController extends Controller
             if (! $wallet) {
                 $wallet = Wallet::create([
                     'user_id' => $user->id,
-                    'balance' => 1500000,
-                    'xema_points' => 2500,
+                    'balance' => 0,
+                    'xema_points' => 0,
                     'gold_grams' => 0,
                 ]);
             }

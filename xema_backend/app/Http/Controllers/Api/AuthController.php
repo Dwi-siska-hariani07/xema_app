@@ -95,7 +95,7 @@ class AuthController extends Controller
 
             Wallet::firstOrCreate(
                 ['user_id' => $user->id],
-                ['balance' => 1500000, 'xema_points' => 2500, 'gold_grams' => 0]
+                ['balance' => 0, 'xema_points' => 0, 'gold_grams' => 0]
             );
 
             return [
