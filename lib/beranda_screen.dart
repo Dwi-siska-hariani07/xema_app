@@ -380,9 +380,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
           // Jarak presisi dari Menu Card ke Promo Banner
           SizedBox(height: 22 * scale),
 
-          // ==================== 3. BANNER PROMO PARALLAX HORIZONTAL SCROLL ====================
+          // ==================== 3. BANNER PROMO HORIZONTAL SCROLL ====================
           SizedBox(
-            height: 112 * scale,
+            height: 105 * scale,
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(
                 dragDevices: {
@@ -390,66 +390,36 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   PointerDeviceKind.mouse,
                 },
               ),
-              child: PageView.builder(
-                controller: _bannerPageController,
-                padEnds: false,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.symmetric(horizontal: cardPadding),
                 itemCount: _bannerAssets.length,
+                separatorBuilder: (context, index) => SizedBox(width: 10 * scale),
                 itemBuilder: (context, index) {
-                  return AnimatedBuilder(
-                    animation: _bannerPageController,
-                    builder: (context, child) {
-                      final page = _bannerPageController.hasClients &&
-                              _bannerPageController.position.haveDimensions
-                          ? (_bannerPageController.page ??
-                              _bannerPageController.initialPage.toDouble())
-                          : 0.0;
-                      final delta = page - index;
-                      final cardScale =
-                          (1.0 - (delta.abs() * 0.06)).clamp(0.92, 1.0);
-                      final parallaxX = (delta * 20 * scale).clamp(-24.0, 24.0);
-
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          left: index == 0 ? cardPadding : 6 * scale,
-                          right: index == _bannerAssets.length - 1
-                              ? cardPadding
-                              : 6 * scale,
+                  return XemaHoverScale(
+                    enableGlow: true,
+                    glowBorderRadius: BorderRadius.circular(18 * scale),
+                    child: GestureDetector(
+                      onTap: () {
+                        if (index == 0) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) =>
+                                    const PpobScreen(initialTab: 0)),
+                          );
+                        }
+                      },
+                      child: SizedBox(
+                        width: 270 * scale,
+                        height: 105 * scale,
+                        child: Image.asset(
+                          _bannerAssets[index],
+                          fit: BoxFit.fill,
                         ),
-                        child: Transform.scale(
-                          scale: cardScale,
-                          child: GestureDetector(
-                            onTap: () {
-                              if (index == 0) {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const PpobScreen(initialTab: 0)),
-                                );
-                              }
-                            },
-                            child: XemaHoverScale(
-                              enableGlow: true,
-                              glowBorderRadius: BorderRadius.circular(18 * scale),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(18 * scale),
-                                child: Transform.translate(
-                                  offset: Offset(parallaxX, 0),
-                                  child: Transform.scale(
-                                    scale: 1.07,
-                                    child: Image.asset(
-                                      _bannerAssets[index],
-                                      fit: BoxFit.fill,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                      ),
+                    ),
                   );
                 },
               ),
