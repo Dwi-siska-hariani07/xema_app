@@ -14,8 +14,8 @@ class XemaHoverScale extends StatefulWidget {
     super.key,
     required this.child,
     this.enabled = true,
-    this.hoverScale = 1.03,
-    this.pressScale = 0.96,
+    this.hoverScale = 1.05,
+    this.pressScale = 0.92,
     this.enableGlow = false,
     this.glowBorderRadius,
   });

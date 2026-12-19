@@ -532,14 +532,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   Widget _buildMenuTapBox(VoidCallback onTap) {
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          hoverColor: const Color(0x18CA31FF),
-          splashColor: const Color(0x28CA31FF),
-          highlightColor: const Color(0x14CA31FF),
-          onTap: onTap,
+      child: XemaHoverScale(
+        hoverScale: 1.06,
+        pressScale: 0.90,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            hoverColor: const Color(0x28CA31FF),
+            splashColor: const Color(0x48CA31FF),
+            highlightColor: const Color(0x28CA31FF),
+            onTap: onTap,
+          ),
         ),
       ),
     );
