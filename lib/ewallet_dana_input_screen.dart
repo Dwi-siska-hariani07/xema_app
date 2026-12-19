@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_hover_scale.dart';
 import 'ewallet_dana_nominal_screen.dart';
 
 class EwalletDanaInputScreen extends StatefulWidget {
@@ -391,7 +392,10 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                   right: 28,
                   child: SizedBox(
                     height: 50,
-                    child: ElevatedButton(
+                    child: XemaHoverScale(
+                      enableGlow: _isReadyToContinue,
+                      glowBorderRadius: BorderRadius.circular(14),
+                      child: ElevatedButton(
                       onPressed: _onContinue,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _isReadyToContinue
@@ -415,6 +419,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                               : const Color(0xFF7A7A7A),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),

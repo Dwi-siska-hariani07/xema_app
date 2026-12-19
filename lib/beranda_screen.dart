@@ -14,6 +14,7 @@ import 'user_profile_tab_screen.dart';
 import 'notification_screen.dart';
 import 'daftar_menu_screen.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_hover_scale.dart';
 
 class BerandaScreen extends StatefulWidget {
   const BerandaScreen({super.key});
@@ -300,46 +301,34 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         Expanded(
                           child: Row(
                             children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const TransferScreen()),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const TransferScreen()),
                                 ),
                               ),
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const TopUpScreen()),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const TopUpScreen()),
                                 ),
                               ),
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            const PpobScreen(initialTab: 0)),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const PpobScreen(initialTab: 0)),
                                 ),
                               ),
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            const PpobScreen(initialTab: 1)),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const PpobScreen(initialTab: 1)),
                                 ),
                               ),
                             ],
@@ -349,45 +338,32 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         Expanded(
                           child: Row(
                             children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const EwalletScreen()),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const EwalletScreen()),
                                 ),
                               ),
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const GoldScreen()),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const GoldScreen()),
                                 ),
                               ),
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const GameScreen()),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const GameScreen()),
                                 ),
                               ),
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            const DaftarMenuScreen()),
-                                  ),
+                              _buildMenuTapBox(
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const DaftarMenuScreen()),
                                 ),
                               ),
                             ],
@@ -453,15 +429,19 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                 );
                               }
                             },
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(18 * scale),
-                              child: Transform.translate(
-                                offset: Offset(parallaxX, 0),
-                                child: Transform.scale(
-                                  scale: 1.07,
-                                  child: Image.asset(
-                                    _bannerAssets[index],
-                                    fit: BoxFit.fill,
+                            child: XemaHoverScale(
+                              enableGlow: true,
+                              glowBorderRadius: BorderRadius.circular(18 * scale),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(18 * scale),
+                                child: Transform.translate(
+                                  offset: Offset(parallaxX, 0),
+                                  child: Transform.scale(
+                                    scale: 1.07,
+                                    child: Image.asset(
+                                      _bannerAssets[index],
+                                      fit: BoxFit.fill,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -481,20 +461,24 @@ class _BerandaScreenState extends State<BerandaScreen> {
           // ==================== 4. KARTU XEMA POIN ASLI FIGMA ====================
           Padding(
             padding: EdgeInsets.symmetric(horizontal: cardPadding),
-            child: GestureDetector(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const KoinScreen()),
-                );
-              },
-              child: SizedBox(
-                width: double.infinity,
-                child: AspectRatio(
-                  aspectRatio: 340 / 135,
-                  child: Image.asset(
-                    'assets/images/figma_poin_card_exact.png',
-                    fit: BoxFit.fill,
+            child: XemaHoverScale(
+              enableGlow: true,
+              glowBorderRadius: BorderRadius.circular(18 * scale),
+              child: GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const KoinScreen()),
+                  );
+                },
+                child: SizedBox(
+                  width: double.infinity,
+                  child: AspectRatio(
+                    aspectRatio: 340 / 135,
+                    child: Image.asset(
+                      'assets/images/figma_poin_card_exact.png',
+                      fit: BoxFit.fill,
+                    ),
                   ),
                 ),
               ),
@@ -546,6 +530,21 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
+  Widget _buildMenuTapBox(VoidCallback onTap) {
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          hoverColor: const Color(0x18CA31FF),
+          splashColor: const Color(0x28CA31FF),
+          highlightColor: const Color(0x14CA31FF),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+
   Widget _buildFigmaTabItem({
     required int index,
     required String assetPath,
@@ -553,19 +552,23 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final isSelected = _currentTabIndex == index;
 
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          setState(() {
-            _currentTabIndex = index;
-          });
-        },
-        child: Opacity(
-          opacity: isSelected ? 1.0 : 0.65,
-          child: Center(
-            child: Image.asset(
-              assetPath,
-              fit: BoxFit.contain,
+      child: XemaHoverScale(
+        hoverScale: 1.06,
+        pressScale: 0.92,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            setState(() {
+              _currentTabIndex = index;
+            });
+          },
+          child: Opacity(
+            opacity: isSelected ? 1.0 : 0.65,
+            child: Center(
+              child: Image.asset(
+                assetPath,
+                fit: BoxFit.contain,
+              ),
             ),
           ),
         ),

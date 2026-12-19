@@ -9,6 +9,7 @@ import 'ewallet_dana_input_screen.dart';
 import 'ewallet_screen.dart';
 import 'tarik_tunai_screen.dart';
 import 'beranda_screen.dart';
+import 'core/xema_hover_scale.dart';
 
 class DaftarMenuScreen extends StatelessWidget {
   const DaftarMenuScreen({super.key});
@@ -54,7 +55,10 @@ class DaftarMenuScreen extends StatelessWidget {
                   Positioned(
                     left: 4 * scale,
                     top: statusBarHeight + (contentHeaderHeight / 2) - (32 * scale),
-                    child: Material(
+                    child: XemaHoverScale(
+                      hoverScale: 1.08,
+                      pressScale: 0.92,
+                      child: Material(
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(32 * scale),
@@ -82,6 +86,7 @@ class DaftarMenuScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ],
@@ -446,9 +451,15 @@ class DaftarMenuScreen extends StatelessWidget {
       top: top,
       width: width,
       height: height,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          hoverColor: const Color(0x18CA31FF),
+          splashColor: const Color(0x28CA31FF),
+          highlightColor: const Color(0x14CA31FF),
+          onTap: onTap,
+        ),
       ),
     );
   }

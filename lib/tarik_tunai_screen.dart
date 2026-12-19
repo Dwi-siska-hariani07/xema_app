@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_hover_scale.dart';
 import 'core/xema_pin_view.dart';
 import 'beranda_screen.dart';
 
@@ -360,8 +361,13 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     required double scale,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
+    return XemaHoverScale(
+      hoverScale: 1.015,
+      pressScale: 0.98,
+      child: InkWell(
+        hoverColor: const Color(0x14CA31FF),
+        splashColor: const Color(0x26CA31FF),
+        onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 20 * scale, vertical: 12 * scale),
         decoration: BoxDecoration(
@@ -413,6 +419,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
