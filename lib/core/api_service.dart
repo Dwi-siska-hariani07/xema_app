@@ -328,6 +328,69 @@ class ApiService {
     );
   }
 
+  static Future<({bool ok, String message})> sendSignupOtp(String email) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/signup-otp/send'),
+            headers: _headers(),
+            body: jsonEncode({'email': email.trim()}),
+          )
+          .timeout(const Duration(seconds: 12));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        return (
+          ok: true,
+          message: data['message']?.toString() ??
+              'Kode OTP 6 digit telah dikirim ke email.',
+        );
+      }
+      return (
+        ok: false,
+        message: data['message']?.toString() ?? 'Gagal mengirim OTP ke email.',
+      );
+    } catch (e) {
+      debugPrint('ApiService sendSignupOtp: $e');
+      return (
+        ok: false,
+        message: 'Tidak dapat terhubung ke server untuk mengirim OTP.',
+      );
+    }
+  }
+
+  static Future<({bool ok, String message})> verifySignupOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/signup-otp/verify'),
+            headers: _headers(),
+            body: jsonEncode({'email': email.trim(), 'otp': otp.trim()}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        return (
+          ok: true,
+          message: data['message']?.toString() ?? 'Email berhasil diverifikasi.',
+        );
+      }
+      return (
+        ok: false,
+        message: data['message']?.toString() ??
+            'Kode OTP salah atau sudah kedaluwarsa.',
+      );
+    } catch (e) {
+      debugPrint('ApiService verifySignupOtp: $e');
+      return (
+        ok: false,
+        message: 'Gagal memverifikasi kode OTP ke server.',
+      );
+    }
+  }
+
   static Future<({bool ok, String message})> sendPasswordOtp(
       String email) async {
     try {

@@ -190,6 +190,83 @@ class AuthController extends Controller
         return response()->json(['status' => 'success']);
     }
 
+    private function dispatchEmailOtp(string $cacheKey, string $email, string $subject, string $purpose): JsonResponse
+    {
+        $otp = (string) random_int(100000, 999999);
+        Cache::put($cacheKey, Hash::make($otp), now()->addMinutes(10));
+
+        try {
+            Mail::raw(
+                "Kode OTP {$purpose} Xema kamu adalah: {$otp}\n\nBerlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.",
+                function ($message) use ($email, $subject) {
+                    $message->to($email)->subject($subject);
+                }
+            );
+        } catch (\Throwable $e) {
+            Log::warning("Gagal mengirim email OTP {$purpose}", [
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gagal mengirim OTP ke email. Periksa konfigurasi MAIL di server.',
+            ], 503);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Kode OTP 6 digit telah dikirim ke {$email}.",
+        ]);
+    }
+
+    public function sendSignupOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Email sudah terdaftar. Silakan masuk (Login).',
+            ], 422);
+        }
+
+        return $this->dispatchEmailOtp(
+            'xema_signup_otp:'.$email,
+            $email,
+            'Kode OTP Pendaftaran Xema',
+            'Pendaftaran Akun'
+        );
+    }
+
+    public function verifySignupOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $hash = Cache::get('xema_signup_otp:'.$email);
+
+        if (! is_string($hash) || ! Hash::check($validated['otp'], $hash)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Kode OTP salah atau sudah kedaluwarsa.',
+            ], 422);
+        }
+
+        Cache::forget('xema_signup_otp:'.$email);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Email berhasil diverifikasi.',
+        ]);
+    }
+
     public function sendPasswordOtp(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -205,33 +282,12 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $otp = (string) random_int(100000, 999999);
-        Cache::put('xema_pw_otp:'.$email, Hash::make($otp), now()->addMinutes(10));
-
-        try {
-            Mail::raw(
-                "Kode OTP Reset Password Xema kamu adalah: {$otp}\n\nBerlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.",
-                function ($message) use ($email) {
-                    $message->to($email)
-                        ->subject('Kode OTP Reset Password Xema');
-                }
-            );
-        } catch (\Throwable $e) {
-            Log::warning('Gagal mengirim email OTP reset password', [
-                'email' => $email,
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Gagal mengirim OTP ke email. Periksa konfigurasi MAIL di server.',
-            ], 503);
-        }
-
-        return response()->json([
-            'status' => 'success',
-            'message' => "Kode OTP 6 digit telah dikirim ke {$email}.",
-        ]);
+        return $this->dispatchEmailOtp(
+            'xema_pw_otp:'.$email,
+            $email,
+            'Kode OTP Reset Password Xema',
+            'Reset Password'
+        );
     }
 
     public function verifyPasswordOtp(Request $request): JsonResponse

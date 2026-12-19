@@ -273,12 +273,34 @@ class _SignUpScreenState extends State<SignUpScreen> {
     var verificationSent = false;
 
     try {
+      if (widget.nextScreenBuilder == null) {
+        final otpRes = await ApiService.sendSignupOtp(email);
+        if (!mounted) return;
+        if (!otpRes.ok) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(otpRes.message),
+              backgroundColor: const Color(0xFFC62828),
+            ),
+          );
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(otpRes.message),
+            backgroundColor: const Color(0xFF28A745),
+          ),
+        );
+      }
+
+      if (!mounted) return;
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
           builder: widget.nextScreenBuilder ??
               (_) => SignupVerifyOtpScreen(
                 email: email,
+                useEmailOtp: true,
                 onComplete: (pin, name, address) async {
                   if (createdUid == null) {
                     ApiService.authToken = null;

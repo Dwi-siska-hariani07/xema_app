@@ -2,16 +2,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'core/api_service.dart';
 import 'profile_screen.dart';
 
 class SignupVerifyOtpScreen extends StatefulWidget {
   final String email;
+  final bool useEmailOtp;
   final Future<void> Function(String pin, String name, String address)
       onComplete;
 
   const SignupVerifyOtpScreen({
     super.key,
     required this.email,
+    this.useEmailOtp = false,
     required this.onComplete,
   });
 
@@ -23,6 +26,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
   static const _demoOtp = '123456';
   String _otpCode = '';
   int _remainingSeconds = 60;
+  bool _isVerifying = false;
   Timer? _countdownTimer;
   final FocusNode _keyboardFocusNode = FocusNode();
 
@@ -105,13 +109,20 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
     }
   }
 
-  void _onResend() {
+  Future<void> _onResend() async {
     setState(() => _otpCode = '');
     _startTimer();
-    _showNotice('Waktu kode demo diperbarui. Gunakan $_demoOtp.');
+    if (!widget.useEmailOtp) {
+      _showNotice('Waktu kode demo diperbarui. Gunakan $_demoOtp.');
+      return;
+    }
+    final res = await ApiService.sendSignupOtp(widget.email);
+    if (!mounted) return;
+    _showNotice(res.message, isError: !res.ok);
   }
 
-  void _onSubmit() {
+  Future<void> _onSubmit() async {
+    if (_isVerifying) return;
     if (_remainingSeconds <= 0) {
       _showNotice(
         'Waktu OTP sudah habis. Tekan Resend untuk mendapatkan kode baru.',
@@ -124,7 +135,20 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
       return;
     }
 
-    if (_otpCode != _demoOtp) {
+    if (widget.useEmailOtp) {
+      setState(() => _isVerifying = true);
+      final res = await ApiService.verifySignupOtp(
+        email: widget.email,
+        otp: _otpCode,
+      );
+      if (!mounted) return;
+      setState(() => _isVerifying = false);
+      if (!res.ok) {
+        setState(() => _otpCode = '');
+        _showNotice(res.message, isError: true);
+        return;
+      }
+    } else if (_otpCode != _demoOtp) {
       setState(() => _otpCode = '');
       _showNotice('Kode demo salah. Coba lagi.', isError: true);
       return;
@@ -276,7 +300,9 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                       child: Column(
                         children: [
                           Text(
-                            'Masukkan kode demo $_demoOtp. Verifikasi email dilakukan setelah membuat PIN.',
+                            widget.useEmailOtp
+                                ? 'Masukkan kode OTP 6 digit yang telah dikirim ke ${widget.email}.'
+                                : 'Masukkan kode demo $_demoOtp. Verifikasi email dilakukan setelah membuat PIN.',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.rasa(
                               fontSize: 16.5,
