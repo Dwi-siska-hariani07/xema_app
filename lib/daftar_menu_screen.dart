@@ -30,13 +30,19 @@ class DaftarMenuScreen extends StatelessWidget {
         child: Column(
           children: [
             // ==================== 1. HEADER UNGU ASLI FIGMA ====================
-            SizedBox(
+            Container(
               width: screenWidth,
               height: headerHeight,
+              color: const Color(0xFFCA31FF),
               child: Stack(
                 children: [
                   // Latar Belakang Header Asli Figma (Motif Bubble + Logo XEMA)
-                  Positioned.fill(
+                  // Diposisikan di bawah statusBarHeight agar rasio logo XEMA tetap 1:1
+                  Positioned(
+                    top: statusBarHeight,
+                    left: 0,
+                    right: 0,
+                    height: contentHeaderHeight,
                     child: Image.asset(
                       'assets/images/figma_daftar_menu_header_clean_bg.png',
                       fit: BoxFit.fill,
