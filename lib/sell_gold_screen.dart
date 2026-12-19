@@ -1,30 +1,30 @@
-import 'dart:ui';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import 'core/gold_service.dart';
+import 'core/api_service.dart';
 import 'core/app_icons.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_pin_view.dart';
 
 /// Layar Alur Penjualan Emas (JUAL EMAS)
-/// Mengimplementasikan 5 Frame Figma secara Pixel-Perfect:
+/// Alur mengikuti lima frame Figma:
 /// 1. Frame #905:1764 & #954:1777 (investasi jual emas 4 - State Kosong)
 /// 2. Frame investasi jual emas 5 (State Terisi + Nominal + Emas Berkurang)
 /// 3. Frame investasi jual emas 3 (Layar Konfirmasi Tujuan Pencairan & Detail Transaksi)
 /// 4. Frame PIN jual emas (Layar Masukkan 6-digit PIN Transaksi + Keypad Custom)
 /// 5. Frame transaksi jual emas (Layar Resi Bukti Transaksi Sukses)
 class SellGoldScreen extends StatefulWidget {
-  final double currentGrams;
-  final double pricePerGramSell;
+  final GoldOrder order;
+  double get currentGrams => WalletService.goldGramsNotifier.value;
+  double get pricePerGramSell => order.price.toDouble();
   final Function(double gramsSold, double rupiahReceived)? onSellSuccess;
 
   const SellGoldScreen({
     super.key,
-    this.currentGrams = 5.2834, // Sesuai Frame Figma #905:1764: 5,2834 Gram
-    this.pricePerGramSell = 2250000, // Sesuai Frame Figma: Rp 2.250.000/ gr
+    required this.order,
     this.onSellSuccess,
   });
 
@@ -33,391 +33,210 @@ class SellGoldScreen extends StatefulWidget {
 }
 
 class _SellGoldScreenState extends State<SellGoldScreen> {
-  final TextEditingController _amountController = TextEditingController();
-  final ScrollController _quickChoiceScrollController = ScrollController();
-
-  double _dragStartX = 0;
-  double _dragStartScrollOffset = 0;
-  bool _isDraggingQuickChoice = false;
-
-  double _nominalRupiah = 0;
-  double get _saldoXema => WalletService.saldo;
-
-  // State Responsif Keypad Figma (muncul/sembunyi saat kotak abu-abu diklik)
-  bool _isKeypadOpen = false;
-
-  // Stage Flow:
-  // 0 = Input Nominal Penjualan (investasi jual emas 4 & 5)
-  // 1 = Layar Konfirmasi Penjualan / Tujuan Pencairan (investasi jual emas 3)
-  // 2 = Layar Masukkan PIN (PIN jual emas)
-  // 3 = Layar Bukti Transaksi Resi Sukses (transaksi jual emas)
+  final _nominalController = TextEditingController();
+  GoldSaleQuote? _quote;
+  bool _isQuoting = false;
+  bool _isSubmitting = false;
+  String? _quoteError;
+  String? _confirmationNotice;
   int _currentStep = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
-  }
+  int get _nominal =>
+      int.tryParse(_nominalController.text.replaceAll('.', '')) ?? 0;
+  int get _units => widget.order.saleUnits(_nominal);
+  double get _saldoXema => WalletService.saldo;
+
+  String _formatNumber(num number) =>
+      NumberFormat.decimalPattern('id_ID').format(number.round());
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
-    _amountController.dispose();
-    _quickChoiceScrollController.dispose();
+    _nominalController.dispose();
     super.dispose();
   }
 
-  // Dukungan input keyboard laptop/PC & keypad layar
-  bool _handleHardwareKey(KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
-
-    final key = event.logicalKey;
-    final char = event.character;
-
-    // Handle saat di Layar Input Jual Emas (Step 0)
-    if (_currentStep == 0) {
-      if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
-        _handleKeypadDelete();
-        return true;
-      }
-      if (char != null && RegExp(r'^[0-9]$').hasMatch(char)) {
-        _handleKeypadDigit(char);
-        return true;
-      }
-      if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
-        _handleKeypadSubmit();
-        return true;
-      }
+  String? _validateNominal() {
+    if (_nominal <= 0) return 'Masukkan nominal penjualan.';
+    if (_nominal < widget.order.minimumSaleRupiah) {
+      return 'Minimal jual Rp ${_formatNumber(widget.order.minimumSaleRupiah)}.';
     }
-
-    return false;
+    return widget.order.validateSale(_units);
   }
 
-  void _handleKeypadDigit(String digit) {
+  void _setAmount(int amount) {
+    if (_isQuoting) return;
+    FocusScope.of(context).unfocus();
+    final text = _formatNumber(amount);
+    _nominalController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() => _quoteError = null);
+  }
+
+  Future<void> _confirmAmount({bool priceChanged = false}) async {
+    if (_isQuoting) return;
+    FocusScope.of(context).unfocus();
     setState(() {
-      final currentStr = _nominalRupiah > 0 ? _nominalRupiah.round().toString() : '';
-      if (currentStr.length < 10) {
-        final newStr = currentStr + digit;
-        _nominalRupiah = double.tryParse(newStr) ?? 0;
-        _amountController.text = _formatNumber(_nominalRupiah);
-      }
+      _isQuoting = true;
+      _quoteError = null;
+      _confirmationNotice = null;
     });
-  }
-
-  void _handleKeypadDelete() {
-    setState(() {
-      final currentStr = _nominalRupiah > 0 ? _nominalRupiah.round().toString() : '';
-      if (currentStr.isNotEmpty) {
-        final newStr = currentStr.substring(0, currentStr.length - 1);
-        _nominalRupiah = double.tryParse(newStr) ?? 0;
-        _amountController.text = _nominalRupiah > 0 ? _formatNumber(_nominalRupiah) : '';
+    try {
+      final previousPrice = widget.order.price;
+      await widget.order.refreshSummary();
+      if (!mounted) return;
+      final error = _validateNominal();
+      if (error != null) throw StateError(error);
+      var quote = await widget.order.quoteSale(_nominal);
+      if (quote.price != widget.order.price) {
+        await widget.order.refreshSummary();
+        if (!mounted) return;
+        final retryError = _validateNominal();
+        if (retryError != null) throw StateError(retryError);
+        quote = await widget.order.quoteSale(_nominal);
+        if (quote.price != widget.order.price) {
+          throw StateError('Harga emas sedang berubah. Silakan coba lagi.');
+        }
       }
-    });
-  }
-
-  void _handleKeypadSubmit() {
-    setState(() {
-      _isKeypadOpen = false;
-    });
-  }
-
-  // Format angka ribuan dengan font Poppins
-  String _formatNumber(num number) {
-    final str = number.round().toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write('.');
+      if (!mounted) return;
+      setState(() {
+        _quote = quote;
+        _confirmationNotice = priceChanged || quote.price != previousPrice
+            ? 'Harga berubah. Periksa rincian terbaru dan konfirmasi kembali.'
+            : null;
+        _currentStep = 1;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _currentStep = 0;
+          _quoteError = error is StateError
+              ? error.message
+              : 'Gagal memuat rincian pencairan. Periksa koneksi dan coba lagi.';
+        });
       }
-      buffer.write(str[i]);
+    } finally {
+      if (mounted) setState(() => _isQuoting = false);
     }
-    return buffer.toString();
   }
 
-  void _setAmount(double amount) {
-    setState(() {
-      _nominalRupiah = amount;
-      _amountController.text = _formatNumber(amount);
-    });
-  }
+  Widget _buildHeader(VoidCallback onBack) => Container(
+        height: 68 + MediaQuery.paddingOf(context).top,
+        color: const Color(0xFFD373FC),
+        padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(context).top, left: 8, right: 16),
+        child: Row(children: [
+          IconButton(
+              icon: const Icon(Icons.arrow_back,
+                  color: Color(0xFF52086B), size: 26),
+              onPressed: onBack),
+          Text('JUAL',
+              style: GoogleFonts.robotoSlab(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF52086B))),
+          const Spacer(),
+          _buildStaircaseChartIcon(),
+        ]),
+      );
 
-  // Ikon 4 Balok Kuning Emas di Pojok Kanan Atas Header (#FFD900)
-  Widget _buildStaircaseChartIcon() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _buildSingleBar(height: 10),
-        const SizedBox(width: 3.5),
-        _buildSingleBar(height: 16),
-        const SizedBox(width: 3.5),
-        _buildSingleBar(height: 22),
-        const SizedBox(width: 3.5),
-        _buildSingleBar(height: 28),
-      ],
-    );
-  }
-
-  Widget _buildSingleBar({required double height}) {
-    return Container(
-      width: 5.5,
-      height: height,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFD900),
-        borderRadius: BorderRadius.circular(1.5),
-      ),
-    );
-  }
-
-  // Kartu Pilihan Cepat (Scrollable horizontal sesuai frame #905:1764)
-  Widget _buildQuickChoiceCard(String label, double value) {
-    final bool isSelected = _nominalRupiah == value;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () {
-          _setAmount(value);
-        },
-        child: Container(
-          width: 146,
-          height: 61,
-          decoration: BoxDecoration(
-            color: const Color(0xFFF3D8FF),
-            borderRadius: BorderRadius.circular(10),
-            border: isSelected
-                ? Border.all(color: const Color(0xFFCA31FF), width: 2)
-                : null,
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x10000000),
-                blurRadius: 4,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // =========================================================================
-  // KEYBOARD 4-KOLOM OTENTIK FIGMA (PERSIS SEPERTI DI MENU BELI EMAS & TRANSFER)
-  // =========================================================================
-  Widget _buildFigma4ColKeypad({
-    required Function(String) onDigit,
-    required VoidCallback onDelete,
-    required VoidCallback onSubmit,
-  }) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Column(
+  Widget _buildStaircaseChartIcon() => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey('1', () => onDigit('1')),
-              _buildFigmaKey('2', () => onDigit('2')),
-              _buildFigmaKey('3', () => onDigit('3')),
-              _buildFigmaKey('-', () => onDigit('-')),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey('4', () => onDigit('4')),
-              _buildFigmaKey('5', () => onDigit('5')),
-              _buildFigmaKey('6', () => onDigit('6')),
-              _buildFigmaKey(
-                'space',
-                () => onDigit(' '),
-                customChild: Container(
-                  width: 26,
-                  height: 9,
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: Colors.black, width: 2.6),
-                      left: BorderSide(color: Colors.black, width: 2.6),
-                      right: BorderSide(color: Colors.black, width: 2.6),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey('7', () => onDigit('7')),
-              _buildFigmaKey('8', () => onDigit('8')),
-              _buildFigmaKey('9', () => onDigit('9')),
-              _buildFigmaKey('del', onDelete, icon: Icons.backspace_outlined),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey(',', () => onDigit(',')),
-              _buildFigmaKey('0', () => onDigit('0')),
-              _buildFigmaKey('.', () => onDigit('.')),
-              _buildFigmaKey('ok', onSubmit, icon: Icons.check),
-            ],
-          ),
-          const SizedBox(height: 4),
+          for (final height in [12.0, 24.0, 36.0]) ...[
+            Container(
+                width: 11,
+                height: height,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFFD900),
+                    borderRadius: BorderRadius.circular(3))),
+            if (height < 36) const SizedBox(width: 3),
+          ],
         ],
-      ),
-    );
-  }
+      );
 
-  Widget _buildFigmaKey(
-    String label,
-    VoidCallback onTap, {
-    IconData? icon,
-    Widget? customChild,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: 76,
-        height: 48,
+  Widget _buildSavingsCard(int price) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 27),
         decoration: BoxDecoration(
-          color: const Color(0xFFD9D9D9),
-          borderRadius: BorderRadius.circular(10),
+            color: const Color(0xFFF3D8FF),
+            borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Tabungan Emas Anda',
+              style: GoogleFonts.robotoSlab(fontSize: 15)),
+          const SizedBox(height: 8),
+          Text(
+              '${widget.currentGrams.toStringAsFixed(4).replaceAll('.', ',')} Gram',
+              style: GoogleFonts.poppins(
+                  fontSize: 30, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          Text.rich(
+              TextSpan(style: GoogleFonts.robotoSlab(fontSize: 14), children: [
+            const TextSpan(text: 'Nilai Saat Ini: '),
+            TextSpan(
+                text: 'Rp ${_formatNumber(widget.currentGrams * price)}',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ])),
+        ]),
+      );
+
+  Widget _buildQuickChoiceCard(int value) => Material(
+        elevation: 3,
+        shadowColor: Colors.black26,
+        color: const Color(0xFFF3D8FF),
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: _isQuoting ? null : () => _setAmount(value),
+          child: Container(
+            width: 142,
+            height: 60,
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(9),
+                border: _nominal == value
+                    ? Border.all(color: const Color(0xFFCA31FF), width: 2)
+                    : null),
+            alignment: Alignment.center,
+            child: Text('Rp ${_formatNumber(value)}',
+                style: GoogleFonts.robotoSlab(
+                    fontSize: 17, fontWeight: FontWeight.bold)),
+          ),
         ),
-        child: Center(
-          child: customChild ??
-              (icon != null
-                  ? Icon(icon, color: Colors.black, size: 22)
-                  : Text(
-                      label,
-                      style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black,
-                      ),
-                    )),
-        ),
-      ),
-    );
-  }
+      );
 
   // ==========================================
   // STAGE 1: LAYAR KONFIRMASI TUJUAN PENCAIRAN
   // (Figma Frame investasi jual emas 3)
   // ==========================================
-  Widget _buildKonfirmasiScreen(double gramsSold) {
-    final double currentValue = widget.currentGrams * widget.pricePerGramSell;
-
+  Widget _buildKonfirmasiScreen(GoldSaleQuote quote) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         top: false,
         child: Column(
           children: [
-            // 1. Header JUAL (#D373FC, tinggi 90, tombol back, chart icon)
-            Container(
-              width: double.infinity,
-              height: 90,
-              padding: const EdgeInsets.only(top: 36, left: 16, right: 16),
-              color: const Color(0xFFD373FC),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Color(0xFF52086B), size: 26),
-                    onPressed: () {
-                      setState(() {
-                        _currentStep = 0; // Kembali ke layar input jual
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'JUAL',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF52086B),
-                    ),
-                  ),
-                  const Spacer(),
-                  _buildStaircaseChartIcon(),
-                ],
-              ),
-            ),
+            _buildHeader(() => setState(() => _currentStep = 0)),
 
             // 2. Konten Scrollable
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Card 1: Tabungan Emas Anda dengan blue outline otentik Figma
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3D8FF),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF00A3FF), width: 2),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x10000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tabungan Emas Anda',
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 14,
-                              color: Colors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${widget.currentGrams.toStringAsFixed(4).replaceAll('.', ',')} Gram',
-                            style: GoogleFonts.poppins(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Nilai Saat Ini: Rp ${_formatNumber(currentValue)}',
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
+                    _buildSavingsCard(quote.price),
+                    if (_confirmationNotice != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_confirmationNotice!,
+                          style: const TextStyle(
+                              color: Color(0xFF52086B),
+                              fontWeight: FontWeight.w600)),
+                    ],
+                    const SizedBox(height: 10),
 
                     // Section 2: Tujuan Pencairan
                     Text(
@@ -438,7 +257,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                         color: const Color(0xFFF3D8FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Stack(
+                      child: Column(
                         children: [
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
@@ -464,7 +283,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      'Rekening Sumber (XEMA)',
+                                      'Rekening Tujuan (XEMA)',
                                       style: GoogleFonts.robotoSlab(
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold,
@@ -485,24 +304,23 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                               ),
                             ],
                           ),
-                          // Nomor Telepon di Pojok Kanan Bawah
-                          Positioned(
-                            right: 4,
-                            bottom: 0,
-                            child: Text(
-                              '0851 2343 5656',
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.black87,
+                          if (WalletService.userPhone.isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                WalletService.formattedUserPhone,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.black87,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 46),
 
                     // Section 3: Detail Transaksi
                     Container(
@@ -524,17 +342,33 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
+                          if (quote.amount != _nominal) ...[
+                            _buildReceiptRow('Nominal diminta',
+                                'Rp ${_formatNumber(_nominal)}'),
+                            const SizedBox(height: 6),
+                            Text(
+                                'Nominal aktual disesuaikan dengan satuan 0,0001 gram.',
+                                style: GoogleFonts.robotoSlab(fontSize: 12)),
+                            const SizedBox(height: 8),
+                          ],
+                          _buildReceiptRow('Jumlah Emas',
+                              '${quote.grams.toStringAsFixed(4).replaceAll('.', ',')} Gram'),
+                          const SizedBox(height: 8),
+                          _buildReceiptRow('Harga Jual/gram',
+                              'Rp ${_formatNumber(quote.price)}'),
+                          const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Flexible(
                                 child: Text(
                                   'Nominal Penjualan',
-                                  style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
+                                  style: GoogleFonts.robotoSlab(
+                                      fontSize: 13, color: Colors.black87),
                                 ),
                               ),
                               Text(
-                                'Rp${_formatNumber(_nominalRupiah)}',
+                                'Rp ${_formatNumber(quote.amount)}',
                                 style: GoogleFonts.poppins(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
@@ -550,11 +384,12 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                               Flexible(
                                 child: Text(
                                   'Biaya Admin',
-                                  style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.black87),
+                                  style: GoogleFonts.robotoSlab(
+                                      fontSize: 13, color: Colors.black87),
                                 ),
                               ),
                               Text(
-                                'Rp 0',
+                                'Rp ${_formatNumber(quote.adminFee)}',
                                 style: GoogleFonts.poppins(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
@@ -563,6 +398,9 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                               ),
                             ],
                           ),
+                          if (quote.tax > 0)
+                            _buildReceiptRow('PPh 22 (0,25%)',
+                                'Rp ${_formatNumber(quote.tax)}'),
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 10),
                             child: Divider(color: Colors.black26, height: 1),
@@ -581,7 +419,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                 ),
                               ),
                               Text(
-                                'Rp${_formatNumber(_nominalRupiah)}',
+                                'Rp ${_formatNumber(quote.net)}',
                                 style: GoogleFonts.poppins(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
@@ -635,31 +473,39 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
   }
 
   Widget _buildPinScreen() {
-    return XemaPinView(
-      onBack: () {
-        setState(() {
-          _currentStep = 1;
-        });
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_isSubmitting) setState(() => _currentStep = 1);
       },
-      onPinSuccess: (_) {
-        final double gramsSold = _nominalRupiah / widget.pricePerGramSell;
-        WalletService.goldGramsNotifier.value =
-            (WalletService.goldGramsNotifier.value - gramsSold)
-                .clamp(0.0, double.infinity);
-        WalletService.recordLocalAndSyncTransaction(
-          type: 'jual_emas',
-          title: 'Jual Tabungan Emas (${gramsSold.toStringAsFixed(4)} gr)',
-          targetNumber: 'Tabungan Emas Xema',
-          provider: 'Xema Gold',
-          paymentMethod: 'Saldo Xema Wallet',
-          totalAmount: _nominalRupiah.round(),
-          adminFee: 0,
-          isIncome: true,
-        );
-        setState(() {
-          _currentStep = 3;
-        });
-      },
+      child: XemaPinView(
+        onBack: () {
+          setState(() {
+            _currentStep = 1;
+          });
+        },
+        showDigitsInDots: false,
+        submitTransaction: (pin) async {
+          _isSubmitting = true;
+          try {
+            await widget.order.submitSale(_quote!, pin);
+          } on GoldApiError catch (error) {
+            if (error.statusCode == 409 &&
+                (error.message.contains('Harga berubah') ||
+                    error.message.contains('Total berubah'))) {
+              await _confirmAmount(priceChanged: true);
+            }
+            rethrow;
+          } finally {
+            _isSubmitting = false;
+          }
+        },
+        onPinSuccess: (_) {
+          final receipt = widget.order.receipt!;
+          setState(() => _currentStep = 3);
+          widget.onSellSuccess?.call(receipt.grams, receipt.net.toDouble());
+        },
+      ),
     );
   }
 
@@ -668,9 +514,9 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
   // STAGE 3: LAYAR BUKTI TRANSAKSI RESI SUKSES
   // (Figma Frame transaksi jual emas #342:607)
   // ==========================================
-  Widget _buildReceiptScreen(double gramsSold) {
-    final now = DateTime.now();
-    final formattedDate = '${now.day} Okt ${now.year}  ${DateFormat('HH:mm').format(now)}:67 WIB';
+  Widget _buildReceiptScreen(GoldReceipt receipt) {
+    final formattedDate =
+        "${DateFormat('d MMM yyyy HH:mm:ss', 'id_ID').format(receipt.time)} WIB";
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -708,7 +554,9 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                               onTap: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text('Membagikan Bukti Transaksi...', style: GoogleFonts.robotoSlab()),
+                                    content: Text(
+                                        'Membagikan Bukti Transaksi...',
+                                        style: GoogleFonts.robotoSlab()),
                                     behavior: SnackBarBehavior.floating,
                                   ),
                                 );
@@ -756,7 +604,8 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFD373FC).withValues(alpha: 0.60),
+                              color: const Color(0xFFD373FC)
+                                  .withValues(alpha: 0.60),
                               blurRadius: 20,
                               offset: const Offset(0, 4),
                             ),
@@ -802,16 +651,21 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
 
                                 // Bagian 1: Data Transaksi
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
                                   child: Column(
                                     children: [
-                                      _buildReceiptRow('Nomor  Referensi', '45499730898', isNumber: true),
+                                      _buildReceiptRow(
+                                          'Nomor  Referensi', receipt.reference,
+                                          isNumber: true),
                                       const SizedBox(height: 8),
-                                      _buildReceiptRow('Tanggal Transaksi', formattedDate, isNumber: true),
+                                      _buildReceiptRow(
+                                          'Tanggal Transaksi', formattedDate,
+                                          isNumber: true),
                                       const SizedBox(height: 8),
                                       _buildReceiptRow(
                                         'Tujuan Dana (XEMA):',
-                                        '${WalletService.displayUserName}\n${WalletService.maskedUserPhone}',
+                                        '${WalletService.displayUserName}\n${WalletService.userPhone.isEmpty ? '' : WalletService.maskedUserPhone}',
                                         isSender: true,
                                       ),
                                     ],
@@ -820,13 +674,18 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
 
                                 const SizedBox(height: 16),
                                 // Divider 1 (Figma SVG: M25 425.5H376 stroke black opacity 0.25)
-                                const Divider(color: Color(0x40000000), height: 1, thickness: 1),
+                                const Divider(
+                                    color: Color(0x40000000),
+                                    height: 1,
+                                    thickness: 1),
                                 const SizedBox(height: 18),
 
                                 // Bagian 2: Status SUKSES! (Glow ungu otentik, TANPA divider di bawahnya sesuai Figma)
                                 Center(
                                   child: Text(
-                                    'SUKSES!',
+                                    receipt.status == 'success'
+                                        ? 'SUKSES!'
+                                        : receipt.status.toUpperCase(),
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 28,
@@ -847,19 +706,20 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
 
                                 // Bagian 3: Rincian Penjualan (Nominal Penjualan & Emas Dijual)
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
                                   child: Column(
                                     children: [
                                       _buildReceiptRow(
                                         'Nominal  Penjualan',
-                                        'Rp ${_nominalRupiah > 0 ? _formatNumber(_nominalRupiah) : '100.000'}',
+                                        'Rp ${_formatNumber(receipt.amount)}',
                                         isNumber: true,
                                         isBoldLabel: true,
                                       ),
                                       const SizedBox(height: 10),
                                       _buildReceiptRow(
                                         'Emas Dijual',
-                                        '${gramsSold > 0 ? gramsSold.toStringAsFixed(4).replaceAll('.', ',') : '0,0434'} Gram',
+                                        '${receipt.grams.toStringAsFixed(4).replaceAll('.', ',')} Gram',
                                         isNumber: true,
                                         isBoldLabel: true,
                                       ),
@@ -869,23 +729,31 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
 
                                 const SizedBox(height: 16),
                                 // Divider 2 (Figma SVG: M25 599.5H376 stroke black opacity 0.25)
-                                const Divider(color: Color(0x40000000), height: 1, thickness: 1),
+                                const Divider(
+                                    color: Color(0x40000000),
+                                    height: 1,
+                                    thickness: 1),
                                 const SizedBox(height: 16),
 
                                 // Bagian 4: Harga Jual & Biaya Admin
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
                                   child: Column(
                                     children: [
+                                      if (receipt.tax > 0)
+                                        _buildReceiptRow('PPh 22 (0,25%)',
+                                            'Rp ${_formatNumber(receipt.tax)}'),
                                       _buildReceiptRow(
                                         'Harga Jual/gr',
-                                        'Rp ${_formatNumber(widget.pricePerGramSell)}',
+                                        'Rp ${_formatNumber(receipt.price!)}',
                                         isNumber: true,
                                         isBoldLabel: true,
                                       ),
                                       const SizedBox(height: 10),
                                       Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
                                         children: [
                                           Flexible(
                                             child: Text(
@@ -898,11 +766,14 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                             ),
                                           ),
                                           Text(
-                                            'Gratis',
+                                            receipt.adminFee == 0
+                                                ? 'Gratis'
+                                                : 'Rp ${_formatNumber(receipt.adminFee)}',
                                             style: GoogleFonts.poppins(
                                               fontSize: 14,
                                               fontWeight: FontWeight.bold,
-                                              color: const Color(0xFFFF383C), // Coral red otentik
+                                              color: const Color(
+                                                  0xFFFF383C), // Coral red otentik
                                             ),
                                           ),
                                         ],
@@ -913,15 +784,21 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
 
                                 const SizedBox(height: 16),
                                 // Divider 3 (Figma SVG: M25 687.5H376 stroke black opacity 0.25)
-                                const Divider(color: Color(0x40000000), height: 1, thickness: 1),
+                                const Divider(
+                                    color: Color(0x40000000),
+                                    height: 1,
+                                    thickness: 1),
                                 const SizedBox(height: 18),
 
                                 // Bagian 5: TOTAL
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         'TOTAL',
@@ -934,9 +811,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                       const SizedBox(width: 8),
                                       Flexible(
                                         child: Text(
-                                          _nominalRupiah > 0
-                                              ? 'Rp ${_formatNumber(_nominalRupiah)}'
-                                              : 'Rp 2.250.000',
+                                          'Rp ${_formatNumber(receipt.net)}',
                                           textAlign: TextAlign.right,
                                           style: GoogleFonts.poppins(
                                             fontSize: 20,
@@ -973,9 +848,6 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(15),
                             onTap: () {
-                              if (widget.onSellSuccess != null) {
-                                widget.onSellSuccess!(gramsSold, _nominalRupiah);
-                              }
                               Navigator.pop(context); // Kembali ke GoldScreen
                             },
                             child: Center(
@@ -1062,7 +934,8 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                         )
                       : GoogleFonts.robotoSlab(
                           fontSize: isBoldLabel ? 14 : 13,
-                          fontWeight: isBoldLabel ? FontWeight.bold : FontWeight.normal,
+                          fontWeight:
+                              isBoldLabel ? FontWeight.bold : FontWeight.normal,
                           color: Colors.black,
                         ),
                 ),
@@ -1071,412 +944,178 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
     );
   }
 
-  // ==========================================
-  // STAGE 0: LAYAR UTAMA JUAL EMAS
-  // (Figma Frames #905:1764 & #954:1777 & investasi jual emas 5)
-  // ==========================================
   @override
   Widget build(BuildContext context) {
-    // Estimasi gram berkurang: nominal / harga per gram jual
-    final double gramsSold = _nominalRupiah > 0 ? _nominalRupiah / widget.pricePerGramSell : 0.0;
-    final double currentValue = widget.currentGrams * widget.pricePerGramSell;
-    final bool hasNominal = _nominalRupiah > 0;
-
     if (_currentStep == 1) {
-      return _buildKonfirmasiScreen(gramsSold);
+      return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _currentStep = 0);
+          },
+          child: _buildKonfirmasiScreen(_quote!));
     }
+    if (_currentStep == 2) return _buildPinScreen();
+    if (_currentStep == 3) return _buildReceiptScreen(widget.order.receipt!);
 
-    if (_currentStep == 2) {
-      return _buildPinScreen();
-    }
-
-    if (_currentStep == 3) {
-      return _buildReceiptScreen(gramsSold);
-    }
-
+    final error = _validateNominal();
+    final hasNominal = _nominalController.text.isNotEmpty;
+    final gramText = (_units / GoldSaleQuote.unitsPerGram)
+        .toStringAsFixed(4)
+        .replaceAll('.', ',');
+    final price = widget.order.price;
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
         top: false,
-        child: GestureDetector(
-          onTap: _isKeypadOpen
-              ? () {
-                  setState(() {
-                    _isKeypadOpen = false;
-                  });
-                }
-              : null,
-          behavior: _isKeypadOpen ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
-          child: Column(
-            children: [
-              // 1. HEADER (Tinggi 90, #D373FC, Tombol Back, Title JUAL, Chart Icon)
-              Container(
-                width: double.infinity,
-                height: 90,
-                padding: const EdgeInsets.only(top: 36, left: 16, right: 16),
-                color: const Color(0xFFD373FC),
-                child: Row(
+        child: Column(children: [
+          _buildHeader(() => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(17, 24, 17, 20),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Color(0xFF52086B), size: 26),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'JUAL',
-                      style: GoogleFonts.robotoSlab(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF52086B),
-                      ),
-                    ),
-                    const Spacer(),
-                    _buildStaircaseChartIcon(),
-                  ],
-                ),
-              ),
-
-              // 2. KONTEN UTAMA SCROLLABLE
-              Expanded(
-                child: SingleChildScrollView(
-                  physics: _isKeypadOpen
-                      ? const BouncingScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // KARTU 1: TABUNGAN EMAS ANDA (#F3D8FF, Radius 10)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF3D8FF),
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x10000000),
-                                blurRadius: 6,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Tabungan Emas Anda',
-                                style: GoogleFonts.robotoSlab(
-                                  fontSize: 14,
-                                  color: Colors.black,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${widget.currentGrams.toStringAsFixed(4).replaceAll('.', ',')} Gram',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Nilai Saat Ini: Rp ${_formatNumber(currentValue)}',
-                                style: GoogleFonts.robotoSlab(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // LABEL: Masukkan Nominal Penjualan
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Text(
-                          'Masukkan Nominal Penjualan',
-                          style: GoogleFonts.robotoSlab(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-
-                      // KOTAK INPUT ABU-ABU (#AEADAD, Radius 10, Tinggi ~60)
-                      // Responsive: Klik untuk toggle keyboard, tidak ada ikon silang tambahan
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _isKeypadOpen = !_isKeypadOpen;
-                            });
-                          },
-                          child: Container(
-                            width: double.infinity,
-                            height: 60,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFAEADAD),
-                              borderRadius: BorderRadius.circular(10),
-                              border: _isKeypadOpen
-                                  ? Border.all(color: const Color(0xFF52086B), width: 1.8)
-                                  : null,
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  'Rp ',
-                                  style: GoogleFonts.robotoSlab(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      if (hasNominal)
-                                        Text(
-                                          _formatNumber(_nominalRupiah),
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.black,
-                                          ),
-                                        ),
-                                      // Kursor vertikal saat keypad aktif atau nominal kosong
-                                      if (_isKeypadOpen || !hasNominal)
-                                        Container(
-                                          width: 2.2,
-                                          height: 26,
-                                          margin: const EdgeInsets.only(left: 2),
-                                          color: Colors.black,
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      // Keterangan Emas Berkurang (Rata Kanan)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: Text.rich(
-                            TextSpan(
-                              text: 'Emas Berkurang ',
-                              style: GoogleFonts.robotoSlab(
-                                fontSize: 13,
-                                color: Colors.black,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: '${gramsSold.toStringAsFixed(4).replaceAll('.', ',')} Gram',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // LABEL: Pilihan Cepat (Otentik Figma Frame #905:1764)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Text(
-                          'Pilihan Cepat',
-                          style: GoogleFonts.robotoSlab(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // PILIHAN CEPAT HORIZONTAL LIST (Bisa digeser/drag secara langsung dengan mouse/touch atau tombol navigasi)
-                      SizedBox(
-                        height: 68,
-                        child: Listener(
-                          onPointerDown: (PointerDownEvent event) {
-                            _dragStartX = event.position.dx;
-                            if (_quickChoiceScrollController.hasClients) {
-                              _dragStartScrollOffset = _quickChoiceScrollController.offset;
-                              _isDraggingQuickChoice = true;
-                            }
-                          },
-                          onPointerMove: (PointerMoveEvent event) {
-                            if (_isDraggingQuickChoice && _quickChoiceScrollController.hasClients) {
-                              final double dx = event.position.dx - _dragStartX;
-                              final double maxScroll = _quickChoiceScrollController.position.maxScrollExtent;
-                              final double newOffset = (_dragStartScrollOffset - dx).clamp(0.0, maxScroll);
-                              _quickChoiceScrollController.jumpTo(newOffset);
-                            }
-                          },
-                          onPointerUp: (PointerUpEvent event) {
-                            _isDraggingQuickChoice = false;
-                          },
-                          onPointerCancel: (PointerCancelEvent event) {
-                            _isDraggingQuickChoice = false;
-                          },
-                          child: ScrollConfiguration(
-                            behavior: ScrollConfiguration.of(context).copyWith(
-                              dragDevices: {
-                                PointerDeviceKind.touch,
-                                PointerDeviceKind.mouse,
-                                PointerDeviceKind.stylus,
-                                PointerDeviceKind.trackpad,
-                                PointerDeviceKind.unknown,
-                              },
-                            ),
-                            child: SingleChildScrollView(
-                              controller: _quickChoiceScrollController,
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(
-                                parent: AlwaysScrollableScrollPhysics(),
-                              ),
-                              padding: const EdgeInsets.symmetric(horizontal: 18),
-                              child: Row(
-                                children: [
-                                  _buildQuickChoiceCard('Rp 100.000', 100000),
-                                  const SizedBox(width: 12),
-                                  _buildQuickChoiceCard('Rp 300.000', 300000),
-                                  const SizedBox(width: 12),
-                                  _buildQuickChoiceCard('Rp 500.000', 500000),
-                                  const SizedBox(width: 12),
-                                  _buildQuickChoiceCard('Rp 1.000.000', 1000000),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 30),
-                    ],
-                  ),
-                ),
-              ),
-
-              // 3. BOTTOM SECTION: Garis Separator, Harga Jual, & Tombol Lanjutkan
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border(
-                    top: BorderSide(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      width: 1,
-                    ),
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x08000000),
-                      blurRadius: 8,
-                      offset: Offset(0, -3),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Row Harga Jual: Rp 2.250.000/ gr
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Harga Jual:',
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Rp ${_formatNumber(widget.pricePerGramSell)}/ gr',
-                            textAlign: TextAlign.right,
-                            style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ),
+                    _buildSavingsCard(price),
+                    const SizedBox(height: 9),
+                    Text('Masukkan Nominal Penjualan',
+                        style: GoogleFonts.robotoSlab(
+                            fontSize: 15, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const ValueKey('goldSaleNominal'),
+                      controller: _nominalController,
+                      enabled: !_isQuoting,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                      onChanged: (_) => setState(() => _quoteError = null),
+                      inputFormatters: [
+                        TextInputFormatter.withFunction((oldValue, newValue) {
+                          final digits = newValue.text.replaceAll('.', '');
+                          if (digits.isEmpty) return const TextEditingValue();
+                          if (!RegExp(r'^\d{1,10}$').hasMatch(digits)) {
+                            return oldValue;
+                          }
+                          final formatted = _formatNumber(int.parse(digits));
+                          return TextEditingValue(
+                              text: formatted,
+                              selection: TextSelection.collapsed(
+                                  offset: formatted.length));
+                        }),
                       ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Tombol Utama: Lanjutkan (Radius 25, Background #CA31FF, Stadium Pill)
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFCA31FF),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(25),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: (!hasNominal || gramsSold > widget.currentGrams)
-                            ? null
-                            : () {
-                                setState(() {
-                                  _isKeypadOpen = false;
-                                  _currentStep = 1; // Masuk ke Konfirmasi Pencairan
-                                });
-                              },
-                        child: Text(
-                          'Lanjutkan',
-                          style: GoogleFonts.robotoSlab(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+                      style: GoogleFonts.poppins(
+                          fontSize: 29, fontWeight: FontWeight.bold),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFAEADAD),
+                        prefixIcon: Padding(
+                            padding: const EdgeInsets.only(left: 12, right: 8),
+                            child: Text('Rp',
+                                style: GoogleFonts.robotoSlab(
+                                    fontSize: 22, color: Colors.black))),
+                        prefixIconConstraints:
+                            const BoxConstraints(minWidth: 0, minHeight: 0),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none),
                       ),
                     ),
-                  ],
-                ),
-              ),
-
-              // 4. KEYBOARD 4-KOLOM (Responsive: Muncul saat kotak abu-abu diklik)
-              if (_isKeypadOpen)
-                _buildFigma4ColKeypad(
-                  onDigit: _handleKeypadDigit,
-                  onDelete: _handleKeypadDelete,
-                  onSubmit: _handleKeypadSubmit,
-                ),
-            ],
+                    const SizedBox(height: 3),
+                    Align(
+                        alignment: Alignment.centerRight,
+                        child: Text.rich(TextSpan(
+                            text: 'Emas Berkurang ',
+                            style: GoogleFonts.robotoSlab(fontSize: 13),
+                            children: [
+                              TextSpan(
+                                  text: '$gramText Gram',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold))
+                            ]))),
+                    const SizedBox(height: 6),
+                    Text('Pilihan Cepat',
+                        style: GoogleFonts.robotoSlab(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 38),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(children: [
+                        for (final value in [100000, 300000, 500000]) ...[
+                          _buildQuickChoiceCard(value),
+                          if (value != 500000) const SizedBox(width: 8),
+                        ],
+                      ]),
+                    ),
+                  ]),
+            ),
           ),
-        ),
+          Container(
+            decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Colors.black38))),
+            padding: const EdgeInsets.fromLTRB(18, 15, 18, 18),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Text('Harga Jual:',
+                    style: GoogleFonts.poppins(
+                        fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text('Rp ${_formatNumber(price)}/ gr',
+                        textAlign: TextAlign.end,
+                        style: GoogleFonts.poppins(
+                            fontSize: 17, fontWeight: FontWeight.bold))),
+              ]),
+              if (_quoteError != null)
+                Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(_quoteError!,
+                        style: const TextStyle(color: Colors.red))),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                    hasNominal && error != null
+                        ? error
+                        : 'Minimal Rp ${_formatNumber(widget.order.minimumSaleRupiah)} | Maksimal 100 gram per hari',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: hasNominal && error != null
+                            ? Colors.red
+                            : Colors.black54)),
+              ),
+              SizedBox(
+                  height: MediaQuery.viewInsetsOf(context).bottom > 0 ? 8 : 76),
+              SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFCA31FF),
+                        disabledBackgroundColor: const Color(0xFFE0E0E0),
+                        shape: const StadiumBorder(),
+                        elevation: 0),
+                    onPressed: error != null || _isQuoting
+                        ? null
+                        : () => _confirmAmount(),
+                    child: _isQuoting
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text('Lanjutkan',
+                            style: GoogleFonts.robotoSlab(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white)),
+                  )),
+            ]),
+          ),
+        ]),
       ),
     );
   }

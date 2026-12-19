@@ -43,7 +43,7 @@ class TransactionController extends Controller
         }
 
         $validated = $request->validate([
-            'type' => 'required|string|in:pulsa,kuota,pln,transfer,topup,tarik_tunai,beli_emas,jual_emas,ewallet,game',
+            'type' => 'required|string|in:pulsa,kuota,pln,transfer,topup,tarik_tunai,ewallet,game',
             'title' => 'required|string|max:255',
             'target_number' => 'nullable|string|max:60',
             'provider' => 'nullable|string|max:60',
@@ -100,7 +100,7 @@ class TransactionController extends Controller
         $isWalletPayment = stripos($validated['payment_method'], 'Saldo Xema') !== false;
 
         $gatewayUrl = null;
-        if ($validated['type'] === 'topup' || (! $isWalletPayment && $validated['type'] !== 'jual_emas')) {
+        if ($validated['type'] === 'topup' || ! $isWalletPayment) {
             if ($awaitPayment) {
                 $channel = strtolower((string) ($metadata['channel'] ?? ''));
                 $realVa = $this->createMidtransCoreVa($referenceNo, $totalAmount, $channel, $user->email, $validated['title']);
@@ -126,8 +126,6 @@ class TransactionController extends Controller
             $status = ($awaitPayment && ! $isWalletPayment) ? 'pending' : 'success';
 
             if ($validated['type'] === 'topup') {
-                $wallet->balance += $amount;
-            } elseif ($validated['type'] === 'jual_emas') {
                 $wallet->balance += $amount;
             } elseif ($isWalletPayment) {
                 if ($wallet->balance < $totalAmount) {

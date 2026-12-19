@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'beranda_screen.dart';
 import 'buy_gold_screen.dart';
 import 'sell_gold_screen.dart';
+import 'core/gold_service.dart';
 import 'core/wallet_service.dart';
 
 class GoldScreen extends StatefulWidget {
@@ -13,10 +14,43 @@ class GoldScreen extends StatefulWidget {
 }
 
 class _GoldScreenState extends State<GoldScreen> {
-  // Saldo emas saat ini (dapat bertambah/berkurang sesuai transaksi)
-  late double _goldGrams = WalletService.goldGramsNotifier.value;
-  final double _pricePerGramSell = 2250000; // Harga Jual ke Aplikasi
-  final double _pricePerGramBuy = 2300000;  // Harga Beli dari Aplikasi
+  GoldSummary? _summary;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final summary = await GoldSummary.load();
+      if (mounted) setState(() => _summary = summary);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error is StateError
+            ? error.message
+            : 'Gagal memuat saldo emas. Periksa koneksi.');
+      }
+    }
+  }
+
+  Future<void> _openOrder(bool buy) async {
+    final order = GoldOrder(buy: buy, summary: _summary!);
+    void refresh(double grams, double rupiah) {
+      if (mounted) setState(() => _summary = order.updated!);
+    }
+
+    await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => buy
+              ? BuyGoldScreen(order: order, onBuySuccess: refresh)
+              : SellGoldScreen(order: order, onSellSuccess: refresh),
+        ));
+    if (mounted) await _load();
+  }
 
   // Format angka ke format rupiah
   String _formatRupiah(num number) {
@@ -31,38 +65,67 @@ class _GoldScreenState extends State<GoldScreen> {
     return 'Rp ${buffer.toString()}';
   }
 
-
   // Ikon 4 Balok Kuning Emas di Pojok Kanan Atas
   Widget _buildStaircaseChartIcon() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildSingleBar(height: 8),
+        _buildSingleBar(height: 12),
         const SizedBox(width: 3),
-        _buildSingleBar(height: 14),
+        _buildSingleBar(height: 24),
         const SizedBox(width: 3),
-        _buildSingleBar(height: 20),
-        const SizedBox(width: 3),
-        _buildSingleBar(height: 26),
+        _buildSingleBar(height: 36),
       ],
     );
   }
 
   Widget _buildSingleBar({required double height}) {
     return Container(
-      width: 5,
+      width: 11,
       height: height,
       decoration: BoxDecoration(
         color: const Color(0xFFFFD900),
-        borderRadius: BorderRadius.circular(1.5),
+        borderRadius: BorderRadius.circular(3),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final double currentValue = _goldGrams * _pricePerGramSell;
+    final summary = _summary;
+    if (summary == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('INVESTASI EMAS')),
+        body: Center(
+            child: _error == null
+                ? const CircularProgressIndicator()
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(_error!),
+                    TextButton(
+                        onPressed: () {
+                          setState(() => _error = null);
+                          _load();
+                        },
+                        child: const Text('Coba lagi')),
+                  ])),
+      );
+    }
+    return ValueListenableBuilder<double>(
+      valueListenable: WalletService.goldGramsNotifier,
+      builder: (_, grams, child) => _portfolio(summary, grams),
+    );
+  }
+
+  Widget _portfolio(GoldSummary summary, double grams) {
+    final currentValue = grams * summary.sellPrice;
+    final cost = summary.cost;
+    final profit = currentValue.round() - (cost ?? 0);
+    final percent = cost == null || cost == 0 ? 0.0 : profit * 100 / cost;
+    final sign = profit < 0 ? '-' : '+';
+    final performance = cost == null
+        ? 'Modal belum tersedia'
+        : '$sign ${_formatRupiah(profit.abs())} (${percent.toStringAsFixed(2).replaceAll('.', ',')}%)';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -71,9 +134,10 @@ class _GoldScreenState extends State<GoldScreen> {
           // 1. HEADER (Tinggi 90px, Seamless dari Status Bar y=0, Warna #D373FC)
           Container(
             width: double.infinity,
-            height: 90,
+            height: 68 + MediaQuery.paddingOf(context).top,
             color: const Color(0xFFD373FC),
-            padding: const EdgeInsets.only(top: 32, left: 16, right: 20),
+            padding: EdgeInsets.only(
+                top: MediaQuery.paddingOf(context).top, left: 12, right: 16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -84,7 +148,8 @@ class _GoldScreenState extends State<GoldScreen> {
                     } else {
                       Navigator.pushReplacement(
                         context,
-                        MaterialPageRoute(builder: (_) => const BerandaScreen()),
+                        MaterialPageRoute(
+                            builder: (_) => const BerandaScreen()),
                       );
                     }
                   },
@@ -94,7 +159,7 @@ class _GoldScreenState extends State<GoldScreen> {
                     size: 26,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 8),
                 Text(
                   'INVESTASI EMAS',
                   style: GoogleFonts.robotoSlab(
@@ -113,14 +178,15 @@ class _GoldScreenState extends State<GoldScreen> {
           // 2. KONTEN BODY (Bisa di-scroll, bebas overflow)
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // --- KARTU TABUNGAN EMAS ANDA ---
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 20, horizontal: 17),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF3D8FF),
                       borderRadius: BorderRadius.circular(20),
@@ -145,9 +211,9 @@ class _GoldScreenState extends State<GoldScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '${_goldGrams.toStringAsFixed(4).replaceAll('.', ',')} Gram',
+                          '${grams.toStringAsFixed(4).replaceAll('.', ',')} Gram',
                           style: GoogleFonts.robotoSlab(
-                            fontSize: 32,
+                            fontSize: 30,
                             fontWeight: FontWeight.bold,
                             color: Colors.black,
                           ),
@@ -163,7 +229,8 @@ class _GoldScreenState extends State<GoldScreen> {
                               const TextSpan(text: 'Nilai Saat Ini: '),
                               TextSpan(
                                 text: _formatRupiah(currentValue),
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -171,7 +238,8 @@ class _GoldScreenState extends State<GoldScreen> {
                         const SizedBox(height: 16),
                         // Badge Keuntungan Pill (#CA31FF dengan border putih 1px)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 6),
                           decoration: BoxDecoration(
                             color: const Color(0xFFCA31FF),
                             borderRadius: BorderRadius.circular(15.5),
@@ -185,7 +253,7 @@ class _GoldScreenState extends State<GoldScreen> {
                             ],
                           ),
                           child: Text(
-                            '+ Rp 100.000 (0.8%)',
+                            performance,
                             style: GoogleFonts.robotoSlab(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -197,13 +265,13 @@ class _GoldScreenState extends State<GoldScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 13),
 
                   // --- SECTION: HARGA EMAS HARI INI ---
                   Text(
                     'Harga Emas Hari Ini',
                     style: GoogleFonts.robotoSlab(
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Colors.black,
                     ),
@@ -247,7 +315,7 @@ class _GoldScreenState extends State<GoldScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${_formatRupiah(_pricePerGramSell)}/gr',
+                                '${_formatRupiah(summary.sellPrice)}/gr',
                                 style: GoogleFonts.robotoSlab(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
@@ -294,7 +362,7 @@ class _GoldScreenState extends State<GoldScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${_formatRupiah(_pricePerGramBuy)}/gr',
+                                '${_formatRupiah(summary.buyPrice)}/gr',
                                 style: GoogleFonts.robotoSlab(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
@@ -325,22 +393,7 @@ class _GoldScreenState extends State<GoldScreen> {
                               ),
                               elevation: 4,
                             ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => SellGoldScreen(
-                                    currentGrams: _goldGrams,
-                                    pricePerGramSell: _pricePerGramSell,
-                                    onSellSuccess: (sold, rupiah) {
-                                      setState(() {
-                                        _goldGrams = (_goldGrams - sold).clamp(0.0, double.infinity);
-                                      });
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
+                            onPressed: () => _openOrder(false),
                             child: Text(
                               'JUAL',
                               style: GoogleFonts.robotoSlab(
@@ -367,21 +420,7 @@ class _GoldScreenState extends State<GoldScreen> {
                               ),
                               elevation: 4,
                             ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => BuyGoldScreen(
-                                    pricePerGram: _pricePerGramBuy,
-                                    onBuySuccess: (bought, rupiah) {
-                                      setState(() {
-                                        _goldGrams += bought;
-                                      });
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
+                            onPressed: () => _openOrder(true),
                             child: Text(
                               'BELI',
                               style: GoogleFonts.robotoSlab(
@@ -397,7 +436,7 @@ class _GoldScreenState extends State<GoldScreen> {
                     ],
                   ),
 
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 42),
 
                   // --- GARIS PEMISAH / DIVIDER ---
                   Container(
@@ -415,7 +454,7 @@ class _GoldScreenState extends State<GoldScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 26),
 
                   // --- SECTION: RINGKASAN KINERJA ---
                   Text(
@@ -441,7 +480,9 @@ class _GoldScreenState extends State<GoldScreen> {
                         ),
                       ),
                       Text(
-                        'Rp 2.250.000 / gr',
+                        cost == null || grams == 0
+                            ? '-'
+                            : '${_formatRupiah(cost / grams)} / gr',
                         style: GoogleFonts.robotoSlab(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
@@ -450,7 +491,7 @@ class _GoldScreenState extends State<GoldScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 6),
 
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -465,7 +506,7 @@ class _GoldScreenState extends State<GoldScreen> {
                         ),
                       ),
                       Text(
-                        'Rp 13.000.000 / gr',
+                        cost == null ? '-' : _formatRupiah(cost),
                         style: GoogleFonts.robotoSlab(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,

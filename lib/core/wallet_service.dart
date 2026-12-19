@@ -12,7 +12,7 @@ class WalletService {
   // Saldo default Xema resmi Figma: Rp 76.565.000,00
   static final ValueNotifier<double> saldoNotifier = ValueNotifier<double>(76565000.0);
   static final ValueNotifier<int> pointsNotifier = ValueNotifier<int>(2500);
-  static final ValueNotifier<double> goldGramsNotifier = ValueNotifier<double>(5.2400);
+  static final ValueNotifier<double> goldGramsNotifier = ValueNotifier<double>(0);
   static final ValueNotifier<List<Map<String, dynamic>>> notificationsNotifier =
       ValueNotifier<List<Map<String, dynamic>>>(_defaultNotifications());
 
@@ -312,7 +312,7 @@ class WalletService {
   static void reset() {
     saldoNotifier.value = 76565000.0;
     pointsNotifier.value = 2500;
-    goldGramsNotifier.value = 5.2400;
+    goldGramsNotifier.value = 0;
     notificationsNotifier.value = _defaultNotifications();
     userNameNotifier.value = 'LISA ARUNIA';
     userEmailNotifier.value = '';
