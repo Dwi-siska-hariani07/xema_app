@@ -375,6 +375,58 @@ class AuthController extends Controller
         ]);
     }
 
+    public function verifyFace(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['nullable', 'email'],
+            'otp' => ['nullable', 'string', 'regex:/^[0-9]{6}$/D'],
+            'method' => ['required', 'string', 'in:blink,demo'],
+        ]);
+
+        $authUser = $request->user('sanctum') ?? auth('sanctum')->user();
+        $user = null;
+
+        if ($authUser instanceof User) {
+            $user = $authUser;
+        } else {
+            if (empty($validated['email']) || empty($validated['otp'])) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Sesi OTP reset password diperlukan untuk mencatat verifikasi wajah.',
+                ], 422);
+            }
+
+            $email = strtolower(trim($validated['email']));
+            $hash = Cache::get('xema_pw_otp:'.$email);
+
+            if (! is_string($hash) || ! Hash::check($validated['otp'], $hash)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Kode OTP sudah kedaluwarsa atau tidak valid. Ulangi verifikasi OTP.',
+                ], 422);
+            }
+
+            $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+            if (! $user) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Akun pengguna tidak ditemukan.',
+                ], 404);
+            }
+
+            Cache::put('xema_pw_face_verified:'.$email, $validated['method'], now()->addMinutes(15));
+        }
+
+        $verifiedAt = now();
+        $user->update(['face_verified_at' => $verifiedAt]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Verifikasi wajah berhasil dicatat.',
+            'face_verified_at' => $verifiedAt->toIso8601String(),
+        ]);
+    }
+
     public function resetPasswordWithOtp(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -396,6 +448,7 @@ class AuthController extends Controller
         $user = User::whereRaw('LOWER(email) = ?', [$email])->firstOrFail();
         $user->update(['password' => Hash::make($validated['password'])]);
         Cache::forget('xema_pw_otp:'.$email);
+        Cache::forget('xema_pw_face_verified:'.$email);
 
         return response()->json([
             'status' => 'success',

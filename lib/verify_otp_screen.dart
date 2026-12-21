@@ -431,6 +431,8 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                             MaterialPageRoute(
                               builder: (context) => FaceVerificationScreen(
                                 isFromResetPassword: true,
+                                email: widget.email,
+                                otp: otpCode,
                                 onSuccess: () {
                                   Navigator.pushReplacement(
                                     context,

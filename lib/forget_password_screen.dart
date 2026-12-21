@@ -17,6 +17,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   // Controller nomor handphone
   final TextEditingController _phoneController = TextEditingController(text: '');
   final FocusNode _phoneFocusNode = FocusNode();
+  final FocusNode _keyboardFocusNode = FocusNode();
 
   // State keyboard numerik in-app
   bool isKeyboardOpen = false;
@@ -58,6 +59,54 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     setState(() {
       isKeyboardOpen = false;
     });
+    _keyboardFocusNode.requestFocus();
+  }
+
+  KeyEventResult _handleLaptopKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    final key = event.logicalKey;
+    final digitMap = <LogicalKeyboardKey, String>{
+      LogicalKeyboardKey.digit0: '0',
+      LogicalKeyboardKey.numpad0: '0',
+      LogicalKeyboardKey.digit1: '1',
+      LogicalKeyboardKey.numpad1: '1',
+      LogicalKeyboardKey.digit2: '2',
+      LogicalKeyboardKey.numpad2: '2',
+      LogicalKeyboardKey.digit3: '3',
+      LogicalKeyboardKey.numpad3: '3',
+      LogicalKeyboardKey.digit4: '4',
+      LogicalKeyboardKey.numpad4: '4',
+      LogicalKeyboardKey.digit5: '5',
+      LogicalKeyboardKey.numpad5: '5',
+      LogicalKeyboardKey.digit6: '6',
+      LogicalKeyboardKey.numpad6: '6',
+      LogicalKeyboardKey.digit7: '7',
+      LogicalKeyboardKey.numpad7: '7',
+      LogicalKeyboardKey.digit8: '8',
+      LogicalKeyboardKey.numpad8: '8',
+      LogicalKeyboardKey.digit9: '9',
+      LogicalKeyboardKey.numpad9: '9',
+    };
+
+    if (digitMap.containsKey(key)) {
+      if (!isKeyboardOpen) {
+        setState(() => isKeyboardOpen = true);
+      }
+      _onKeyPress(digitMap[key]!);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.backspace ||
+        key == LogicalKeyboardKey.delete) {
+      _onDelete();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      _handleGetOtp();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Future<void> _handleGetOtp() async {
@@ -112,6 +161,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
 
   @override
   void dispose() {
+    _keyboardFocusNode.dispose();
     _phoneFocusNode.dispose();
     _phoneController.dispose();
     super.dispose();
@@ -124,7 +174,11 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       resizeToAvoidBottomInset: false,
-      body: SizedBox(
+      body: Focus(
+        focusNode: _keyboardFocusNode,
+        autofocus: true,
+        onKeyEvent: _handleLaptopKeyEvent,
+        child: SizedBox(
         width: size.width,
         height: size.height,
         child: FittedBox(
@@ -214,19 +268,22 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        'Forget Password',
-                        style: GoogleFonts.pochaevsk(
-                          fontSize: 32,
-                          fontWeight: FontWeight.normal,
-                          color: textDarkPurple,
-                          shadows: [
-                            const BoxShadow(
-                              color: Color(0x40000000),
-                              offset: Offset(0, 4),
-                              blurRadius: 4,
-                            ),
-                          ],
+                      Expanded(
+                        child: Text(
+                          'Forget Password',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.pochaevsk(
+                            fontSize: 32,
+                            fontWeight: FontWeight.normal,
+                            color: textDarkPurple,
+                            shadows: [
+                              const BoxShadow(
+                                color: Color(0x40000000),
+                                offset: Offset(0, 4),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -305,13 +362,18 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                           child: TextField(
                             controller: _phoneController,
                             focusNode: _phoneFocusNode,
+                            readOnly: true,
+                            showCursor: true,
                             keyboardType: TextInputType.number,
                             keyboardAppearance: Brightness.light,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(15),
                             ],
-                            onTap: () => setState(() => isKeyboardOpen = true),
+                            onTap: () {
+                              setState(() => isKeyboardOpen = true);
+                              _keyboardFocusNode.requestFocus();
+                            },
                             onSubmitted: (_) => _handleGetOtp(),
                             style: GoogleFonts.pochaevsk(
                               fontSize: 18,
@@ -437,14 +499,18 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'Masukkan Nomor Telepon',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: textDarkPurple,
+                              Expanded(
+                                child: Text(
+                                  'Masukkan Nomor Telepon',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: textDarkPurple,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               GestureDetector(
                                 onTap: _onCloseKeyboard,
                                 child: Container(
@@ -479,6 +545,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

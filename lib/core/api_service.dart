@@ -505,6 +505,50 @@ class ApiService {
     }
   }
 
+  static Future<({bool ok, bool unreachable, String message})>
+      submitFaceVerification({
+    String? email,
+    String? otp,
+    required String method,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/face-verification'),
+            headers: _headers(authenticated: authToken != null),
+            body: jsonEncode({
+              if (email != null && email.trim().isNotEmpty)
+                'email': email.trim(),
+              if (otp != null && otp.trim().isNotEmpty) 'otp': otp.trim(),
+              'method': method,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        return (
+          ok: true,
+          unreachable: false,
+          message:
+              data['message']?.toString() ?? 'Verifikasi wajah berhasil dicatat.',
+        );
+      }
+      return (
+        ok: false,
+        unreachable: false,
+        message: data['message']?.toString() ??
+            'Verifikasi wajah ditolak oleh server.',
+      );
+    } catch (e) {
+      debugPrint('ApiService submitFaceVerification: $e');
+      return (
+        ok: false,
+        unreachable: true,
+        message: 'Server belum terhubung untuk mencatat verifikasi wajah.',
+      );
+    }
+  }
+
   static Future<Map<String, int>?> fetchPulsaPromo() async {
     if (authToken == null) return null;
     try {

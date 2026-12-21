@@ -3176,6 +3176,8 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
         : 0;
     final int payableBase = (basePrice - discountAmount).clamp(1, basePrice);
     final int totalPrice = payableBase + adminFee;
+    final int earnedXemaPoints =
+        WalletService.calculatePulsaKuotaPoints(basePrice);
     final String formattedTotal =
         'Rp ${totalPrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
     final String paymentMethodDisplay = _xemaPaymentMethodDisplay(
@@ -3468,6 +3470,56 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                 const SizedBox(height: 14),
                                 _buildDetailRow(
                                     'Total Transaksi', formattedTotal),
+                                if (earnedXemaPoints > 0) ...[
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Xema Poin Didapat',
+                                        style: GoogleFonts.robotoSlab(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w400,
+                                          color: const Color(0xFF444444),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF6E2FE),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: const Color(0xFFE0A8FB),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.stars_rounded,
+                                              size: 15,
+                                              color: Color(0xFF9024B5),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              '+${WalletService.formatRupiah(earnedXemaPoints)} Poin',
+                                              style: GoogleFonts.robotoSlab(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.bold,
+                                                color: const Color(0xFF772096),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
 
                                 // DASHED DIVIDER PERSIS FIGMA
                                 const SizedBox(height: 20),

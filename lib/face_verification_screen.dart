@@ -6,16 +6,77 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'beranda_screen.dart';
+import 'core/api_service.dart';
 
 class FaceVerificationScreen extends StatefulWidget {
   final VoidCallback? onSuccess;
   final bool isFromResetPassword;
+  final String? email;
+  final String? otp;
+  final Future<({bool ok, bool unreachable, String message})> Function(
+      String method)? onSubmitVerification;
+  final Duration livenessTimeout;
+  final Duration scanningDuration;
+  final Future<List<CameraDescription>> Function()? camerasProvider;
 
   const FaceVerificationScreen({
     super.key,
     this.onSuccess,
     this.isFromResetPassword = false,
+    this.email,
+    this.otp,
+    this.onSubmitVerification,
+    this.livenessTimeout = const Duration(seconds: 25),
+    this.scanningDuration = const Duration(milliseconds: 1600),
+    this.camerasProvider,
   });
+
+  /// Mengonversi frame YUV_420_888 (3 plane: Y, U, V) menjadi NV21 (Y + interleaved VU)
+  /// agar ML Kit FaceDetector bekerja stabil di seluruh perangkat & emulator Android.
+  static Uint8List? convertYuv420PlanesToNv21({
+    required int width,
+    required int height,
+    required Uint8List yBytes,
+    required int yRowStride,
+    required Uint8List uBytes,
+    required int uRowStride,
+    required int uPixelStride,
+    required Uint8List vBytes,
+    required int vRowStride,
+    required int vPixelStride,
+  }) {
+    if (width <= 0 || height <= 0) return null;
+
+    final int ySize = width * height;
+    final int uvWidth = (width + 1) ~/ 2;
+    final int uvHeight = (height + 1) ~/ 2;
+    final int nv21Size = ySize + (uvWidth * uvHeight * 2);
+    final nv21 = Uint8List(nv21Size);
+
+    // Salin plane Y
+    int dstOffset = 0;
+    for (int row = 0; row < height; row++) {
+      final int srcStart = row * yRowStride;
+      if (srcStart + width > yBytes.length) return null;
+      nv21.setRange(dstOffset, dstOffset + width, yBytes, srcStart);
+      dstOffset += width;
+    }
+
+    // Salin plane V dan U secara interleaved (VU VU ...) sesuai spesifikasi NV21
+    for (int row = 0; row < uvHeight; row++) {
+      final int vRowStart = row * vRowStride;
+      final int uRowStart = row * uRowStride;
+      for (int col = 0; col < uvWidth; col++) {
+        final int vIndex = vRowStart + (col * vPixelStride);
+        final int uIndex = uRowStart + (col * uPixelStride);
+        if (vIndex >= vBytes.length || uIndex >= uBytes.length) return null;
+        nv21[dstOffset++] = vBytes[vIndex];
+        nv21[dstOffset++] = uBytes[uIndex];
+      }
+    }
+
+    return nv21;
+  }
 
   @override
   State<FaceVerificationScreen> createState() => _FaceVerificationScreenState();
@@ -23,8 +84,8 @@ class FaceVerificationScreen extends StatefulWidget {
 
 enum FaceVerifyStep {
   guideline, // Tampilan 1: Panduan verifikasi wajah & tombol Scan Face
-  blinking,  // Tampilan 2: "Kedipkan Mata" + lingkaran wajah
-  scanning,  // Tampilan 3: Animasi radar scanning lingkaran ungu
+  blinking, // Tampilan 2: "Kedipkan Mata" + lingkaran wajah
+  scanning, // Tampilan 3: Animasi radar scanning lingkaran ungu
   successDialog, // Tampilan 4: Reset Success / Login Verified popup
 }
 
@@ -35,6 +96,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
   CameraDescription? _activeCamera;
   FaceDetector? _faceDetector;
   Timer? _livenessTimer;
+  Timer? _scanTimer;
 
   bool _isInitializingCamera = false;
   bool _isProcessingFrame = false;
@@ -54,6 +116,8 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
 
   @override
   void dispose() {
+    _scanTimer?.cancel();
+    _scanTimer = null;
     _disposeCameraResources();
     super.dispose();
   }
@@ -65,7 +129,8 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     _cameraController = null;
     if (controller != null) {
       try {
-        if (controller.value.isStreamingImages) {
+        if (controller.value.isInitialized &&
+            controller.value.isStreamingImages) {
           await controller.stopImageStream();
         }
       } catch (_) {}
@@ -77,6 +142,16 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       await _faceDetector?.close();
     } catch (_) {}
     _faceDetector = null;
+  }
+
+  Future<void> _handleBackPressed() async {
+    _scanTimer?.cancel();
+    _scanTimer = null;
+    await _disposeCameraResources();
+    if (!mounted) return;
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
   }
 
   Future<void> _startFaceVerification() async {
@@ -107,7 +182,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     });
 
     try {
-      final cameras = await availableCameras();
+      final cameras = await (widget.camerasProvider ?? availableCameras)();
       if (cameras.isEmpty) {
         throw CameraException(
           'no_camera',
@@ -138,7 +213,10 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
       );
       _cameraController = controller;
       await controller.initialize();
-      if (!mounted) return;
+      if (!mounted) {
+        await _disposeCameraResources();
+        return;
+      }
 
       setState(() {
         _isInitializingCamera = false;
@@ -161,7 +239,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
 
   void _startLivenessTimeout() {
     _livenessTimer?.cancel();
-    _livenessTimer = Timer(const Duration(seconds: 20), () async {
+    _livenessTimer = Timer(widget.livenessTimeout, () async {
       if (!mounted || _livenessCompleted) return;
       await _disposeCameraResources();
       if (!mounted) return;
@@ -186,13 +264,11 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     try {
       final inputImage = _toInputImage(image);
       if (inputImage == null) {
-        _isProcessingFrame = false;
         return;
       }
 
       final faces = await _faceDetector!.processImage(inputImage);
       if (!mounted || _livenessCompleted) {
-        _isProcessingFrame = false;
         return;
       }
 
@@ -209,19 +285,19 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
         final left = face.leftEyeOpenProbability;
         final right = face.rightEyeOpenProbability;
         if (left != null && right != null) {
-          if (!_sawEyesOpen && left > 0.55 && right > 0.55) {
+          if (!_sawEyesOpen && left > 0.45 && right > 0.45) {
             setState(() {
               _sawEyesOpen = true;
               _statusMessage = 'Wajah terdeteksi! Kedipkan mata sekarang';
             });
           } else if (_sawEyesOpen &&
               !_sawBlink &&
-              (left < 0.28 || right < 0.28)) {
+              (left < 0.30 || right < 0.30)) {
             setState(() {
               _sawBlink = true;
               _statusMessage = 'Kedipan terdeteksi, buka mata kembali...';
             });
-          } else if (_sawBlink && left > 0.55 && right > 0.55) {
+          } else if (_sawBlink && left > 0.45 && right > 0.45) {
             await _completeLivenessScan();
           }
         }
@@ -263,23 +339,65 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     if (rotation == null) return null;
 
     final format = InputImageFormatValue.fromRawValue(image.format.raw);
-    if (format == null ||
-        (Platform.isAndroid && format != InputImageFormat.nv21) ||
-        (Platform.isIOS && format != InputImageFormat.bgra8888)) {
-      return null;
+    if (Platform.isIOS) {
+      if (format != InputImageFormat.bgra8888 || image.planes.length != 1) {
+        return null;
+      }
+      final plane = image.planes.first;
+      return InputImage.fromBytes(
+        bytes: plane.bytes,
+        metadata: InputImageMetadata(
+          size: Size(image.width.toDouble(), image.height.toDouble()),
+          rotation: rotation,
+          format: InputImageFormat.bgra8888,
+          bytesPerRow: plane.bytesPerRow,
+        ),
+      );
     }
-    if (image.planes.length != 1) return null;
-    final plane = image.planes.first;
 
-    return InputImage.fromBytes(
-      bytes: plane.bytes,
-      metadata: InputImageMetadata(
-        size: Size(image.width.toDouble(), image.height.toDouble()),
-        rotation: rotation,
-        format: format,
-        bytesPerRow: plane.bytesPerRow,
-      ),
-    );
+    if (image.planes.length == 1 && format == InputImageFormat.nv21) {
+      final plane = image.planes.first;
+      return InputImage.fromBytes(
+        bytes: plane.bytes,
+        metadata: InputImageMetadata(
+          size: Size(image.width.toDouble(), image.height.toDouble()),
+          rotation: rotation,
+          format: InputImageFormat.nv21,
+          bytesPerRow: plane.bytesPerRow,
+        ),
+      );
+    }
+
+    if (image.planes.length >= 3) {
+      final yPlane = image.planes[0];
+      final uPlane = image.planes[1];
+      final vPlane = image.planes[2];
+      final nv21Bytes = FaceVerificationScreen.convertYuv420PlanesToNv21(
+        width: image.width,
+        height: image.height,
+        yBytes: yPlane.bytes,
+        yRowStride: yPlane.bytesPerRow,
+        uBytes: uPlane.bytes,
+        uRowStride: uPlane.bytesPerRow,
+        uPixelStride: uPlane.bytesPerPixel ?? 1,
+        vBytes: vPlane.bytes,
+        vRowStride: vPlane.bytesPerRow,
+        vPixelStride: vPlane.bytesPerPixel ?? 1,
+      );
+      if (nv21Bytes == null) return null;
+
+      return InputImage.fromBytes(
+        bytes: nv21Bytes,
+        metadata: InputImageMetadata(
+          size: Size(image.width.toDouble(), image.height.toDouble()),
+          rotation: rotation,
+          format: InputImageFormat.nv21,
+          bytesPerRow: image.width,
+        ),
+      );
+    }
+
+    return null;
   }
 
   Future<void> _completeLivenessScan() async {
@@ -288,34 +406,76 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
     await _disposeCameraResources();
     if (!mounted) return;
 
-    setState(() {
-      _currentStep = FaceVerifyStep.scanning;
-      _instructionTitle = 'Memverifikasi Wajah';
-      _statusMessage = 'Kedipan mata valid (manusia asli)';
-    });
-
-    Timer(const Duration(milliseconds: 1600), () {
-      if (!mounted) return;
-      setState(() {
-        _currentStep = FaceVerifyStep.successDialog;
-      });
-    });
+    await _finalizeVerification(
+      method: 'blink',
+      title: 'Memverifikasi Wajah',
+      message: 'Kedipan mata valid (manusia asli)',
+    );
   }
 
-  void _runDemoFallback() {
-    _livenessCompleted = false;
+  Future<void> _runDemoFallback() async {
+    if (_livenessCompleted) return;
+    _livenessCompleted = true;
+    await _disposeCameraResources();
+    if (!mounted) return;
+
+    await _finalizeVerification(
+      method: 'demo',
+      title: 'Simulasi Verifikasi',
+      message: 'Memverifikasi liveness wajah...',
+    );
+  }
+
+  Future<void> _finalizeVerification({
+    required String method,
+    required String title,
+    required String message,
+  }) async {
     setState(() {
       _cameraError = null;
       _currentStep = FaceVerifyStep.scanning;
-      _instructionTitle = 'Simulasi Verifikasi';
-      _statusMessage = 'Memverifikasi liveness wajah...';
+      _instructionTitle = title;
+      _statusMessage = message;
     });
 
-    Timer(const Duration(milliseconds: 1800), () {
-      if (!mounted) return;
+    final submitter = widget.onSubmitVerification ??
+        (m) => ApiService.submitFaceVerification(
+              email: widget.email,
+              otp: widget.otp,
+              method: m,
+            );
+
+    final shouldSyncBackend = widget.onSubmitVerification != null ||
+        (widget.email != null && widget.email!.trim().isNotEmpty) ||
+        ApiService.authToken != null;
+
+    final resultFuture = shouldSyncBackend
+        ? submitter(method)
+        : Future.value((ok: true, unreachable: false, message: ''));
+
+    await Future.wait<void>([
+      Future<void>.delayed(widget.scanningDuration),
+      resultFuture.then((_) {}),
+    ]);
+    if (!mounted) return;
+
+    final res = await resultFuture;
+    if (!mounted) return;
+
+    if (!res.ok && !res.unreachable) {
       setState(() {
-        _currentStep = FaceVerifyStep.successDialog;
+        _livenessCompleted = false;
+        _failedAttempts++;
+        _currentStep = FaceVerifyStep.blinking;
+        _instructionTitle = 'Kedipkan Mata';
+        _cameraError = res.message;
+        _statusMessage = res.message;
       });
+      return;
+    }
+
+    setState(() {
+      _currentStep = FaceVerifyStep.successDialog;
     });
   }
 
@@ -393,11 +553,7 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
                   child: Row(
                     children: [
                       GestureDetector(
-                        onTap: () {
-                          if (Navigator.canPop(context)) {
-                            Navigator.pop(context);
-                          }
-                        },
+                        onTap: _handleBackPressed,
                         behavior: HitTestBehavior.opaque,
                         child: const Padding(
                           padding: EdgeInsets.all(8.0),
@@ -409,12 +565,15 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        "Verify it's you",
-                        style: GoogleFonts.robotoSlab(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black,
+                      Expanded(
+                        child: Text(
+                          "Verify it's you",
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black,
+                          ),
                         ),
                       ),
                     ],
@@ -843,12 +1002,33 @@ class _FaceVerificationScreenState extends State<FaceVerificationScreen> {
               ),
             )
           else
-            Text(
-              'Percobaan ke-${_failedAttempts + 1} dari 3',
-              style: GoogleFonts.poppins(
-                fontSize: 11.5,
-                color: Colors.grey.shade600,
-              ),
+            Column(
+              children: [
+                Text(
+                  'Percobaan ke-${_failedAttempts + 1} dari 3',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: _runDemoFallback,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  child: Text(
+                    'Kamera emulator tidak mendeteksi? Mode Demo',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: primaryPurple,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ],
             ),
         ],
       ),

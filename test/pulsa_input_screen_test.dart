@@ -120,5 +120,28 @@ void main() {
     expect(find.text('Diskon Promo (30%)'), findsOneWidget);
     expect(find.text('-Rp 3.000'), findsOneWidget);
     expect(find.text('Rp 7.500'), findsNWidgets(2));
+    expect(find.text('Xema Poin Didapat'), findsOneWidget);
+    expect(find.text('+1.000 Poin'), findsOneWidget);
+  });
+
+  testWidgets('PulsaKonfirmasiScreen Paket Data shows earned Xema points tier',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PulsaKonfirmasiScreen(
+          phoneNumber: '082273013438',
+          isKuota: true,
+          title: '12 GB',
+          badge: '12 GB',
+          subtitle: 'Berlaku untuk 30 hari',
+          priceFormatted: 'Rp 50.000',
+          basePrice: 50000,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Xema Poin Didapat'), findsOneWidget);
+    expect(find.text('+5.000 Poin'), findsOneWidget);
   });
 }

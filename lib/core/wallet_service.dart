@@ -570,6 +570,15 @@ class WalletService {
     );
   }
 
+  /// Menghitung bonus Xema Poin dari pembelian Pulsa/Paket Data (sinkron dengan backend Laravel).
+  static int calculatePulsaKuotaPoints(int baseAmount) {
+    if (baseAmount <= 0) return 0;
+    if (baseAmount < 25000) return 1000;
+    if (baseAmount < 50000) return 2500;
+    if (baseAmount < 100000) return 5000;
+    return 10000;
+  }
+
   /// Menghitung nilai tukar rupiah dari jumlah Xema Poin (10 POIN = Rp 1 / 100.000 POIN = Rp 10.000).
   static String formatPointsAsRupiah(int points) {
     final wholeRupiah = points ~/ 10;
