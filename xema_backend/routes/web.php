@@ -24,7 +24,6 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/transactions', [AdminController::class, 'transactions'])->name('transactions');
     Route::post('/transactions/{transaction}/confirm', [AdminController::class, 'confirmTransaction'])->name('transactions.confirm');
-    Route::get('/shipments', [AdminController::class, 'shipments'])->name('shipments');
 
     Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications');
     Route::post('/notifications/send', [AdminController::class, 'sendNotification'])->name('notifications.send');

@@ -129,7 +129,7 @@
                         Kelola Ekosistem Dompet Digital dalam Satu Portal.
                     </h2>
                     <p class="text-white-50 small mb-4" style="line-height: 1.6;">
-                        Terintegrasi langsung dengan database MySQL, REST API Flutter, Firebase FCM, Payment Gateway, Maps &amp; Ekspedisi.
+                        Terintegrasi langsung dengan database MySQL, REST API Flutter, Firebase FCM &amp; Payment Gateway Midtrans.
                     </p>
                 </div>
 
@@ -156,7 +156,7 @@
                         <i class="bi bi-shield-check"></i> Portal Administrator
                     </span>
                     <h3 class="fw-extrabold text-dark mb-1">Selamat Datang Kembali</h3>
-                    <p class="text-muted small mb-4">Masuk untuk memantau pengguna, saldo dompet, transaksi &amp; ekspedisi.</p>
+                    <p class="text-muted small mb-4">Masuk untuk memantau pengguna, saldo dompet, transaksi &amp; notifikasi.</p>
 
                     @if ($errors->any())
                         <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">

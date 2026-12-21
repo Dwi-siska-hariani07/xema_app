@@ -8,7 +8,6 @@ use App\Http\Controllers\Controller;
 use App\Models\EwalletAccount;
 use App\Models\PlnTransaction;
 use App\Models\PushNotification;
-use App\Models\Shipment;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
@@ -36,7 +35,6 @@ class AdminController extends Controller
             'total_balance' => (int) Wallet::sum('balance'),
             'total_transactions' => Transaction::count(),
             'total_volume' => (int) Transaction::where('status', 'success')->sum('total_amount'),
-            'total_shipments' => Shipment::count(),
             'total_notifications' => PushNotification::count(),
         ];
 
@@ -160,15 +158,6 @@ class AdminController extends Controller
         }
 
         return back()->with('success', "Pembayaran {$transaction->reference_no} berhasil dikonfirmasi lunas. Aplikasi user otomatis diperbarui.");
-    }
-
-    public function shipments(): View
-    {
-        $this->ensureAdmin();
-
-        $shipments = Shipment::with('user')->latest()->paginate(12);
-
-        return view('admin.shipments', compact('shipments'));
     }
 
     public function notifications(): View

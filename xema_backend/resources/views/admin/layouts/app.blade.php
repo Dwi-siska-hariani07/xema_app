@@ -184,7 +184,6 @@
             ['route' => 'admin.users', 'icon' => 'bi-people-fill', 'label' => 'Pengguna & Dompet'],
             ['route' => 'admin.ewallets', 'icon' => 'bi-phone-vibrate-fill', 'label' => 'Direktori E-Wallet'],
             ['route' => 'admin.transactions', 'icon' => 'bi-receipt-cutoff', 'label' => 'Transaksi PPOB'],
-            ['route' => 'admin.shipments', 'icon' => 'bi-truck', 'label' => 'Ekspedisi & Maps'],
             ['route' => 'admin.notifications', 'icon' => 'bi-bell-fill', 'label' => 'Push Notification FCM'],
         ];
     @endphp

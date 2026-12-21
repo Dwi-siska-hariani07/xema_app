@@ -13,7 +13,7 @@
             &#10024; Xema Fintech Monitoring
         </span>
         <h3 class="fw-bold mb-1">Halo, {{ auth()->user()->name ?? 'Admin Xema' }}!</h3>
-        <p class="mb-0 text-white-50 small">Semua data pengguna, saldo wallet, transaksi PPOB, ekspedisi &amp; notifikasi FCM terpusat dalam 1 database MySQL.</p>
+        <p class="mb-0 text-white-50 small">Semua data pengguna, saldo wallet, transaksi PPOB &amp; notifikasi FCM terpusat dalam 1 database MySQL.</p>
     </div>
     <div class="d-flex flex-column gap-2">
         <a href="{{ route('admin.notifications') }}" class="btn btn-light btn-sm fw-bold rounded-pill px-3 py-2 text-dark">
@@ -79,14 +79,14 @@
         <div class="kpi-card">
             <div class="d-flex justify-content-between align-items-start mb-3">
                 <div class="kpi-icon" style="background: #ffedd5; color: #d97706;">
-                    <i class="bi bi-truck"></i>
+                    <i class="bi bi-bell-fill"></i>
                 </div>
-                <span class="badge bg-light text-dark border rounded-pill">{{ $stats['total_notifications'] }} notif</span>
+                <span class="badge bg-light text-dark border rounded-pill">FCM</span>
             </div>
-            <div class="text-muted small fw-medium">Pengiriman &amp; Notif</div>
-            <div class="fs-3 fw-bold text-dark mono-num mt-1">{{ $stats['total_shipments'] }} Resi</div>
-            <a href="{{ route('admin.shipments') }}" class="d-inline-block mt-2 small fw-semibold text-decoration-none text-warning-emphasis">
-                Lacak ekspedisi &rarr;
+            <div class="text-muted small fw-medium">Push Notification</div>
+            <div class="fs-3 fw-bold text-dark mono-num mt-1">{{ $stats['total_notifications'] }} Notif</div>
+            <a href="{{ route('admin.notifications') }}" class="d-inline-block mt-2 small fw-semibold text-decoration-none text-warning-emphasis">
+                Kirim notifikasi &rarr;
             </a>
         </div>
     </div>
