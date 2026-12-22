@@ -18,7 +18,6 @@ Route::post('/auth/firebase-sync', [AuthController::class, 'firebaseSync'])->mid
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/password-otp/send', [AuthController::class, 'sendPasswordOtp'])->middleware('throttle:6,1');
 Route::post('/auth/password-otp/verify', [AuthController::class, 'verifyPasswordOtp'])->middleware('throttle:10,1');
-Route::post('/auth/face-verification', [AuthController::class, 'verifyFace'])->middleware('throttle:15,1');
 Route::post('/auth/password-otp/reset', [AuthController::class, 'resetPasswordWithOtp'])->middleware('throttle:6,1');
 Route::post('/auth/signup-otp/send', [AuthController::class, 'sendSignupOtp'])->middleware('throttle:6,1');
 Route::post('/auth/signup-otp/verify', [AuthController::class, 'verifySignupOtp'])->middleware('throttle:10,1');

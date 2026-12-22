@@ -341,4 +341,69 @@ void main() {
     expect(find.text('ADMIN BANK'), findsOneWidget);
     expect(find.text('Rp 1.000'), findsOneWidget);
   });
+
+  testWidgets(
+      'PLN BankPaymentInstructionScreen auto-opens Midtrans Snap URL when initialOrderId and initialGatewayUrl are set',
+      (WidgetTester tester) async {
+    String? openedUrl;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BankPaymentInstructionScreen(
+          transactionType: 'pln',
+          title: 'Token Listrik PLN',
+          targetNumber: '45994543223',
+          providerName: 'PLN',
+          paymentMethodLabel: 'Transfer Bank BCA',
+          channelCode: 'bca',
+          baseAmount: 19000,
+          adminFee: 1500,
+          initialOrderId: 'XEMA-PLN-SNAP-OPEN',
+          initialReferenceNo: '99887766553',
+          initialGatewayUrl:
+              'https://app.sandbox.midtrans.com/snap/v4/redirection/pln-snap-open-1',
+          openMidtransGatewayOnInit: true,
+          gatewayLauncher: (_, url) async {
+            openedUrl = url;
+            return true;
+          },
+          plnStatusChecker: (orderId) async => PlnStatusResult(
+            orderId: orderId,
+            status: 'SUCCESS',
+            tokenStroom: '1111 2222 3333 4444 5555',
+            nomorReferensi: '99887766553',
+            nominal: 19000,
+            adminBank: 1500,
+            totalBayar: 20500,
+          ),
+          settledReceiptBuilder: (_, settled) => BuktiTransaksiScreen(
+            meterNumber: '45994543223',
+            customerName: 'LA*** AR*****',
+            nominalFormatted: 'Rp 19.000',
+            totalFormatted: 'Rp 20.500',
+            tokenStroom: settled?.tokenStroom,
+            nomorReferensi: settled?.nomorReferensi,
+            adminBank: 1500,
+          ),
+          successReceiptBuilder: (_) => const BuktiTransaksiScreen(
+            meterNumber: '45994543223',
+            customerName: 'LA*** AR*****',
+            nominalFormatted: 'Rp 19.000',
+            totalFormatted: 'Rp 20.500',
+            adminBank: 1500,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(
+      openedUrl,
+      'https://app.sandbox.midtrans.com/snap/v4/redirection/pln-snap-open-1',
+    );
+    expect(find.byType(BuktiTransaksiScreen), findsOneWidget);
+    expect(find.text('1111 2222 3333 4444'), findsOneWidget);
+    expect(find.text('5555'), findsOneWidget);
+  });
 }

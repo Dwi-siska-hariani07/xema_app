@@ -426,5 +426,61 @@ void main() {
         contains('085189898989'),
       );
     });
+
+    testWidgets(
+        'Auto-opens Midtrans Snap gateway URL when provided and transitions to BuktiTransaksiPulsaScreen after checkout returns',
+        (WidgetTester tester) async {
+      WalletService.reset();
+      String? openedUrl;
+      var pollCalls = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BankPaymentInstructionScreen(
+            transactionType: 'pulsa',
+            title: '10.000',
+            targetNumber: '082273013438',
+            providerName: 'Telkomsel',
+            paymentMethodLabel: 'Transfer Bank BCA',
+            channelCode: 'bca',
+            baseAmount: 10000,
+            adminFee: 1500,
+            displayTotalAmount: 8500,
+            initialTransactionId: 120,
+            initialGatewayUrl:
+                'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-pulsa-120',
+            openMidtransGatewayOnInit: true,
+            preferMidtransSnapLink: true,
+            gatewayLauncher: (context, url) async {
+              openedUrl = url;
+              return true;
+            },
+            statusChecker: (_) async {
+              pollCalls++;
+              return 'success';
+            },
+            successReceiptBuilder: (_) => const BuktiTransaksiPulsaScreen(
+              phoneNumber: '082273013438',
+              isKuota: false,
+              title: '10.000',
+              badge: 'Instan',
+              priceFormatted: 'Rp 10.000',
+              totalFormatted: 'Rp 8.500',
+              paymentMethod: 'Transfer Bank BCA',
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(
+        openedUrl,
+        'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-pulsa-120',
+      );
+      expect(pollCalls, 1);
+      expect(find.byType(BuktiTransaksiPulsaScreen), findsOneWidget);
+      expect(find.text('Rp 8.500'), findsWidgets);
+    });
   });
 }

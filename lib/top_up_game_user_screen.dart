@@ -569,6 +569,9 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                       channelCode: channel,
                                       baseAmount: basePrice,
                                       adminFee: adminFee,
+                                      displayTotalAmount: totalAmt,
+                                      openMidtransGatewayOnInit: true,
+                                      preferMidtransSnapLink: true,
                                       successReceiptBuilder: (_) {
                                         final txTime = DateTime.now();
                                         return BuktiTransaksiGameScreen(

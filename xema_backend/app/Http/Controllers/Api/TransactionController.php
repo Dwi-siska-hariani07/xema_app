@@ -98,10 +98,12 @@ class TransactionController extends Controller
         $referenceNo = 'XM-'.strtoupper($validated['type']).'-'.date('YmdHis').'-'.Str::upper(Str::random(4));
         $awaitPayment = filter_var($metadata['await_payment'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $isWalletPayment = stripos($validated['payment_method'], 'Saldo Xema') !== false;
+        $paymentFlow = strtolower((string) ($metadata['payment_flow'] ?? ''));
+        $useSnapOnly = $paymentFlow === 'midtrans_snap';
 
         $gatewayUrl = null;
         if ($validated['type'] === 'topup' || ! $isWalletPayment) {
-            if ($awaitPayment) {
+            if ($awaitPayment && ! $useSnapOnly) {
                 $channel = strtolower((string) ($metadata['channel'] ?? ''));
                 $realVa = $this->createMidtransCoreVa($referenceNo, $totalAmount, $channel, $user->email, $validated['title']);
                 if ($realVa !== null) {
@@ -109,7 +111,17 @@ class TransactionController extends Controller
                     $metadata['gateway'] = 'midtrans_core_sandbox';
                 }
             }
-            $gatewayUrl = $this->createMidtransSnapUrl($referenceNo, $totalAmount, $user->email, $validated['title']);
+            $gatewayUrl = $this->createMidtransSnapUrl(
+                $referenceNo,
+                $totalAmount,
+                $user->email,
+                $validated['title'],
+                strict: $useSnapOnly,
+                phone: $user->phone,
+            );
+            if ($useSnapOnly) {
+                $metadata['gateway'] = 'midtrans_snap_sandbox';
+            }
         }
 
         $result = DB::transaction(function () use ($user, $validated, $amount, $adminFee, $totalAmount, $referenceNo, $metadata, $awaitPayment, $isWalletPayment, $gatewayUrl) {
@@ -200,10 +212,13 @@ class TransactionController extends Controller
         }
 
         if ($transaction->status === 'pending' && $transaction->type !== 'tarik_tunai') {
-            $remoteStatus = $this->checkMidtransTransactionStatus($transaction->reference_no);
+            $remoteStatus = $this->checkMidtransTransactionStatus(
+                $transaction->reference_no,
+                $transaction->payment_gateway_url
+            );
             if (in_array($remoteStatus, ['settlement', 'capture'], true)) {
                 $transaction = self::settlePending($transaction, $fcmService);
-            } elseif (in_array($remoteStatus, ['expire', 'cancel', 'deny'], true)) {
+            } elseif (in_array($remoteStatus, ['expire', 'cancel', 'deny', 'failure'], true)) {
                 $transaction->update(['status' => 'failed']);
             }
         }
@@ -598,36 +613,46 @@ class TransactionController extends Controller
             }
             $remote = $result->json();
             $notStarted = (string) ($remote['status_code'] ?? '') === '404';
-            abort_unless($result->successful() || $notStarted, 503, 'Status pembayaran belum bisa diperiksa di Midtrans.');
-            $status = $remote['transaction_status'] ?? null;
-            $fraud = $remote['fraud_status'] ?? 'accept';
-            if (! $notStarted && $status !== null) {
-                abort_unless(
-                    ($remote['order_id'] ?? null) === $transaction->reference_no
-                    && preg_match('/^[0-9]+(?:\.00)?$/D', (string) ($remote['gross_amount'] ?? ''))
-                    && (int) $remote['gross_amount'] === $transaction->total_amount
-                    && ($remote['currency'] ?? 'IDR') === 'IDR',
-                    502,
-                    'Rincian pembayaran tidak cocok.'
-                );
-                $paid = in_array($status, ['settlement', 'capture'], true)
-                    && (string) ($remote['status_code'] ?? '') === '200' && $fraud === 'accept';
-                $failed = in_array($status, ['expire', 'cancel', 'deny', 'failure'], true);
-                if ($paid || $failed) {
-                    [$transaction, $credited] = DB::transaction(function () use ($user, $transaction, $paid) {
-                        $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->firstOrFail();
-                        $current = Transaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
-                        if ($current->status !== 'pending') {
-                            return [$current, false];
-                        }
-                        if ($paid) {
-                            $wallet->increment('balance', $current->amount);
-                        }
-                        $current->update(['status' => $paid ? 'success' : 'failed']);
+            $paid = false;
+            $failed = false;
 
-                        return [$current, $paid];
-                    }, 3);
+            if ($result->status() === 403) {
+                $snapStatus = self::resolveSnapStatusFromGatewayUrl($key, $transaction->payment_gateway_url);
+                $paid = in_array($snapStatus, ['settlement', 'capture'], true);
+                $failed = in_array($snapStatus, ['expire', 'cancel', 'deny', 'failure'], true);
+            } else {
+                abort_unless($result->successful() || $notStarted, 503, 'Status pembayaran belum bisa diperiksa di Midtrans.');
+                $status = $remote['transaction_status'] ?? null;
+                $fraud = $remote['fraud_status'] ?? 'accept';
+                if (! $notStarted && $status !== null) {
+                    abort_unless(
+                        ($remote['order_id'] ?? null) === $transaction->reference_no
+                        && preg_match('/^[0-9]+(?:\.00)?$/D', (string) ($remote['gross_amount'] ?? ''))
+                        && (int) $remote['gross_amount'] === $transaction->total_amount
+                        && ($remote['currency'] ?? 'IDR') === 'IDR',
+                        502,
+                        'Rincian pembayaran tidak cocok.'
+                    );
+                    $paid = in_array($status, ['settlement', 'capture'], true)
+                        && (string) ($remote['status_code'] ?? '') === '200' && $fraud === 'accept';
+                    $failed = in_array($status, ['expire', 'cancel', 'deny', 'failure'], true);
                 }
+            }
+
+            if ($paid || $failed) {
+                [$transaction, $credited] = DB::transaction(function () use ($user, $transaction, $paid) {
+                    $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->firstOrFail();
+                    $current = Transaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+                    if ($current->status !== 'pending') {
+                        return [$current, false];
+                    }
+                    if ($paid) {
+                        $wallet->increment('balance', $current->amount);
+                    }
+                    $current->update(['status' => $paid ? 'success' : 'failed']);
+
+                    return [$current, $paid];
+                }, 3);
             }
         }
 
@@ -693,7 +718,7 @@ class TransactionController extends Controller
         return null;
     }
 
-    private function checkMidtransTransactionStatus(string $orderId): ?string
+    private function checkMidtransTransactionStatus(string $orderId, ?string $gatewayUrl = null): ?string
     {
         $serverKey = env('MIDTRANS_SERVER_KEY');
         if (empty($serverKey)) {
@@ -702,13 +727,28 @@ class TransactionController extends Controller
 
         try {
             $response = Http::withBasicAuth($serverKey, '')
-                ->timeout(4)
-                ->get("https://api.sandbox.midtrans.com/v2/{$orderId}/status");
+                ->acceptJson()
+                ->timeout(7)
+                ->get('https://api.sandbox.midtrans.com/v2/'.rawurlencode($orderId).'/status');
 
             if ($response->successful()) {
                 $txStatus = $response->json('transaction_status');
+                if (! is_string($txStatus)) {
+                    return null;
+                }
+                $normalized = strtolower($txStatus);
+                if ($normalized === 'capture') {
+                    $fraudStatus = strtolower((string) ($response->json('fraud_status') ?? 'accept'));
+                    if ($fraudStatus !== 'accept') {
+                        return 'pending';
+                    }
+                }
 
-                return is_string($txStatus) ? strtolower($txStatus) : null;
+                return $normalized;
+            }
+
+            if ($response->status() === 403) {
+                return self::resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
             }
         } catch (\Throwable) {
             return null;
@@ -717,21 +757,69 @@ class TransactionController extends Controller
         return null;
     }
 
-    private function createMidtransSnapUrl(string $orderId, int $grossAmount, string $email, string $itemName, bool $strict = false): string
+    /**
+     * Memeriksa status sesi Snap langsung menggunakan redirect token saat endpoint /v2 mengembalikan 403.
+     */
+    public static function resolveSnapStatusFromGatewayUrl(string $serverKey, ?string $gatewayUrl): ?string
     {
+        if (! is_string($gatewayUrl)
+            || preg_match('/\/snap\/v\d+\/redirection\/([A-Za-z0-9\-]+)/', $gatewayUrl, $matches) !== 1
+        ) {
+            return null;
+        }
+
+        try {
+            $snapResp = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(7)
+                ->get('https://app.sandbox.midtrans.com/snap/v1/transactions/'.rawurlencode($matches[1]));
+
+            if ($snapResp->status() === 409) {
+                $messages = strtolower(implode(' ', (array) $snapResp->json('error_messages', [])));
+                if (str_contains($messages, 'succeed') || str_contains($messages, 'settled')) {
+                    return 'settlement';
+                }
+                if (str_contains($messages, 'expired')) {
+                    return 'expire';
+                }
+                if (str_contains($messages, 'cancel') || str_contains($messages, 'deny')) {
+                    return 'cancel';
+                }
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    private function createMidtransSnapUrl(
+        string $orderId,
+        int $grossAmount,
+        string $email,
+        string $itemName,
+        bool $strict = false,
+        ?string $phone = null
+    ): string {
         $serverKey = env('MIDTRANS_SERVER_KEY');
         if (! empty($serverKey)) {
             try {
+                $customerDetails = [
+                    'email' => $email ?: 'pelanggan@xema.id',
+                ];
+                if (! empty($phone)) {
+                    $customerDetails['phone'] = $phone;
+                }
+
                 $response = Http::withBasicAuth($serverKey, '')
-                    ->timeout(5)
+                    ->acceptJson()
+                    ->timeout(10)
                     ->post('https://app.sandbox.midtrans.com/snap/v1/transactions', [
                         'transaction_details' => [
                             'order_id' => $orderId,
                             'gross_amount' => $grossAmount,
                         ],
-                        'customer_details' => [
-                            'email' => $email,
-                        ],
+                        'customer_details' => $customerDetails,
                         'item_details' => [
                             [
                                 'id' => $orderId,
@@ -740,10 +828,13 @@ class TransactionController extends Controller
                                 'name' => Str::limit($itemName, 45),
                             ],
                         ],
+                        'callbacks' => [
+                            'finish' => 'https://xema.local/payment/finish',
+                        ],
                     ]);
 
                 if ($response->successful() && $response->json('redirect_url')) {
-                    return $response->json('redirect_url');
+                    return (string) $response->json('redirect_url');
                 }
             } catch (\Throwable) {
                 // Jatuh ke URL simulasi sandbox jika offline / key sandbox belum valid

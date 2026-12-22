@@ -307,7 +307,7 @@ class PlnController extends Controller
             if ($linkedRegularTx && $linkedRegularTx->status === 'success') {
                 $plnTx = $this->applyMidtransStatus($plnTx, 'settlement', $fcmService);
             } else {
-                $remoteStatus = $this->fetchMidtransOrderStatus($plnTx->order_id);
+                $remoteStatus = $this->fetchMidtransOrderStatus($plnTx->order_id, $plnTx->midtrans_redirect_url);
                 if ($remoteStatus !== null) {
                     $plnTx = $this->applyMidtransStatus($plnTx, $remoteStatus, $fcmService);
                 }
@@ -596,7 +596,8 @@ class PlnController extends Controller
         if ($serverKey !== '') {
             try {
                 $response = Http::withBasicAuth($serverKey, '')
-                    ->timeout(5)
+                    ->acceptJson()
+                    ->timeout(10)
                     ->post('https://app.sandbox.midtrans.com/snap/v1/transactions', [
                         'transaction_details' => [
                             'order_id' => $orderId,
@@ -635,7 +636,7 @@ class PlnController extends Controller
         ];
     }
 
-    private function fetchMidtransOrderStatus(string $orderId): ?string
+    private function fetchMidtransOrderStatus(string $orderId, ?string $gatewayUrl = null): ?string
     {
         $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
         if ($serverKey === '') {
@@ -644,11 +645,24 @@ class PlnController extends Controller
 
         try {
             $response = Http::withBasicAuth($serverKey, '')
-                ->timeout(4)
-                ->get("https://api.sandbox.midtrans.com/v2/{$orderId}/status");
+                ->acceptJson()
+                ->timeout(7)
+                ->get('https://api.sandbox.midtrans.com/v2/'.rawurlencode($orderId).'/status');
 
             if ($response->successful() && is_string($response->json('transaction_status'))) {
-                return strtolower((string) $response->json('transaction_status'));
+                $normalized = strtolower((string) $response->json('transaction_status'));
+                if ($normalized === 'capture') {
+                    $fraudStatus = strtolower((string) ($response->json('fraud_status') ?? 'accept'));
+                    if ($fraudStatus !== 'accept') {
+                        return 'pending';
+                    }
+                }
+
+                return $normalized;
+            }
+
+            if ($response->status() === 403) {
+                return TransactionController::resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
             }
         } catch (\Throwable) {
             return null;

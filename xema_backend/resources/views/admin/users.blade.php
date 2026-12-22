@@ -61,11 +61,6 @@
                             <div class="text-muted mono-num mt-1" style="font-size: 0.7rem;">
                                 {{ $u->firebase_uid ? 'UID: ' . Str::limit($u->firebase_uid, 14) : 'UID: Belum sinkron' }}
                             </div>
-                            @if ($u->face_verified_at)
-                                <span class="badge rounded-pill bg-success-subtle text-success mt-1" style="font-size: 0.66rem;">
-                                    <i class="bi bi-person-check-fill me-1"></i>Wajah Terverifikasi
-                                </span>
-                            @endif
                         </td>
                         <td class="text-end fw-bold text-success mono-num fs-6">
                             Rp {{ number_format($u->wallet?->balance ?? 0, 0, ',', '.') }}

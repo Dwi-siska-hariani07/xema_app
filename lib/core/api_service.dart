@@ -505,50 +505,6 @@ class ApiService {
     }
   }
 
-  static Future<({bool ok, bool unreachable, String message})>
-      submitFaceVerification({
-    String? email,
-    String? otp,
-    required String method,
-  }) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/face-verification'),
-            headers: _headers(authenticated: authToken != null),
-            body: jsonEncode({
-              if (email != null && email.trim().isNotEmpty)
-                'email': email.trim(),
-              if (otp != null && otp.trim().isNotEmpty) 'otp': otp.trim(),
-              'method': method,
-            }),
-          )
-          .timeout(const Duration(seconds: 8));
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      if (response.statusCode == 200) {
-        return (
-          ok: true,
-          unreachable: false,
-          message:
-              data['message']?.toString() ?? 'Verifikasi wajah berhasil dicatat.',
-        );
-      }
-      return (
-        ok: false,
-        unreachable: false,
-        message: data['message']?.toString() ??
-            'Verifikasi wajah ditolak oleh server.',
-      );
-    } catch (e) {
-      debugPrint('ApiService submitFaceVerification: $e');
-      return (
-        ok: false,
-        unreachable: true,
-        message: 'Server belum terhubung untuk mencatat verifikasi wajah.',
-      );
-    }
-  }
-
   static Future<Map<String, int>?> fetchPulsaPromo() async {
     if (authToken == null) return null;
     try {
@@ -557,7 +513,7 @@ class ApiService {
             Uri.parse('$baseUrl/pulsa/promo'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         return {
@@ -583,7 +539,7 @@ class ApiService {
             Uri.parse('$baseUrl/tarik-tunai/rules'),
             headers: _headers(authenticated: true),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         return {
@@ -696,6 +652,8 @@ class ApiService {
     if (authToken == null) return null;
 
     try {
+      final usesGateway = paymentMethod == 'Midtrans Sandbox Gateway' ||
+          (metadata?['await_payment'] == true);
       final response = await http
           .post(
             Uri.parse('$baseUrl/transactions'),
@@ -711,7 +669,7 @@ class ApiService {
               'metadata': metadata,
             }),
           )
-          .timeout(Duration(seconds: paymentMethod == 'Midtrans Sandbox Gateway' ? 12 : 5));
+          .timeout(Duration(seconds: usesGateway ? 15 : 6));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -723,6 +681,9 @@ class ApiService {
         await fetchNotifications();
         return data;
       }
+      debugPrint(
+        'ApiService submitTransaction HTTP ${response.statusCode}: ${response.body}',
+      );
     } catch (e) {
       debugPrint('ApiService submitTransaction fallback: $e');
     }
@@ -1116,7 +1077,7 @@ class ApiService {
               'tipe_layanan': tipeLayanan,
             }),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 10));
 
       final decoded = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200 && decoded['data'] is Map<String, dynamic>) {
@@ -1178,7 +1139,7 @@ class ApiService {
               if (channel != null) 'channel': channel,
             }),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 15));
 
       final decoded = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode >= 200 &&
@@ -1224,7 +1185,7 @@ class ApiService {
             Uri.parse('$baseUrl/pln/transactions/$orderId/status'),
             headers: _headers(authenticated: authToken != null),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;

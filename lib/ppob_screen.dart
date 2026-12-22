@@ -3627,6 +3627,9 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                               channelCode: channel,
                                               baseAmount: basePrice,
                                               adminFee: adminFee,
+                                              displayTotalAmount: totalPrice,
+                                              openMidtransGatewayOnInit: true,
+                                              preferMidtransSnapLink: true,
                                               successReceiptBuilder: (_) =>
                                                   BuktiTransaksiPulsaScreen(
                                                 phoneNumber: phoneNumber,
@@ -5398,6 +5401,8 @@ Future<void> _launchPlnPaymentFlow(
         adminFee: adminFee,
         initialOrderId: checkout.orderId,
         initialReferenceNo: checkout.nomorReferensi,
+        initialGatewayUrl: checkout.midtransRedirectUrl,
+        openMidtransGatewayOnInit: true,
         plnStatusChecker: statusFetcher,
         onPlnSettled: (_) {
           WalletService.recordPlnBayarLagi(

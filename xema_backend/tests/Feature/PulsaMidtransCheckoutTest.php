@@ -1,0 +1,303 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Transaction;
+use App\Models\User;
+use App\Models\Wallet;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PulsaMidtransCheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::table('users', function (Blueprint $table) {
+            if (! Schema::hasColumn('users', 'firebase_uid')) {
+                $table->string('firebase_uid')->nullable();
+            }
+            if (! Schema::hasColumn('users', 'phone')) {
+                $table->string('phone')->nullable();
+            }
+            if (! Schema::hasColumn('users', 'pin_hash')) {
+                $table->string('pin_hash')->nullable();
+            }
+        });
+
+        if (! Schema::hasTable('wallets')) {
+            Schema::create('wallets', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('user_id');
+                $table->unsignedBigInteger('balance')->default(0);
+                $table->unsignedInteger('xema_points')->default(0);
+                $table->decimal('gold_grams', 10, 4)->default(0);
+                $table->timestamps();
+            });
+        }
+
+        if (! Schema::hasTable('transactions')) {
+            Schema::create('transactions', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('user_id');
+                $table->string('reference_no')->unique();
+                $table->string('type');
+                $table->string('title');
+                $table->string('target_number')->nullable();
+                $table->string('provider')->nullable();
+                $table->string('payment_method');
+                $table->unsignedBigInteger('amount');
+                $table->unsignedBigInteger('admin_fee')->default(0);
+                $table->unsignedBigInteger('total_amount');
+                $table->string('status')->default('success');
+                $table->string('payment_gateway_url', 512)->nullable();
+                $table->json('metadata')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        if (! Schema::hasTable('push_notifications')) {
+            Schema::create('push_notifications', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('user_id')->nullable();
+                $table->string('title');
+                $table->text('body');
+                $table->string('type')->default('transaction');
+                $table->boolean('is_read')->default(false);
+                $table->string('fcm_status')->default('simulated');
+                $table->timestamps();
+            });
+        }
+    }
+
+    private function makeUser(): User
+    {
+        $user = User::factory()->create([
+            'firebase_uid' => 'uid-'.Str::random(10),
+            'phone' => '082273013438',
+            'pin_hash' => Hash::make('123456'),
+        ]);
+        Wallet::create([
+            'user_id' => $user->id,
+            'balance' => 100000,
+            'xema_points' => 0,
+            'gold_grams' => 0,
+        ]);
+
+        return $user;
+    }
+
+    public function test_pulsa_midtrans_snap_checkout_skips_core_va_and_returns_snap_redirect_url(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-token-pulsa-123',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-pulsa-123',
+            ], 201),
+        ]);
+
+        $user = $this->makeUser();
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'pulsa',
+                'title' => '10.000 (Transfer Bank BCA)',
+                'target_number' => '082273013438',
+                'provider' => 'Telkomsel',
+                'payment_method' => 'Transfer Bank BCA',
+                'amount' => 10000,
+                'admin_fee' => 1500,
+                'metadata' => [
+                    'channel' => 'bca',
+                    'await_payment' => true,
+                    'payment_flow' => 'midtrans_snap',
+                ],
+            ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('transaction.status', 'pending')
+            ->assertJsonPath('transaction.total_amount', 8500) // 10.000 - 30% promo (3.000) + 1.500 admin
+            ->assertJsonPath(
+                'transaction.payment_gateway_url',
+                'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-pulsa-123'
+            )
+            ->assertJsonPath('transaction.metadata.gateway', 'midtrans_snap_sandbox');
+
+        Http::assertNotSent(fn (HttpClientRequest $req) => str_contains($req->url(), '/v2/charge'));
+        Http::assertSent(function (HttpClientRequest $req) {
+            return str_contains($req->url(), '/snap/v1/transactions')
+                && ($req['transaction_details']['gross_amount'] ?? null) === 8500
+                && ($req['customer_details']['phone'] ?? null) === '082273013438'
+                && ($req['callbacks']['finish'] ?? null) === 'https://xema.local/payment/finish';
+        });
+    }
+
+    public function test_pulsa_status_polling_settles_transaction_and_awards_xema_points_on_settlement(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        $user = $this->makeUser();
+        $tx = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-PULSA-TEST-001',
+            'type' => 'pulsa',
+            'title' => '10.000 (E-Wallet GoPay)',
+            'target_number' => '082273013438',
+            'provider' => 'Telkomsel',
+            'payment_method' => 'E-Wallet GoPay',
+            'amount' => 10000,
+            'admin_fee' => 1000,
+            'total_amount' => 8000,
+            'status' => 'pending',
+            'payment_gateway_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/test-001',
+            'metadata' => ['channel' => 'gopay', 'payment_flow' => 'midtrans_snap'],
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/XM-PULSA-TEST-001/status' => Http::response([
+                'status_code' => '200',
+                'order_id' => 'XM-PULSA-TEST-001',
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/transactions/{$tx->id}/status");
+
+        $response->assertStatus(200)
+            ->assertJsonPath('transaction.status', 'success')
+            ->assertJsonPath('wallet.xema_points', 1000);
+    }
+
+    public function test_pulsa_status_polling_falls_back_to_snap_token_when_v2_status_returns_403(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        $user = $this->makeUser();
+        $tx = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-PULSA-TEST-403',
+            'type' => 'pulsa',
+            'title' => '10.000 (Transfer Bank BSI)',
+            'target_number' => '082273013438',
+            'provider' => 'Telkomsel',
+            'payment_method' => 'Transfer Bank BSI',
+            'amount' => 10000,
+            'admin_fee' => 1500,
+            'total_amount' => 11500,
+            'status' => 'pending',
+            'payment_gateway_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-tok-403',
+            'metadata' => ['channel' => 'bsi', 'payment_flow' => 'midtrans_snap'],
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/XM-PULSA-TEST-403/status' => Http::response([
+                'error' => 'Access denied',
+            ], 403),
+            'https://app.sandbox.midtrans.com/snap/v1/transactions/snap-tok-403' => Http::response([
+                'error_messages' => ['transaction has been succeed'],
+            ], 409),
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/transactions/{$tx->id}/status");
+
+        $response->assertStatus(200)
+            ->assertJsonPath('transaction.status', 'success')
+            ->assertJsonPath('wallet.xema_points', 1000);
+    }
+
+    public function test_topup_midtrans_check_falls_back_to_snap_token_when_v2_returns_403(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        $user = $this->makeUser();
+        $tx = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-TOPUP-TEST-403',
+            'type' => 'topup',
+            'title' => 'Isi Saldo Midtrans',
+            'payment_method' => 'Midtrans Sandbox Gateway',
+            'amount' => 100000,
+            'admin_fee' => 0,
+            'total_amount' => 100000,
+            'status' => 'pending',
+            'payment_gateway_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/topup-tok-403',
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/XM-TOPUP-TEST-403/status' => Http::response([
+                'error' => 'Access denied',
+            ], 403),
+            'https://app.sandbox.midtrans.com/snap/v1/transactions/topup-tok-403' => Http::response([
+                'error_messages' => ['transaction has been succeed'],
+            ], 409),
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/topups/midtrans/check', [
+                'reference' => $tx->reference_no,
+            ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('transaction.status', 'success')
+            ->assertJsonPath('wallet.balance', 200000);
+    }
+
+    public function test_game_midtrans_snap_checkout_returns_snap_url_and_settles(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-token-game-123',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-game-123',
+            ], 201),
+        ]);
+
+        $user = $this->makeUser();
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'game',
+                'title' => 'Mobile Legends 70 Diamonds (Transfer Bank BCA)',
+                'target_number' => '490061864 (2489)',
+                'provider' => 'Mobile Legends: Bang Bang',
+                'payment_method' => 'Transfer Bank BCA',
+                'amount' => 33000,
+                'admin_fee' => 1500,
+                'metadata' => [
+                    'channel' => 'bca',
+                    'await_payment' => true,
+                    'payment_flow' => 'midtrans_snap',
+                ],
+            ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('transaction.status', 'pending')
+            ->assertJsonPath('transaction.total_amount', 34500)
+            ->assertJsonPath(
+                'transaction.payment_gateway_url',
+                'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-game-123'
+            )
+            ->assertJsonPath('transaction.metadata.gateway', 'midtrans_snap_sandbox');
+    }
+}

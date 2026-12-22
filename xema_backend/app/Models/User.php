@@ -19,7 +19,6 @@ class User extends Authenticatable
         'email',
         'birth_date',
         'pin_hash',
-        'face_verified_at',
         'firebase_uid',
         'auth_provider',
         'fcm_token',
@@ -41,7 +40,6 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'face_verified_at' => 'datetime',
             'birth_date' => 'date',
             'password' => 'hashed',
             'latitude' => 'float',

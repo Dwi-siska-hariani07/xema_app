@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
-import 'face_verification_screen.dart';
 import 'reset_password_screen.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
@@ -425,25 +424,13 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                             }
                           }
                           _countdownTimer?.cancel();
-                          // Menavigasi ke Halaman Reset Password
-                          Navigator.push(
+                          // Menavigasi langsung ke Halaman Reset Password
+                          Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => FaceVerificationScreen(
-                                isFromResetPassword: true,
+                              builder: (context) => ResetPasswordScreen(
                                 email: widget.email,
                                 otp: otpCode,
-                                onSuccess: () {
-                                  Navigator.pushReplacement(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => ResetPasswordScreen(
-                                        email: widget.email,
-                                        otp: otpCode,
-                                      ),
-                                    ),
-                                  );
-                                },
                               ),
                             ),
                           );

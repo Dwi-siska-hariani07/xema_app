@@ -281,4 +281,40 @@ class PlnApiTest extends TestCase
             ->assertJsonPath('transaction.total_bayar', 301000);
         $this->assertSame(480500, Wallet::where('user_id', $user->id)->firstOrFail()->balance);
     }
+
+    public function test_pln_status_endpoint_falls_back_to_snap_token_when_v2_returns_403(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 16, 14, 0, 0, 'Asia/Jakarta'));
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        PlnCustomer::seedDefaultsIfEmpty();
+        $plnTx = PlnTransaction::create([
+            'order_id' => 'XEMA-PLN-403-FALLBACK',
+            'idpel' => '45994543223',
+            'tipe_layanan' => PlnCustomer::SERVICE_PRABAYAR,
+            'nominal' => 19000,
+            'admin_bank' => 1500,
+            'total_bayar' => 20500,
+            'status' => PlnTransaction::STATUS_PENDING,
+            'nomor_referensi' => '99887766552',
+            'midtrans_snap_token' => 'pln-snap-tok-403',
+            'midtrans_redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/pln-snap-tok-403',
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/XEMA-PLN-403-FALLBACK/status' => Http::response([
+                'error' => 'Access denied',
+            ], 403),
+            'https://app.sandbox.midtrans.com/snap/v1/transactions/pln-snap-tok-403' => Http::response([
+                'error_messages' => ['transaction has been succeed'],
+            ], 409),
+        ]);
+
+        $response = $this->getJson("/api/pln/transactions/{$plnTx->order_id}/status");
+
+        $response->assertStatus(200)
+            ->assertJsonPath('transaction.status', 'SUCCESS');
+        $this->assertMatchesRegularExpression('/^\d{4} \d{4} \d{4} \d{4} \d{4}$/', (string) $response->json('transaction.token_stroom'));
+    }
 }

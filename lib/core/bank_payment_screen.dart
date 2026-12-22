@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import 'api_service.dart';
+import 'midtrans_webview_screen.dart';
 import 'wallet_service.dart';
 
 /// Layar Menunggu Pembayaran Virtual Account Bank / E-Wallet.
@@ -26,6 +28,12 @@ class BankPaymentInstructionScreen extends StatefulWidget {
       settledReceiptBuilder;
   final ValueChanged<PlnStatusResult?>? onPlnSettled;
   final Duration pollInterval;
+  final int? displayTotalAmount;
+  final bool openMidtransGatewayOnInit;
+  final bool preferMidtransSnapLink;
+  final String? initialGatewayUrl;
+  final Future<bool?> Function(BuildContext context, String url)?
+      gatewayLauncher;
 
   const BankPaymentInstructionScreen({
     super.key,
@@ -46,6 +54,11 @@ class BankPaymentInstructionScreen extends StatefulWidget {
     this.settledReceiptBuilder,
     this.onPlnSettled,
     this.pollInterval = const Duration(seconds: 3),
+    this.displayTotalAmount,
+    this.openMidtransGatewayOnInit = false,
+    this.preferMidtransSnapLink = false,
+    this.initialGatewayUrl,
+    this.gatewayLauncher,
   });
 
   @override
@@ -64,6 +77,11 @@ class _BankPaymentInstructionScreenState
   int? _transactionId;
   String _vaNumber = '';
   String _paymentRef = '';
+  String? _gatewayUrl;
+  int? _serverTotalAmount;
+  String? _gatewayError;
+  bool _hasAutoOpenedGateway = false;
+  bool _isOpeningGateway = false;
 
   static const Set<String> _ewalletChannels = {
     'gopay',
@@ -154,18 +172,22 @@ class _BankPaymentInstructionScreenState
         } else {
           _paymentRef = widget.initialOrderId!;
         }
+        _applyInitialGatewayUrl();
         _isLoadingGateway = false;
       });
       _startPolling();
+      _maybeAutoOpenGateway();
       return;
     }
 
     if (widget.initialTransactionId != null) {
       setState(() {
         _transactionId = widget.initialTransactionId;
+        _applyInitialGatewayUrl();
         _isLoadingGateway = false;
       });
       _startPolling();
+      _maybeAutoOpenGateway();
       return;
     }
 
@@ -178,9 +200,11 @@ class _BankPaymentInstructionScreenState
       amount: widget.baseAmount,
       adminFee: widget.adminFee,
       metadata: {
-        if (!_isEwallet) 'virtual_account': _vaNumber.replaceAll(' ', ''),
+        if (!widget.preferMidtransSnapLink && !_isEwallet)
+          'virtual_account': _vaNumber.replaceAll(' ', ''),
         'channel': widget.channelCode,
         'await_payment': true,
+        if (widget.preferMidtransSnapLink) 'payment_flow': 'midtrans_snap',
       },
     );
 
@@ -192,20 +216,100 @@ class _BankPaymentInstructionScreenState
       serverVa = serverMeta['virtual_account'].toString().trim();
     }
     final serverRef = tx?['reference_no']?.toString().trim();
+    final serverGatewayUrl = tx?['payment_gateway_url']?.toString().trim();
+    final serverTotal = (tx?['total_amount'] as num?)?.toInt();
 
     setState(() {
       _isLoadingGateway = false;
       _transactionId = (tx?['id'] as num?)?.toInt();
+      if (serverTotal != null && serverTotal > 0) {
+        _serverTotalAmount = serverTotal;
+      }
       if (serverVa != null && serverVa.isNotEmpty) {
         _vaNumber = serverVa;
       }
       if (serverRef != null && serverRef.isNotEmpty) {
         _paymentRef = serverRef;
       }
+      if (serverGatewayUrl != null && serverGatewayUrl.isNotEmpty) {
+        _gatewayUrl = serverGatewayUrl;
+      }
+      if (_transactionId == null &&
+          ApiService.authToken != null &&
+          widget.preferMidtransSnapLink) {
+        _gatewayError =
+            'Link pembayaran Midtrans belum berhasil dibuat. Pastikan server backend & koneksi aktif.';
+      } else {
+        _gatewayError = null;
+      }
     });
 
     if (_transactionId != null) {
       _startPolling();
+    }
+
+    _maybeAutoOpenGateway();
+  }
+
+  void _applyInitialGatewayUrl() {
+    if (widget.initialGatewayUrl != null &&
+        widget.initialGatewayUrl!.isNotEmpty) {
+      _gatewayUrl = widget.initialGatewayUrl;
+    }
+  }
+
+  void _maybeAutoOpenGateway() {
+    if (widget.openMidtransGatewayOnInit &&
+        _hasValidGatewayUrl &&
+        !_hasAutoOpenedGateway) {
+      _hasAutoOpenedGateway = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _openMidtransCheckout();
+      });
+    }
+  }
+
+  bool get _hasValidGatewayUrl {
+    final url = _gatewayUrl;
+    if (url == null || url.isEmpty) return false;
+    return url.startsWith('http') && !url.contains('/snap/v2/vtweb/');
+  }
+
+  Future<void> _openMidtransCheckout() async {
+    final url = _gatewayUrl;
+    if (!mounted ||
+        url == null ||
+        url.isEmpty ||
+        _isOpeningGateway ||
+        _isSettled) {
+      return;
+    }
+    if (widget.gatewayLauncher == null && WebViewPlatform.instance == null) {
+      return;
+    }
+
+    setState(() => _isOpeningGateway = true);
+    try {
+      final completed = widget.gatewayLauncher != null
+          ? await widget.gatewayLauncher!(context, url)
+          : await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MidtransWebViewScreen(
+                  paymentUrl: url,
+                  title: 'Pembayaran Midtrans',
+                  confirmLabel: 'Cek Status Pembayaran',
+                ),
+              ),
+            );
+      if (!mounted || _isSettled) return;
+      if (completed == true || _hasActiveOrder) {
+        await _checkPaymentStatus();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isOpeningGateway = false);
+      }
     }
   }
 
@@ -291,7 +395,9 @@ class _BankPaymentInstructionScreenState
       WalletService.recordLocalTransactionOnly(
         title:
             '${widget.title}\n${widget.targetNumber} (${widget.paymentMethodLabel})',
-        totalAmount: widget.baseAmount + widget.adminFee,
+        totalAmount: _serverTotalAmount ??
+            widget.displayTotalAmount ??
+            (widget.baseAmount + widget.adminFee),
       );
     }
 
@@ -329,7 +435,9 @@ class _BankPaymentInstructionScreenState
 
   @override
   Widget build(BuildContext context) {
-    final total = widget.baseAmount + widget.adminFee;
+    final total = _serverTotalAmount ??
+        widget.displayTotalAmount ??
+        (widget.baseAmount + widget.adminFee);
     final formattedTotal = 'Rp ${WalletService.formatRupiah(total)}';
     final codeTitle =
         _isEwallet ? 'ID Pembayaran / Referensi' : 'Nomor Virtual Account';
@@ -580,41 +688,111 @@ class _BankPaymentInstructionScreenState
               ),
             ),
             const SizedBox(height: 20),
-            Container(
-              height: 52,
-              decoration: BoxDecoration(
-                color: const Color(0xFFCA31FF),
-                borderRadius: BorderRadius.circular(26),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x40CA31FF),
-                    blurRadius: 8,
-                    offset: Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.hourglass_top_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _remainingSeconds > 0
-                        ? 'Menunggu Pembayaran'
-                        : 'Pembayaran Kadaluarsa',
+            if (_hasValidGatewayUrl) ...[
+              SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: _isOpeningGateway ? null : _openMidtransCheckout,
+                  icon: const Icon(Icons.open_in_new_rounded, size: 20),
+                  label: Text(
+                    _isOpeningGateway
+                        ? 'Membuka Halaman Pembayaran...'
+                        : 'Bayar via Payment Gateway',
                     style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
+                      fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
                     ),
                   ),
-                ],
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFCA31FF),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(26),
+                    ),
+                    elevation: 3,
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 46,
+                child: OutlinedButton.icon(
+                  onPressed: _isPolling ? null : _checkPaymentStatus,
+                  icon: Icon(
+                    _isPolling
+                        ? Icons.sync_rounded
+                        : Icons.refresh_rounded,
+                    size: 18,
+                    color: const Color(0xFF772096),
+                  ),
+                  label: Text(
+                    _isPolling
+                        ? 'Memeriksa Status...'
+                        : 'Cek Status Pembayaran',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF772096),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFD373FC)),
+                    backgroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                ),
+              ),
+            ] else ...[
+              Container(
+                height: 52,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCA31FF),
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x40CA31FF),
+                      blurRadius: 8,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.hourglass_top_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _remainingSeconds > 0
+                          ? 'Menunggu Pembayaran'
+                          : 'Pembayaran Kadaluarsa',
+                      style: GoogleFonts.robotoSlab(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_gatewayError != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _gatewayError!,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 12,
+                  color: const Color(0xFFC62828),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             Text(
               _hasActiveOrder
