@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\PushNotification;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,5 +24,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        View::composer('admin.layouts.app', function ($view): void {
+            if (! Schema::hasTable('push_notifications')) {
+                $view->with('headerNotifications', collect())->with('headerNotifCount', 0);
+
+                return;
+            }
+
+            $view->with(
+                'headerNotifications',
+                PushNotification::with('user')->latest()->limit(5)->get()
+            )->with(
+                'headerNotifCount',
+                PushNotification::where('is_read', false)->count()
+            );
+        });
     }
 }

@@ -334,6 +334,21 @@ class PlnController extends Controller
         return (new self())->applyMidtransStatus($plnTx, 'settlement', $fcmService);
     }
 
+    public static function syncFromMidtrans(PlnTransaction $plnTx, FcmService $fcmService): PlnTransaction
+    {
+        if ($plnTx->status !== PlnTransaction::STATUS_PENDING) {
+            return $plnTx;
+        }
+
+        $instance = new self();
+        $remoteStatus = $instance->fetchMidtransOrderStatus($plnTx->order_id, $plnTx->midtrans_redirect_url);
+        if ($remoteStatus !== null) {
+            return $instance->applyMidtransStatus($plnTx, $remoteStatus, $fcmService);
+        }
+
+        return $plnTx;
+    }
+
     public function history(Request $request): JsonResponse
     {
         PlnCustomer::seedDefaultsIfEmpty();

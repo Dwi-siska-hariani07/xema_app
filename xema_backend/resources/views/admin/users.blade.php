@@ -2,21 +2,49 @@
 
 @section('title', 'Pengguna & Saldo')
 @section('page_title', 'Pengguna & Dompet Xema')
-@section('page_subtitle', 'Manajemen akun Firebase Auth, saldo dompet, poin loyalitas, dan investasi emas')
+@section('page_subtitle', 'Kelola akun pengguna, saldo dompet, poin loyalitas, dan investasi emas')
 
 @section('content')
+<!-- Kartu Ringkasan Pengguna & Dompet -->
+<section class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="subpage-stat-card stat-tone-purple">
+            <div class="subpage-stat-label">Total Pengguna Terdaftar</div>
+            <div class="subpage-stat-value mono-num">{{ $userStats['total'] }}</div>
+            <div class="subpage-stat-meta">Akun aktif di aplikasi &amp; admin</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="subpage-stat-card stat-tone-teal">
+            <div class="subpage-stat-label">Total Saldo Dompet</div>
+            <div class="subpage-stat-value mono-num">Rp {{ number_format($userStats['total_balance'], 0, ',', '.') }}</div>
+            <div class="subpage-stat-meta">Akumulasi seluruh dompet pengguna</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="subpage-stat-card stat-tone-indigo">
+            <div class="subpage-stat-label">Total Emas &amp; Xema Poin</div>
+            <div class="subpage-stat-value mono-num">{{ number_format($userStats['total_gold'], 4, ',', '.') }} g</div>
+            <div class="subpage-stat-meta">{{ number_format($userStats['total_points'], 0, ',', '.') }} poin loyalitas</div>
+        </div>
+    </div>
+</section>
+
 <div class="panel-card">
     <div class="panel-header">
         <div>
-            <h6 class="fw-bold mb-0"><i class="bi bi-people-fill me-2" style="color: #7B1FA2;"></i>Daftar Akun &amp; Saldo</h6>
-            <small class="text-muted">Menampilkan data dari tabel <code>users</code> &amp; <code>wallets</code></small>
+            <h6 class="fw-bold mb-0 text-white">Daftar Akun &amp; Saldo</h6>
+            <small class="text-muted">Pilih pengguna untuk melihat detail saldo atau menambahkan saldo langsung</small>
         </div>
         <form method="GET" action="{{ route('admin.users') }}" class="d-flex gap-2">
             <div class="input-group input-group-sm" style="width: 260px;">
                 <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
-                <input type="text" name="q" value="{{ $search }}" class="form-control" placeholder="Cari nama, email, atau HP...">
+                <input type="text" name="q" value="{{ $search }}" class="form-control" placeholder="Cari nama, email, atau nomor HP...">
             </div>
-            <button class="btn btn-sm btn-xema rounded-3 px-3" type="submit">Cari</button>
+            <button class="btn btn-sm btn-xema px-3" type="submit">Cari</button>
+            @if ($search !== '')
+                <a href="{{ route('admin.users') }}" class="btn btn-sm btn-outline-light rounded-4 px-3">Reset</a>
+            @endif
         </form>
     </div>
 
@@ -26,7 +54,7 @@
                 <tr>
                     <th>Pengguna</th>
                     <th>Kontak</th>
-                    <th>Firebase Auth</th>
+                    <th>Metode Masuk</th>
                     <th class="text-end">Saldo Dompet</th>
                     <th class="text-end">Poin &amp; Emas</th>
                     <th class="text-center">Aksi</th>
@@ -39,7 +67,7 @@
                             <div class="d-flex align-items-center gap-3">
                                 <span class="avatar-circle">{{ strtoupper(substr($u->name, 0, 2)) }}</span>
                                 <div>
-                                    <div class="fw-bold text-dark">
+                                    <div class="fw-bold text-white">
                                         {{ $u->name }}
                                         <span class="badge rounded-pill {{ $u->role === 'admin' ? 'bg-dark text-white' : 'badge-xema' }} ms-1" style="font-size: 0.68rem;">
                                             {{ strtoupper($u->role) }}
@@ -58,8 +86,8 @@
                                 <i class="bi {{ $u->auth_provider === 'google' ? 'bi-google' : 'bi-envelope-fill' }} me-1"></i>
                                 {{ strtoupper($u->auth_provider) }}
                             </span>
-                            <div class="text-muted mono-num mt-1" style="font-size: 0.7rem;">
-                                {{ $u->firebase_uid ? 'UID: ' . Str::limit($u->firebase_uid, 14) : 'UID: Belum sinkron' }}
+                            <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                                {{ $u->firebase_uid ? 'Akun Terhubung' : 'Terdaftar Lokal' }}
                             </div>
                         </td>
                         <td class="text-end fw-bold text-success mono-num fs-6">
@@ -67,7 +95,7 @@
                         </td>
                         <td class="text-end mono-num">
                             <div class="fw-semibold">{{ number_format($u->wallet?->xema_points ?? 0, 0, ',', '.') }} pts</div>
-                            <div class="text-warning-emphasis" style="font-size: 0.75rem;">{{ number_format($u->wallet?->gold_grams ?? 0, 4) }} g emas</div>
+                            <div class="text-warning" style="font-size: 0.75rem;">{{ number_format($u->wallet?->gold_grams ?? 0, 4) }} g emas</div>
                         </td>
                         <td class="text-center">
                             <button type="button"
@@ -103,14 +131,14 @@
             <form method="POST" id="topupForm">
                 @csrf
                 <div class="modal-body">
-                    <p class="small text-muted mb-3">Tambahkan saldo dompet Xema untuk: <strong class="text-dark" id="topupUserName">-</strong></p>
-                    <label class="form-label small fw-semibold">Nominal Top Up (Rp)</label>
+                    <p class="small text-muted mb-3">Tambahkan saldo dompet Xema untuk: <strong class="text-white" id="topupUserName">-</strong></p>
+                    <label class="form-label small fw-semibold text-white">Nominal Top Up (Rp)</label>
                     <input type="number" name="amount" class="form-control form-control-lg mono-num" min="1000" step="1000" value="100000" required>
-                    <div class="form-text">Transaksi akan dicatat otomatis dan mengirim Push Notification FCM ke HP pengguna.</div>
+                    <div class="form-text text-muted">Saldo langsung bertambah, tercatat sebagai riwayat top up, dan dikirim ke kotak masuk pengguna.</div>
                 </div>
                 <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-success rounded-3 px-4 fw-semibold">Simpan &amp; Tambah Saldo</button>
+                    <button type="button" class="btn btn-outline-light btn-sm rounded-4 px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-xema px-4">Simpan &amp; Tambah Saldo</button>
                 </div>
             </form>
         </div>

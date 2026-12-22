@@ -212,15 +212,7 @@ class TransactionController extends Controller
         }
 
         if ($transaction->status === 'pending' && $transaction->type !== 'tarik_tunai') {
-            $remoteStatus = $this->checkMidtransTransactionStatus(
-                $transaction->reference_no,
-                $transaction->payment_gateway_url
-            );
-            if (in_array($remoteStatus, ['settlement', 'capture'], true)) {
-                $transaction = self::settlePending($transaction, $fcmService);
-            } elseif (in_array($remoteStatus, ['expire', 'cancel', 'deny', 'failure'], true)) {
-                $transaction->update(['status' => 'failed']);
-            }
+            self::syncPendingFromMidtrans($transaction, $fcmService);
         }
 
         return response()->json([
@@ -273,6 +265,8 @@ class TransactionController extends Controller
                     return;
                 }
                 $wallet->balance -= $locked->total_amount;
+            } elseif ($locked->type === 'topup' && $wallet) {
+                $wallet->balance += (int) $locked->amount;
             }
 
             $locked->update(['status' => 'success']);
@@ -718,7 +712,38 @@ class TransactionController extends Controller
         return null;
     }
 
+    public static function syncPendingFromMidtrans(Transaction $transaction, FcmService $fcmService): string
+    {
+        if ($transaction->status !== 'pending') {
+            return (string) $transaction->status;
+        }
+
+        $remoteStatus = self::checkMidtransRemoteStatus(
+            $transaction->reference_no,
+            $transaction->payment_gateway_url
+        );
+
+        if (in_array($remoteStatus, ['settlement', 'capture'], true)) {
+            $settled = self::settlePending($transaction, $fcmService);
+
+            return (string) $settled->status;
+        }
+
+        if (in_array($remoteStatus, ['expire', 'cancel', 'deny', 'failure'], true)) {
+            $transaction->update(['status' => 'failed']);
+
+            return 'failed';
+        }
+
+        return 'pending';
+    }
+
     private function checkMidtransTransactionStatus(string $orderId, ?string $gatewayUrl = null): ?string
+    {
+        return self::checkMidtransRemoteStatus($orderId, $gatewayUrl);
+    }
+
+    public static function checkMidtransRemoteStatus(string $orderId, ?string $gatewayUrl = null): ?string
     {
         $serverKey = env('MIDTRANS_SERVER_KEY');
         if (empty($serverKey)) {

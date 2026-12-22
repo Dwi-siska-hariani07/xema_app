@@ -2,24 +2,69 @@
 
 @section('title', 'Riwayat Transaksi')
 @section('page_title', 'Riwayat Transaksi')
-@section('page_subtitle', 'Log seluruh transaksi Pulsa, Kuota, PLN, Top Up, Tarik Tunai & Midtrans Sandbox')
+@section('page_subtitle', 'Pantau transaksi Pulsa, Kuota, PLN, Top Up, Tarik Tunai, dan status pembayaran Midtrans')
 
 @section('content')
+<!-- Kartu Ringkasan & Filter Cepat Status Transaksi -->
+<section class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <a href="{{ route('admin.transactions') }}" class="subpage-stat-card stat-tone-purple {{ ($status ?? '') === '' ? 'is-selected' : '' }}">
+            <div class="subpage-stat-label">Semua Transaksi</div>
+            <div class="subpage-stat-value mono-num">{{ $txStats['total'] }}</div>
+            <div class="subpage-stat-meta">Tampilkan seluruh riwayat &rarr;</div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{{ route('admin.transactions', ['status' => 'success']) }}" class="subpage-stat-card stat-tone-teal {{ ($status ?? '') === 'success' ? 'is-selected' : '' }}">
+            <div class="subpage-stat-label">Transaksi Berhasil</div>
+            <div class="subpage-stat-value mono-num">{{ $txStats['success'] }}</div>
+            <div class="subpage-stat-meta">Filter status sukses &rarr;</div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{{ route('admin.transactions', ['status' => 'pending']) }}" class="subpage-stat-card stat-tone-indigo {{ ($status ?? '') === 'pending' ? 'is-selected' : '' }}">
+            <div class="subpage-stat-label">Menunggu Pembayaran</div>
+            <div class="subpage-stat-value mono-num">{{ $txStats['pending'] }}</div>
+            <div class="subpage-stat-meta">Filter transaksi pending &rarr;</div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{{ route('admin.transactions', ['status' => 'failed']) }}" class="subpage-stat-card stat-tone-berry {{ ($status ?? '') === 'failed' ? 'is-selected' : '' }}">
+            <div class="subpage-stat-label">Transaksi Gagal</div>
+            <div class="subpage-stat-value mono-num">{{ $txStats['failed'] }}</div>
+            <div class="subpage-stat-meta">Filter transaksi gagal &rarr;</div>
+        </a>
+    </div>
+</section>
+
 <div class="panel-card">
     <div class="panel-header">
         <div>
-            <h6 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff me-2" style="color: #7B1FA2;"></i>Daftar Transaksi</h6>
-            <small class="text-muted">Menampilkan data tabel <code>transactions</code></small>
+            <h6 class="fw-bold mb-0 text-white">Daftar Transaksi</h6>
+            <small class="text-muted">Seluruh riwayat pembayaran layanan dan sinkronisasi status gateway</small>
         </div>
         <form method="GET" action="{{ route('admin.transactions') }}" class="d-flex flex-wrap gap-2">
             <select name="type" class="form-select form-select-sm" style="width: auto;">
                 <option value="">Semua Layanan</option>
-                @foreach (['pulsa','kuota','pln','topup','tarik_tunai','transfer','ewallet','jual_emas'] as $t)
+                @foreach (['pulsa','kuota','pln','game','topup','tarik_tunai','transfer','ewallet','beli_emas','jual_emas'] as $t)
                     <option value="{{ $t }}" {{ $type === $t ? 'selected' : '' }}>{{ strtoupper(str_replace('_', ' ', $t)) }}</option>
                 @endforeach
             </select>
+            <select name="status" class="form-select form-select-sm" style="width: auto;">
+                <option value="">Semua Status</option>
+                @foreach (['pending' => 'Pending', 'success' => 'Success', 'failed' => 'Failed'] as $sVal => $sLabel)
+                    <option value="{{ $sVal }}" {{ ($status ?? '') === $sVal ? 'selected' : '' }}>{{ $sLabel }}</option>
+                @endforeach
+            </select>
+            <select name="gateway" class="form-select form-select-sm" style="width: auto;">
+                <option value="">Semua Jalur</option>
+                <option value="midtrans" {{ ($gateway ?? '') === 'midtrans' ? 'selected' : '' }}>Via Midtrans</option>
+            </select>
             <input type="text" name="q" value="{{ $search }}" class="form-control form-control-sm" style="width: 210px;" placeholder="Cari referensi / nomor / judul...">
-            <button type="submit" class="btn btn-sm btn-xema rounded-3 px-3">Filter</button>
+            <button type="submit" class="btn btn-sm btn-xema px-3">Filter</button>
+            @if ($type !== '' || ($status ?? '') !== '' || ($gateway ?? '') !== '' || $search !== '')
+                <a href="{{ route('admin.transactions') }}" class="btn btn-sm btn-outline-light rounded-4 px-3">Reset</a>
+            @endif
         </form>
     </div>
 
@@ -50,6 +95,12 @@
                             @if ($tx->type === 'jual_emas' && isset($tx->metadata['grams']))
                                 <div class="text-muted">{{ number_format($tx->metadata['grams'], 4, ',', '.') }} gram</div>
                             @endif
+                            @if (! empty($tx->metadata['token_stroom']))
+                                <div class="mono-num text-primary fw-semibold mt-1" style="font-size: 0.74rem;">Token: {{ $tx->metadata['token_stroom'] }}</div>
+                            @endif
+                            @if (! empty($tx->metadata['nomor_referensi']))
+                                <div class="mono-num text-muted" style="font-size: 0.72rem;">Ref PLN: {{ $tx->metadata['nomor_referensi'] }}</div>
+                            @endif
                         </td>
                         <td>
                             <div class="mono-num">{{ $tx->target_number ?? '-' }}</div>
@@ -72,12 +123,22 @@
                                         VA/Kode: {{ $tx->metadata['virtual_account'] }}
                                     </div>
                                 @endif
-                                <form method="POST" action="{{ route('admin.transactions.confirm', $tx) }}" class="mt-2">
-                                    @csrf
-                                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" style="font-size: 0.74rem;">
-                                        <i class="bi bi-check2-circle me-1"></i>Tandai Lunas
-                                    </button>
-                                </form>
+                                <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
+                                    @if ($tx->payment_gateway_url)
+                                        <form method="POST" action="{{ route('admin.transactions.sync', $tx) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3" style="font-size: 0.74rem;">
+                                                <i class="bi bi-arrow-repeat me-1"></i>Sync Midtrans
+                                            </button>
+                                        </form>
+                                    @endif
+                                    <form method="POST" action="{{ route('admin.transactions.confirm', $tx) }}" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" style="font-size: 0.74rem;">
+                                            <i class="bi bi-check2-circle me-1"></i>Tandai Lunas
+                                        </button>
+                                    </form>
+                                </div>
                             @else
                                 <span class="badge rounded-pill {{ $tx->status === 'success' ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }} px-3">
                                     {{ strtoupper($tx->status) }}

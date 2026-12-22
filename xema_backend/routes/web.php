@@ -23,8 +23,12 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::delete('/ewallets/{ewallet}', [AdminController::class, 'deleteEwallet'])->name('ewallets.delete');
 
     Route::get('/transactions', [AdminController::class, 'transactions'])->name('transactions');
+    Route::post('/transactions/{transaction}/sync', [AdminController::class, 'syncTransaction'])->name('transactions.sync');
     Route::post('/transactions/{transaction}/confirm', [AdminController::class, 'confirmTransaction'])->name('transactions.confirm');
 
     Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications');
     Route::post('/notifications/send', [AdminController::class, 'sendNotification'])->name('notifications.send');
+
+    Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
+    Route::post('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
 });
