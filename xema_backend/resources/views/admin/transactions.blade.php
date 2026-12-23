@@ -43,7 +43,10 @@
             <h6 class="fw-bold mb-0 text-white">Daftar Transaksi</h6>
             <small class="text-muted">Seluruh riwayat pembayaran layanan dan sinkronisasi status gateway</small>
         </div>
-        <form method="GET" action="{{ route('admin.transactions') }}" class="d-flex flex-wrap gap-2">
+        <form method="GET" action="{{ route('admin.transactions') }}" class="d-flex flex-wrap align-items-center gap-2">
+            @if (! empty($userId))
+                <input type="hidden" name="user_id" value="{{ $userId }}">
+            @endif
             <select name="type" class="form-select form-select-sm" style="width: auto;">
                 <option value="">Semua Layanan</option>
                 @foreach (['pulsa','kuota','pln','game','topup','tarik_tunai','transfer','ewallet','beli_emas','jual_emas'] as $t)
@@ -60,11 +63,16 @@
                 <option value="">Semua Jalur</option>
                 <option value="midtrans" {{ ($gateway ?? '') === 'midtrans' ? 'selected' : '' }}>Via Midtrans</option>
             </select>
-            <input type="text" name="q" value="{{ $search }}" class="form-control form-control-sm" style="width: 210px;" placeholder="Cari referensi / nomor / judul...">
+            <input type="date" name="date_from" value="{{ $dateFrom ?? '' }}" class="form-control form-control-sm" style="width: auto;" title="Dari Tanggal" aria-label="Dari Tanggal">
+            <input type="date" name="date_to" value="{{ $dateTo ?? '' }}" class="form-control form-control-sm" style="width: auto;" title="Sampai Tanggal" aria-label="Sampai Tanggal">
+            <input type="text" name="q" value="{{ $search }}" class="form-control form-control-sm" style="width: 190px;" placeholder="Cari referensi / nomor / judul...">
             <button type="submit" class="btn btn-sm btn-xema px-3">Filter</button>
-            @if ($type !== '' || ($status ?? '') !== '' || ($gateway ?? '') !== '' || $search !== '')
+            @if ($type !== '' || ($status ?? '') !== '' || ($gateway ?? '') !== '' || ($dateFrom ?? '') !== '' || ($dateTo ?? '') !== '' || ($userId ?? '') !== '' || $search !== '')
                 <a href="{{ route('admin.transactions') }}" class="btn btn-sm btn-outline-light rounded-4 px-3">Reset</a>
             @endif
+            <a href="{{ route('admin.transactions.export', request()->query()) }}" class="btn btn-sm btn-outline-success rounded-4 px-3" title="Unduh Laporan CSV">
+                <i class="bi bi-download me-1"></i>Unduh CSV
+            </a>
         </form>
     </div>
 
@@ -118,7 +126,7 @@
                                 <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3">
                                     MENUNGGU PEMBAYARAN
                                 </span>
-                                @if (! empty($tx->metadata['virtual_account']))
+                                @if (! $tx->payment_gateway_url && ! empty($tx->metadata['virtual_account']))
                                     <div class="mono-num text-muted mt-1" style="font-size: 0.72rem;">
                                         VA/Kode: {{ $tx->metadata['virtual_account'] }}
                                     </div>
@@ -132,7 +140,7 @@
                                             </button>
                                         </form>
                                     @endif
-                                    <form method="POST" action="{{ route('admin.transactions.confirm', $tx) }}" class="d-inline">
+                                    <form method="POST" action="{{ route('admin.transactions.confirm', $tx) }}" class="d-inline" onsubmit="return confirm('Tandai transaksi ini lunas secara manual?');">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" style="font-size: 0.74rem;">
                                             <i class="bi bi-check2-circle me-1"></i>Tandai Lunas
@@ -147,7 +155,7 @@
                             @if ($tx->payment_gateway_url)
                                 <div class="mt-1">
                                     <a href="{{ $tx->payment_gateway_url }}" target="_blank" class="badge bg-primary-subtle text-primary text-decoration-none">
-                                        <i class="bi bi-box-arrow-up-right me-1"></i>Midtrans Snap
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Link Pembayaran
                                     </a>
                                 </div>
                             @endif

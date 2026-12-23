@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
 {
@@ -82,78 +83,46 @@ class AdminController extends Controller
         return view('admin.users', compact('users', 'search', 'userStats'));
     }
 
-    public function topupUser(Request $request, User $user, FcmService $fcmService): RedirectResponse
+    /**
+     * Query transaksi admin yang dipakai bersama oleh halaman tabel dan ekspor CSV.
+     *
+     * @return array{query: \Illuminate\Database\Eloquent\Builder, type: string, status: string, gateway: string, search: string, dateFrom: string, dateTo: string, userId: string}
+     */
+    private function buildTransactionsQuery(Request $request): array
     {
-        $this->ensureAdmin();
+        $type = trim((string) $request->query('type', ''));
+        $status = trim((string) $request->query('status', ''));
+        $gateway = trim((string) $request->query('gateway', ''));
+        $search = trim((string) $request->query('q', ''));
+        $dateFrom = trim((string) $request->query('date_from', ''));
+        $dateTo = trim((string) $request->query('date_to', ''));
+        $userId = trim((string) $request->query('user_id', ''));
 
-        $validated = $request->validate([
-            'amount' => ['required', 'integer', 'min:1000', 'max:100000000'],
-        ]);
+        $query = Transaction::with('user')
+            ->when($type !== '', fn ($q) => $q->where('type', $type))
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->when($gateway === 'midtrans', fn ($q) => $q->whereNotNull('payment_gateway_url'))
+            ->when($userId !== '' && ctype_digit($userId), fn ($q) => $q->where('user_id', (int) $userId))
+            ->when($dateFrom !== '', fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
+            ->when($dateTo !== '', fn ($q) => $q->whereDate('created_at', '<=', $dateTo))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($sub) use ($search) {
+                    $sub->where('reference_no', 'like', "%{$search}%")
+                        ->orWhere('title', 'like', "%{$search}%")
+                        ->orWhere('target_number', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
+                });
+            });
 
-        $amount = (int) $validated['amount'];
-
-        DB::transaction(function () use ($user, $amount) {
-            $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
-            if (! $wallet) {
-                $wallet = Wallet::create([
-                    'user_id' => $user->id,
-                    'balance' => 0,
-                    'xema_points' => 0,
-                    'gold_grams' => 0,
-                ]);
-            }
-            $wallet->balance += $amount;
-            $wallet->save();
-
-            Transaction::create([
-                'user_id' => $user->id,
-                'reference_no' => 'XM-ADMIN-'.date('YmdHis').'-'.Str::upper(Str::random(4)),
-                'type' => 'topup',
-                'title' => 'Top Up Saldo via Admin Dashboard',
-                'target_number' => $user->phone ?? $user->email,
-                'provider' => 'Xema Back-Office',
-                'payment_method' => 'Admin Top Up',
-                'amount' => $amount,
-                'admin_fee' => 0,
-                'total_amount' => $amount,
-                'status' => 'success',
-            ]);
-        });
-
-        $formatted = number_format($amount, 0, ',', '.');
-        $fcmService->sendToUser(
-            $user,
-            'Saldo Xema Bertambah',
-            "Admin telah menambahkan saldo sebesar Rp {$formatted} ke akun kamu.",
-            'transaction'
-        );
-
-        return back()->with('success', "Saldo {$user->name} berhasil ditambah Rp {$formatted}.");
+        return compact('query', 'type', 'status', 'gateway', 'search', 'dateFrom', 'dateTo', 'userId');
     }
 
     public function transactions(Request $request): View
     {
         $this->ensureAdmin();
 
-        $type = trim((string) $request->query('type', ''));
-        $status = trim((string) $request->query('status', ''));
-        $gateway = trim((string) $request->query('gateway', ''));
-        $search = trim((string) $request->query('q', ''));
-
-        $transactions = Transaction::with('user')
-            ->when($type !== '', fn ($q) => $q->where('type', $type))
-            ->when($status !== '', fn ($q) => $q->where('status', $status))
-            ->when($gateway === 'midtrans', fn ($q) => $q->whereNotNull('payment_gateway_url'))
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($sub) use ($search) {
-                    $sub->where('reference_no', 'like', "%{$search}%")
-                        ->orWhere('title', 'like', "%{$search}%")
-                        ->orWhere('target_number', 'like', "%{$search}%");
-                });
-            })
-            ->latest()
-            ->paginate(15)
-            ->withQueryString();
+        $built = $this->buildTransactionsQuery($request);
+        $transactions = $built['query']->latest()->paginate(15)->withQueryString();
 
         $txStats = [
             'total' => Transaction::count(),
@@ -162,7 +131,70 @@ class AdminController extends Controller
             'failed' => Transaction::where('status', 'failed')->count(),
         ];
 
-        return view('admin.transactions', compact('transactions', 'type', 'status', 'gateway', 'search', 'txStats'));
+        return view('admin.transactions', [
+            'transactions' => $transactions,
+            'type' => $built['type'],
+            'status' => $built['status'],
+            'gateway' => $built['gateway'],
+            'search' => $built['search'],
+            'dateFrom' => $built['dateFrom'],
+            'dateTo' => $built['dateTo'],
+            'userId' => $built['userId'],
+            'txStats' => $txStats,
+        ]);
+    }
+
+    public function exportTransactions(Request $request): StreamedResponse
+    {
+        $this->ensureAdmin();
+
+        $built = $this->buildTransactionsQuery($request);
+        $filename = 'laporan-transaksi-xema-' . date('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($built) {
+            $out = fopen('php://output', 'w');
+            // UTF-8 BOM agar karakter & angka terbuka rapi di Microsoft Excel
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Referensi',
+                'Waktu',
+                'Pengguna',
+                'Email',
+                'Layanan',
+                'Judul',
+                'Nomor Tujuan',
+                'Provider',
+                'Metode Bayar',
+                'Nominal',
+                'Biaya Admin',
+                'Total',
+                'Status',
+            ]);
+
+            $built['query']->latest()->chunk(200, function ($rows) use ($out) {
+                foreach ($rows as $tx) {
+                    fputcsv($out, [
+                        $tx->reference_no,
+                        $tx->created_at?->format('Y-m-d H:i:s') ?? '-',
+                        $tx->user?->name ?? '-',
+                        $tx->user?->email ?? '-',
+                        strtoupper((string) $tx->type),
+                        $tx->title,
+                        $tx->target_number ?? '-',
+                        $tx->provider ?? '-',
+                        $tx->payment_method,
+                        $tx->amount,
+                        $tx->admin_fee,
+                        $tx->total_amount,
+                        strtoupper((string) $tx->status),
+                    ]);
+                }
+            });
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function profile(): View

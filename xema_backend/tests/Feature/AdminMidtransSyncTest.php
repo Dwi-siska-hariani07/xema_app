@@ -163,12 +163,21 @@ class AdminMidtransSyncTest extends TestCase
             ->assertRedirect('/admin/profile')
             ->assertSessionHasErrors('phone');
 
-        // Transactions view supports status=pending & gateway=midtrans filters and shows Sync Midtrans button
+        // Transactions view supports status=pending & gateway=midtrans filters, Link Pembayaran label, and CSV export
         $this->actingAs($admin)
             ->get('/admin/transactions?status=pending&gateway=midtrans')
             ->assertStatus(200)
             ->assertSee('XM-PULSA-ADMIN-SYNC')
-            ->assertSee('Sync Midtrans');
+            ->assertSee('Sync Midtrans')
+            ->assertSee('Link Pembayaran')
+            ->assertSee('Unduh CSV')
+            ->assertDontSee('Midtrans Snap');
+
+        $csvResponse = $this->actingAs($admin)
+            ->get('/admin/transactions/export?status=pending');
+        $csvResponse->assertStatus(200);
+        $this->assertStringContainsString('text/csv', (string) $csvResponse->headers->get('content-type'));
+        $this->assertStringContainsString('XM-PULSA-ADMIN-SYNC', $csvResponse->streamedContent());
 
         // Sync calls Midtrans (with 403 -> Snap fallback) and settles transaction
         Http::fake([
@@ -217,6 +226,7 @@ class AdminMidtransSyncTest extends TestCase
             ->assertSee('Riwayat Notifikasi')
             ->assertSee('Buat Notifikasi')
             ->assertSee('createNotificationModal')
+            ->assertSee('Status Baca')
             ->assertDontSee('Firebase')
             ->assertDontSee('FCM')
             ->assertDontSee('layar HP');
@@ -257,6 +267,8 @@ class AdminMidtransSyncTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Metode Masuk')
             ->assertSee('Total Saldo Dompet')
+            ->assertSee('Riwayat')
+            ->assertDontSee('topupModal')
             ->assertDontSee('Firebase Auth');
     }
 }

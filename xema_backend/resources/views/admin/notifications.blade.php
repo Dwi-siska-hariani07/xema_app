@@ -56,7 +56,8 @@
                     <th>Target</th>
                     <th>Judul &amp; Pesan</th>
                     <th>Kategori</th>
-                    <th class="text-center">Status Pengiriman</th>
+                    <th class="text-center">Pengiriman</th>
+                    <th class="text-center">Status Baca</th>
                     <th>Waktu</th>
                 </tr>
             </thead>
@@ -88,10 +89,15 @@
                                 {{ $statusLabel }}
                             </span>
                         </td>
+                        <td class="text-center">
+                            <span class="badge rounded-pill {{ $n->is_read ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis' }} px-3">
+                                {{ $n->is_read ? 'Sudah Dibaca' : 'Belum Dibaca' }}
+                            </span>
+                        </td>
                         <td class="text-muted mono-num" style="font-size: 0.74rem;">{{ $n->created_at?->format('d M Y, H:i') }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-center py-5 text-muted">Belum ada riwayat notifikasi.</td></tr>
+                    <tr><td colspan="6" class="text-center py-5 text-muted">Belum ada riwayat notifikasi.</td></tr>
                 @endforelse
             </tbody>
         </table>

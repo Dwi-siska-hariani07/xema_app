@@ -34,7 +34,7 @@
     <div class="panel-header">
         <div>
             <h6 class="fw-bold mb-0 text-white">Daftar Akun &amp; Saldo</h6>
-            <small class="text-muted">Pilih pengguna untuk melihat detail saldo atau menambahkan saldo langsung</small>
+            <small class="text-muted">Pantau profil akun, saldo dompet, poin loyalitas, atau buka riwayat transaksinya</small>
         </div>
         <form method="GET" action="{{ route('admin.users') }}" class="d-flex gap-2">
             <div class="input-group input-group-sm" style="width: 260px;">
@@ -57,7 +57,7 @@
                     <th>Metode Masuk</th>
                     <th class="text-end">Saldo Dompet</th>
                     <th class="text-end">Poin &amp; Emas</th>
-                    <th class="text-center">Aksi</th>
+                    <th class="text-center">Riwayat</th>
                 </tr>
             </thead>
             <tbody class="small">
@@ -98,14 +98,12 @@
                             <div class="text-warning" style="font-size: 0.75rem;">{{ number_format($u->wallet?->gold_grams ?? 0, 4) }} g emas</div>
                         </td>
                         <td class="text-center">
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#topupModal"
-                                    data-user-name="{{ $u->name }}"
-                                    data-action="{{ route('admin.users.topup', $u) }}">
-                                <i class="bi bi-plus-circle me-1"></i> Top Up
-                            </button>
+                            <a href="{{ route('admin.transactions', ['user_id' => $u->id]) }}"
+                               class="btn btn-sm btn-outline-light rounded-pill px-3"
+                               title="Lihat Riwayat Transaksi {{ $u->name }}"
+                               aria-label="Lihat Riwayat Transaksi {{ $u->name }}">
+                                <i class="bi bi-clock-history me-1"></i> Riwayat
+                            </a>
                         </td>
                     </tr>
                 @empty
@@ -119,40 +117,4 @@
         <div class="p-3 border-top">{{ $users->links() }}</div>
     @endif
 </div>
-
-<!-- Bootstrap Modal Top Up Saldo Admin -->
-<div class="modal fade" id="topupModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h6 class="modal-title fw-bold"><i class="bi bi-cash-coin text-success me-2"></i>Top Up Saldo Pengguna</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <form method="POST" id="topupForm">
-                @csrf
-                <div class="modal-body">
-                    <p class="small text-muted mb-3">Tambahkan saldo dompet Xema untuk: <strong class="text-white" id="topupUserName">-</strong></p>
-                    <label class="form-label small fw-semibold text-white">Nominal Top Up (Rp)</label>
-                    <input type="number" name="amount" class="form-control form-control-lg mono-num" min="1000" step="1000" value="100000" required>
-                    <div class="form-text text-muted">Saldo langsung bertambah, tercatat sebagai riwayat top up, dan dikirim ke kotak masuk pengguna.</div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-outline-light btn-sm rounded-4 px-3" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-xema px-4">Simpan &amp; Tambah Saldo</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 @endsection
-
-@push('scripts')
-<script>
-    const topupModal = document.getElementById('topupModal');
-    topupModal.addEventListener('show.bs.modal', (event) => {
-        const btn = event.relatedTarget;
-        document.getElementById('topupUserName').textContent = btn.getAttribute('data-user-name');
-        document.getElementById('topupForm').action = btn.getAttribute('data-action');
-    });
-</script>
-@endpush
