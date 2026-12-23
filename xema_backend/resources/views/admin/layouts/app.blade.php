@@ -275,13 +275,16 @@
         }
 
         .content-body {
-            position: relative;
-            z-index: 1;
             width: 100%;
             max-width: 1320px;
             margin: 0 auto;
             padding: 24px 24px 44px;
             flex: 1;
+        }
+
+        .content-body > :not(.modal) {
+            position: relative;
+            z-index: 1;
         }
 
         .page-title-bar {
