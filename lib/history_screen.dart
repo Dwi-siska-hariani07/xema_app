@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'core/app_colors.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_hover_scale.dart';
+import 'core/xema_motion.dart';
 
 /// Screen Riwayat Transaksi (Figma Node-ID: 105-110 Pending & 817-922 Selesai & 1495-1758 Header)
 class HistoryScreen extends StatefulWidget {
@@ -198,7 +200,7 @@ class _HistoryPendingTab extends StatelessWidget {
             .toList();
         if (pending.isEmpty) return _buildEmptyState();
         return ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
           children:
               pending.map((item) => _TransactionCard(item: item)).toList(),
         );
@@ -302,7 +304,7 @@ class _HistoryCompletedTab extends StatelessWidget {
         }).toList();
         return ListView.builder(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
           itemCount: completedGroups.length,
           itemBuilder: (context, index) {
             final group = completedGroups[index];
@@ -327,8 +329,20 @@ class _HistoryCompletedTab extends StatelessWidget {
                   ),
                 ),
 
-                // Daftar Kartu Transaksi Sesuai Node 817-981
-                ...items.map((item) => _TransactionCard(item: item)),
+                // Daftar Kartu Transaksi dengan animasi masuk bertahap & press feedback
+                ...items.toList().asMap().entries.map(
+                      (entry) => XemaEntrance(
+                        delay: Duration(
+                          milliseconds: (entry.key * 55).clamp(0, 275),
+                        ),
+                        offsetY: 14,
+                        child: XemaHoverScale(
+                          hoverScale: 1.015,
+                          pressScale: 0.98,
+                          child: _TransactionCard(item: entry.value),
+                        ),
+                      ),
+                    ),
 
                 const SizedBox(height: 6),
               ],
@@ -358,6 +372,12 @@ class _TransactionCard extends StatelessWidget {
     final String title = item['title'] as String;
     final String date = item['date'] as String;
     final String amount = item['amount'] as String;
+    final String trimmedAmount = amount.trimLeft();
+    final Color amountColor = trimmedAmount.startsWith('+')
+        ? const Color(0xFF15803D)
+        : trimmedAmount.startsWith('-')
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF000000);
 
     return Container(
       width: double.infinity,
@@ -402,7 +422,7 @@ class _TransactionCard extends StatelessWidget {
                 ),
               )),
 
-              // Nominal Transaksi (Figma: Roboto Slab Bold 17, #000000)
+              // Nominal Transaksi: + hijau, - merah
               Flexible(
                   child: Text(
                 amount,
@@ -410,7 +430,7 @@ class _TransactionCard extends StatelessWidget {
                 style: GoogleFonts.robotoSlab(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF000000),
+                  color: amountColor,
                   letterSpacing: 0,
                   height: 1.0,
                 ),

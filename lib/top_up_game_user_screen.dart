@@ -570,7 +570,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                       baseAmount: basePrice,
                                       adminFee: adminFee,
                                       displayTotalAmount: totalAmt,
-                                      openMidtransGatewayOnInit: true,
+                                      openMidtransGatewayOnInit: false,
                                       preferMidtransSnapLink: true,
                                       successReceiptBuilder: (_) {
                                         final txTime = DateTime.now();

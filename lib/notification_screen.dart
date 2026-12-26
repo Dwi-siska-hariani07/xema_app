@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_hover_scale.dart';
+import 'core/xema_motion.dart';
 
 /// Screen Notifikasi (Figma Node-ID: 76-49 Notifikasi 1 & 146-259 Notifikasi 2)
 class NotificationScreen extends StatefulWidget {
@@ -224,7 +226,7 @@ class _AllNotificationsTab extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
             itemCount: items.length,
             itemBuilder: (context, index) {
               final notif = items[index];
@@ -234,11 +236,19 @@ class _AllNotificationsTab extends StatelessWidget {
                   : (type == 'promo'
                       ? Icons.local_offer_rounded
                       : Icons.notifications_active_rounded);
-              return _FigmaNotifItemCard(
-                icon: icon,
-                title: (notif['title'] ?? 'Notifikasi Xema').toString(),
-                description: (notif['body'] ?? '').toString(),
-                dateTime: (notif['date'] ?? 'Baru saja').toString(),
+              return XemaEntrance(
+                delay: Duration(milliseconds: (index * 55).clamp(0, 275)),
+                offsetY: 14,
+                child: XemaHoverScale(
+                  hoverScale: 1.015,
+                  pressScale: 0.98,
+                  child: _FigmaNotifItemCard(
+                    icon: icon,
+                    title: (notif['title'] ?? 'Notifikasi Xema').toString(),
+                    description: (notif['body'] ?? '').toString(),
+                    dateTime: (notif['date'] ?? 'Baru saja').toString(),
+                  ),
+                ),
               );
             },
           ),

@@ -313,6 +313,41 @@ class _BankPaymentInstructionScreenState
     }
   }
 
+  Future<void> _openSimulatorSandbox() async {
+    if (!mounted || _isOpeningGateway || _isSettled) return;
+    if (widget.gatewayLauncher == null && WebViewPlatform.instance == null) {
+      return;
+    }
+
+    setState(() => _isOpeningGateway = true);
+    try {
+      final completed = widget.gatewayLauncher != null
+          ? await widget.gatewayLauncher!(
+              context,
+              MidtransWebViewScreen.simulatorUrl,
+            )
+          : await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const MidtransWebViewScreen(
+                  paymentUrl: MidtransWebViewScreen.simulatorUrl,
+                  title: 'Midtrans Payment Simulator',
+                  confirmLabel: 'Selesai & Cek Status',
+                  showSimulatorShortcut: false,
+                ),
+              ),
+            );
+      if (!mounted || _isSettled) return;
+      if (completed == true || _hasActiveOrder) {
+        await _checkPaymentStatus();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isOpeningGateway = false);
+      }
+    }
+  }
+
   bool get _hasActiveOrder =>
       _transactionId != null || widget.initialOrderId != null;
 
@@ -444,15 +479,19 @@ class _BankPaymentInstructionScreenState
     final copyLabel =
         _isEwallet ? 'ID Pembayaran' : 'Nomor Virtual Account';
     final displayCode = _isEwallet ? _paymentRef : _vaNumber;
-    final paymentSteps = _isEwallet
-        ? '1. Permintaan tagihan sebesar $formattedTotal telah diteruskan ke akun ${widget.paymentMethodLabel} Anda.\n'
-            '2. Buka notifikasi atau menu Tagihan di aplikasi ${widget.paymentMethodLabel}.\n'
-            '3. Pastikan ID Pembayaran $displayCode dan nominal sudah sesuai, lalu konfirmasi dengan PIN Anda.\n'
-            '4. Halaman ini akan otomatis diperbarui setelah pembayaran disetujui.'
-        : '1. Buka aplikasi Mobile Banking atau ATM ${widget.paymentMethodLabel}.\n'
-            '2. Pilih menu Transfer → Virtual Account / Pembayaran.\n'
-            '3. Masukkan kode $_vaNumber lalu pastikan nominal $formattedTotal.\n'
-            '4. Selesaikan pembayaran. Status transaksi akan otomatis diperbarui setelah terverifikasi.';
+    final paymentSteps = _hasValidGatewayUrl
+        ? '1. Tekan tombol "Bayar dengan Midtrans" di bawah untuk membuka halaman pembayaran resmi Midtrans.\n'
+            '2. Pilih metode bayar (misal BCA Virtual Account) hingga nomor VA atau kode QR muncul, lalu salin kodenya.\n'
+            '3. Tekan "Buka Simulator" di bagian bawah layar untuk menyelesaikan pembayaran uji coba, lalu tekan cek status.'
+        : (_isEwallet
+            ? '1. Permintaan tagihan sebesar $formattedTotal telah diteruskan ke akun ${widget.paymentMethodLabel} Anda.\n'
+                '2. Buka notifikasi atau menu Tagihan di aplikasi ${widget.paymentMethodLabel}.\n'
+                '3. Pastikan ID Pembayaran $displayCode dan nominal sudah sesuai, lalu konfirmasi dengan PIN Anda.\n'
+                '4. Halaman ini akan otomatis diperbarui setelah pembayaran disetujui.'
+            : '1. Buka aplikasi Mobile Banking atau ATM ${widget.paymentMethodLabel}.\n'
+                '2. Pilih menu Transfer → Virtual Account / Pembayaran.\n'
+                '3. Masukkan kode $_vaNumber lalu pastikan nominal $formattedTotal.\n'
+                '4. Selesaikan pembayaran. Status transaksi akan otomatis diperbarui setelah terverifikasi.');
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F1FA),
@@ -570,66 +609,101 @@ class _BankPaymentInstructionScreenState
                     ),
                   ),
                   const Divider(height: 24),
-                  Text(
-                    codeTitle,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF772096),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF9F0FD),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFCA31FF),
-                        width: 1.4,
+                  if (!_hasValidGatewayUrl) ...[
+                    Text(
+                      codeTitle,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF772096),
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: SelectableText(
-                            displayCode,
-                            style: GoogleFonts.robotoSlab(
-                              fontSize: _isEwallet ? 16 : 20,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1C0823),
-                              letterSpacing: _isEwallet ? 0.4 : 1.1,
-                            ),
-                          ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9F0FD),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFCA31FF),
+                          width: 1.4,
                         ),
-                        ElevatedButton.icon(
-                          onPressed: () => _copyCode(
-                            copyLabel,
-                            _isEwallet
-                                ? displayCode
-                                : displayCode.replaceAll(' ', ''),
-                          ),
-                          icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text('Salin'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFCA31FF),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SelectableText(
+                              displayCode,
+                              style: GoogleFonts.robotoSlab(
+                                fontSize: _isEwallet ? 16 : 20,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF1C0823),
+                                letterSpacing: _isEwallet ? 0.4 : 1.1,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          ElevatedButton.icon(
+                            onPressed: () => _copyCode(
+                              copyLabel,
+                              _isEwallet
+                                  ? displayCode
+                                  : displayCode.replaceAll(' ', ''),
+                            ),
+                            icon: const Icon(Icons.copy_rounded, size: 16),
+                            label: const Text('Salin'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFCA31FF),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                  ] else ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9F0FD),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFE7B8FA),
+                          width: 1.1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.lock_outline_rounded,
+                            size: 18,
+                            color: Color(0xFF772096),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Link pembayaran Midtrans siap. Nomor VA atau QR akan muncul setelah Anda menekan "Bayar dengan Midtrans".',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                color: const Color(0xFF4B2563),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -697,7 +771,7 @@ class _BankPaymentInstructionScreenState
                   label: Text(
                     _isOpeningGateway
                         ? 'Membuka Halaman Pembayaran...'
-                        : 'Bayar via Payment Gateway',
+                        : 'Bayar dengan Midtrans',
                     style: GoogleFonts.robotoSlab(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -710,6 +784,33 @@ class _BankPaymentInstructionScreenState
                       borderRadius: BorderRadius.circular(26),
                     ),
                     elevation: 3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 46,
+                child: OutlinedButton.icon(
+                  onPressed: _isOpeningGateway ? null : _openSimulatorSandbox,
+                  icon: const Icon(
+                    Icons.science_outlined,
+                    size: 18,
+                    color: Color(0xFF772096),
+                  ),
+                  label: Text(
+                    'Buka Simulator Midtrans (Uji Coba)',
+                    style: GoogleFonts.poppins(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF772096),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFD373FC)),
+                    backgroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
                   ),
                 ),
               ),

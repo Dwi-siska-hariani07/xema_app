@@ -68,10 +68,12 @@ class _XemaHoverScaleState extends State<XemaHoverScale> {
       cursor:
           widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       onEnter: (_) {
-        if (widget.enabled && !_hovered) setState(() => _hovered = true);
+        if (mounted && widget.enabled && !_hovered) {
+          setState(() => _hovered = true);
+        }
       },
       onExit: (_) {
-        if (_hovered || _pressed) {
+        if (mounted && (_hovered || _pressed)) {
           setState(() {
             _hovered = false;
             _pressed = false;
@@ -81,13 +83,15 @@ class _XemaHoverScaleState extends State<XemaHoverScale> {
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (_) {
-          if (widget.enabled && !_pressed) setState(() => _pressed = true);
+          if (mounted && widget.enabled && !_pressed) {
+            setState(() => _pressed = true);
+          }
         },
         onPointerUp: (_) {
-          if (_pressed) setState(() => _pressed = false);
+          if (mounted && _pressed) setState(() => _pressed = false);
         },
         onPointerCancel: (_) {
-          if (_pressed) setState(() => _pressed = false);
+          if (mounted && _pressed) setState(() => _pressed = false);
         },
         child: content,
       ),

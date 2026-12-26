@@ -1,0 +1,286 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+class MidtransGatewayService
+{
+    private const PAYMENT_LINK_ENDPOINT = 'https://api.sandbox.midtrans.com/v1/payment-links';
+
+    private const SNAP_ENDPOINT = 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+
+    private const STATUS_BASE_URL = 'https://api.sandbox.midtrans.com/v2/';
+
+    /**
+     * Membuat link pembayaran Midtrans dengan prioritas Payment Link API (/v1/payment-links),
+     * dan fallback ke Snap (/snap/v1/transactions) apabila akses Payment Link API masih ditolak (403).
+     *
+     * @return array{url: string, token: ?string, mode: string}
+     */
+    public function createCheckoutLink(
+        string $orderId,
+        int $grossAmount,
+        string $email,
+        string $itemName,
+        ?string $phone = null,
+        string $finishUrl = 'https://xema.local/payment/finish',
+        bool $strict = false
+    ): array {
+        $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
+        $safeEmail = $email !== '' ? $email : 'pelanggan@xema.id';
+
+        if ($serverKey !== '') {
+            $paymentLink = $this->tryCreatePaymentLink($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone);
+            if ($paymentLink !== null) {
+                return [
+                    'url' => $paymentLink,
+                    'token' => null,
+                    'mode' => 'midtrans_payment_link',
+                ];
+            }
+
+            $snap = $this->tryCreateSnap($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $finishUrl);
+            if ($snap !== null) {
+                return [
+                    'url' => $snap['redirect_url'],
+                    'token' => $snap['token'],
+                    'mode' => 'midtrans_snap_sandbox',
+                ];
+            }
+        }
+
+        abort_if($strict, 502, 'Checkout Midtrans Sandbox belum bisa dibuat.');
+
+        $fallbackToken = 'snap-sandbox-' . Str::lower(Str::random(16));
+
+        return [
+            'url' => "https://app.sandbox.midtrans.com/snap/v2/vtweb/{$orderId}",
+            'token' => $fallbackToken,
+            'mode' => 'midtrans_snap_sandbox',
+        ];
+    }
+
+    /**
+     * Memeriksa status transaksi di Midtrans (/v2 status -> /v1/payment-links -> Snap redirect token fallback).
+     */
+    public function checkOrderStatus(string $orderId, ?string $gatewayUrl = null): ?string
+    {
+        $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
+        if ($serverKey === '') {
+            return null;
+        }
+
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(7)
+                ->get(self::STATUS_BASE_URL . rawurlencode($orderId) . '/status');
+
+            if ($response->successful()) {
+                $normalized = $this->normalizeMidtransStatus(
+                    $response->json('transaction_status'),
+                    $response->json('fraud_status')
+                );
+                if ($normalized !== null) {
+                    return $normalized;
+                }
+            }
+
+            // Jika transaksi dibuat lewat Payment Link dan status /v2 belum terbentuk (mis. 404), cek detail Payment Link
+            if ($response->status() === 404 || ($gatewayUrl !== null && str_contains($gatewayUrl, 'payment-links'))) {
+                $plStatus = $this->checkPaymentLinkOrderStatus($serverKey, $orderId);
+                if ($plStatus !== null) {
+                    return $plStatus;
+                }
+            }
+
+            if ($response->status() === 403) {
+                return $this->resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Memeriksa status sesi Snap langsung menggunakan redirect token saat endpoint /v2 mengembalikan 403.
+     */
+    public function resolveSnapStatusFromGatewayUrl(string $serverKey, ?string $gatewayUrl): ?string
+    {
+        if (! is_string($gatewayUrl)
+            || preg_match('/\/snap\/v\d+\/redirection\/([A-Za-z0-9\-]+)/', $gatewayUrl, $matches) !== 1
+        ) {
+            return null;
+        }
+
+        try {
+            $snapResp = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(7)
+                ->get('https://app.sandbox.midtrans.com/snap/v1/transactions/' . rawurlencode($matches[1]));
+
+            if ($snapResp->status() === 409) {
+                $messages = strtolower(implode(' ', (array) $snapResp->json('error_messages', [])));
+                if (str_contains($messages, 'succeed') || str_contains($messages, 'settled')) {
+                    return 'settlement';
+                }
+                if (str_contains($messages, 'expired')) {
+                    return 'expire';
+                }
+                if (str_contains($messages, 'cancel') || str_contains($messages, 'deny')) {
+                    return 'cancel';
+                }
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    private function tryCreatePaymentLink(
+        string $serverKey,
+        string $orderId,
+        int $grossAmount,
+        string $email,
+        string $itemName,
+        ?string $phone
+    ): ?string {
+        try {
+            $customerDetails = ['email' => $email];
+            if (! empty($phone)) {
+                $customerDetails['phone'] = $phone;
+            }
+
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(10)
+                ->post(self::PAYMENT_LINK_ENDPOINT, [
+                    'transaction_details' => [
+                        'order_id' => $orderId,
+                        'gross_amount' => $grossAmount,
+                        'payment_link_id' => $orderId,
+                    ],
+                    'customer_required' => false,
+                    'customer_details' => $customerDetails,
+                    'item_details' => [[
+                        'id' => $orderId,
+                        'price' => $grossAmount,
+                        'quantity' => 1,
+                        'name' => Str::limit($itemName, 45),
+                    ]],
+                    'usage_limit' => 1,
+                    'expiry' => [
+                        'duration' => 15,
+                        'unit' => 'minutes',
+                    ],
+                ]);
+
+            if ($response->successful() && is_string($response->json('payment_url')) && $response->json('payment_url') !== '') {
+                return (string) $response->json('payment_url');
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{token: ?string, redirect_url: string}|null
+     */
+    private function tryCreateSnap(
+        string $serverKey,
+        string $orderId,
+        int $grossAmount,
+        string $email,
+        string $itemName,
+        ?string $phone,
+        string $finishUrl
+    ): ?array {
+        try {
+            $customerDetails = ['email' => $email];
+            if (! empty($phone)) {
+                $customerDetails['phone'] = $phone;
+            }
+
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(10)
+                ->post(self::SNAP_ENDPOINT, [
+                    'transaction_details' => [
+                        'order_id' => $orderId,
+                        'gross_amount' => $grossAmount,
+                    ],
+                    'customer_details' => $customerDetails,
+                    'item_details' => [[
+                        'id' => $orderId,
+                        'price' => $grossAmount,
+                        'quantity' => 1,
+                        'name' => Str::limit($itemName, 45),
+                    ]],
+                    'callbacks' => [
+                        'finish' => $finishUrl,
+                    ],
+                ]);
+
+            if ($response->successful() && ($response->json('redirect_url') || $response->json('token'))) {
+                $token = $response->json('token') ? (string) $response->json('token') : null;
+                $redirectUrl = (string) ($response->json('redirect_url')
+                    ?? "https://app.sandbox.midtrans.com/snap/v2/vtweb/{$token}");
+
+                return [
+                    'token' => $token,
+                    'redirect_url' => $redirectUrl,
+                ];
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    private function checkPaymentLinkOrderStatus(string $serverKey, string $orderId): ?string
+    {
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(7)
+                ->get(self::PAYMENT_LINK_ENDPOINT . '/' . rawurlencode($orderId));
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $statusCandidate = $response->json('last_payment.transaction_status')
+                ?? $response->json('purchases.0.payment_status')
+                ?? $response->json('transaction_status');
+
+            return $this->normalizeMidtransStatus($statusCandidate, $response->json('last_payment.fraud_status'));
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function normalizeMidtransStatus(mixed $rawStatus, mixed $fraudStatus = null): ?string
+    {
+        if (! is_string($rawStatus) || trim($rawStatus) === '') {
+            return null;
+        }
+
+        $normalized = strtolower(trim($rawStatus));
+        if ($normalized === 'capture') {
+            $fraud = strtolower((string) ($fraudStatus ?? 'accept'));
+            if ($fraud !== 'accept') {
+                return 'pending';
+            }
+        }
+
+        return $normalized;
+    }
+}

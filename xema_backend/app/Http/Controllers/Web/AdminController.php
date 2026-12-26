@@ -246,7 +246,12 @@ class AdminController extends Controller
             return back()->with('success', "Transaksi {$transaction->reference_no} sudah berstatus {$transaction->status}.");
         }
 
-        TransactionController::settlePending($transaction, $fcmService);
+        $settled = TransactionController::settlePending($transaction, $fcmService);
+        if ($settled->status === 'failed') {
+            $reason = $settled->metadata['failure_reason'] ?? 'Saldo tidak mencukupi atau token sudah hangus.';
+
+            return back()->with('error', "Transaksi {$transaction->reference_no} gagal dikonfirmasi: {$reason}");
+        }
 
         if ($transaction->type === 'pln') {
             $plnTx = PlnTransaction::where('order_id', $transaction->reference_no)->first();

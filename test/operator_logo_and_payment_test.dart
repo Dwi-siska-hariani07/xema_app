@@ -482,5 +482,67 @@ void main() {
       expect(find.byType(BuktiTransaksiPulsaScreen), findsOneWidget);
       expect(find.text('Rp 8.500'), findsWidgets);
     });
+
+    testWidgets(
+        'Manual gateway mode shows Bayar dengan Midtrans & Simulator buttons without auto-opening',
+        (WidgetTester tester) async {
+      WalletService.reset();
+      String? openedUrl;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BankPaymentInstructionScreen(
+            transactionType: 'pulsa',
+            title: '10.000',
+            targetNumber: '082273013438',
+            providerName: 'Telkomsel',
+            paymentMethodLabel: 'Transfer Bank BCA',
+            channelCode: 'bca',
+            baseAmount: 10000,
+            adminFee: 1500,
+            displayTotalAmount: 8500,
+            initialTransactionId: 121,
+            initialGatewayUrl:
+                'https://app.sandbox.midtrans.com/payment-links/pl-test-121',
+            openMidtransGatewayOnInit: false,
+            gatewayLauncher: (context, url) async {
+              openedUrl = url;
+              return false;
+            },
+            statusChecker: (_) async => 'pending',
+            successReceiptBuilder: (_) => const BuktiTransaksiPulsaScreen(
+              phoneNumber: '082273013438',
+              isKuota: false,
+              title: '10.000',
+              badge: 'Instan',
+              priceFormatted: 'Rp 10.000',
+              totalFormatted: 'Rp 8.500',
+              paymentMethod: 'Transfer Bank BCA',
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Tidak langsung loncat ke gateway & tidak menampilkan nomor VA dummy lokal
+      expect(openedUrl, isNull);
+      expect(find.text('Nomor Virtual Account'), findsNothing);
+      expect(find.text('Bayar dengan Midtrans'), findsOneWidget);
+      expect(find.text('Buka Simulator Midtrans (Uji Coba)'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Bayar dengan Midtrans'));
+      await tester.tap(find.text('Bayar dengan Midtrans'));
+      await tester.pumpAndSettle();
+      expect(
+        openedUrl,
+        'https://app.sandbox.midtrans.com/payment-links/pl-test-121',
+      );
+
+      await tester.ensureVisible(find.text('Buka Simulator Midtrans (Uji Coba)'));
+      await tester.tap(find.text('Buka Simulator Midtrans (Uji Coba)'));
+      await tester.pumpAndSettle();
+      expect(openedUrl, 'https://simulator.sandbox.midtrans.com/');
+    });
   });
 }

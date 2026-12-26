@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -80,11 +81,38 @@ class _SplashScreenState extends State<SplashScreen>
               height: 852,
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: Image.asset(
-                  'assets/images/figma_splash_exact.png',
-                  width: 393,
-                  height: 852,
-                  fit: BoxFit.fill,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/images/splash_bg.png',
+                      width: 393,
+                      height: 852,
+                      fit: BoxFit.fill,
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/images/logo_transparent.png',
+                          width: 62,
+                          height: 62,
+                          fit: BoxFit.contain,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'xema',
+                          style: GoogleFonts.poppins(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.0,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),

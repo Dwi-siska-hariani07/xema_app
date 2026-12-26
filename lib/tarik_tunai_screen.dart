@@ -41,10 +41,13 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   int? _transactionId;
   String _withdrawalCode = '';
   int _expiresInMinutes = 15;
+  int _remainingSeconds = 15 * 60;
+  bool _isTokenExpired = false;
   String? _requestId;
   bool _isSubmitting = false;
   bool _isCheckingStatus = false;
   Timer? _pollingTimer;
+  Timer? _countdownTimer;
 
   List<double> get _currentNominals => _selectedMethod == 'ATM BCA'
       ? const [100000, 200000, 300000, 400000, 500000, 600000]
@@ -69,6 +72,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   @override
   void dispose() {
     _pollingTimer?.cancel();
+    _countdownTimer?.cancel();
     super.dispose();
   }
 
@@ -80,8 +84,54 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     });
   }
 
+  void _startCountdownTimer({DateTime? expiresAt}) {
+    _countdownTimer?.cancel();
+    final secondsLeft = expiresAt != null
+        ? expiresAt.difference(DateTime.now()).inSeconds
+        : _expiresInMinutes * 60;
+    _remainingSeconds = secondsLeft > 0 ? secondsLeft : 0;
+    _isTokenExpired = _remainingSeconds <= 0;
+    if (_isTokenExpired) {
+      _pollingTimer?.cancel();
+      return;
+    }
+
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _currentStep != 4) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds <= 1) {
+        timer.cancel();
+        _pollingTimer?.cancel();
+        setState(() {
+          _remainingSeconds = 0;
+          _isTokenExpired = true;
+        });
+        // Sinkronkan status hangus ke backend jika online
+        if (_transactionId != null && ApiService.authToken != null) {
+          unawaited(ApiService.fetchTransactionStatus(_transactionId!));
+        }
+      } else {
+        setState(() {
+          _remainingSeconds--;
+        });
+      }
+    });
+  }
+
+  String _formatCountdown(int totalSeconds) {
+    final safe = totalSeconds < 0 ? 0 : totalSeconds;
+    final minutes = (safe ~/ 60).toString().padLeft(2, '0');
+    final seconds = (safe % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
   Future<void> _checkPendingWithdrawalStatus({bool silent = false}) async {
-    if (_transactionId == null || _isCheckingStatus || _currentStep != 4) {
+    if (_transactionId == null ||
+        _isCheckingStatus ||
+        _currentStep != 4 ||
+        _isTokenExpired) {
       return;
     }
     if (!silent) {
@@ -94,14 +144,22 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
     }
     if (status == 'success') {
       _pollingTimer?.cancel();
+      _countdownTimer?.cancel();
       setState(() {
         _currentStep = 5;
       });
     } else if (status == 'failed') {
       _pollingTimer?.cancel();
+      _countdownTimer?.cancel();
+      setState(() {
+        _remainingSeconds = 0;
+        _isTokenExpired = true;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Penarikan gagal atau saldo tidak mencukupi.'),
+          content: Text(
+            'Kode token penarikan hangus karena melewati batas waktu atau gagal. Saldo tidak terpotong.',
+          ),
           backgroundColor: Color(0xFFC62828),
         ),
       );
@@ -158,6 +216,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
   void _handleBack() {
     if (_currentStep == 4) {
       _pollingTimer?.cancel();
+      _countdownTimer?.cancel();
       Navigator.pop(context);
       return;
     }
@@ -296,6 +355,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
             setState(() {
               _selectedMethod = 'ATM BCA';
               _selectedMethodLogo = 'assets/images/logo_bca.png';
+              _generateTransactionDetails();
               _currentStep = 1;
             });
           },
@@ -311,6 +371,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
             setState(() {
               _selectedMethod = 'Indomaret';
               _selectedMethodLogo = 'assets/images/logo_indomaret.png';
+              _generateTransactionDetails();
               _currentStep = 1;
             });
           },
@@ -323,6 +384,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
             setState(() {
               _selectedMethod = 'Alfamart / Alfamidi';
               _selectedMethodLogo = 'assets/images/logo_alfamart.png';
+              _generateTransactionDetails();
               _currentStep = 1;
             });
           },
@@ -957,6 +1019,9 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
               final meta = tx['metadata'] is Map<String, dynamic>
                   ? tx['metadata'] as Map<String, dynamic>
                   : null;
+              final parsedExpiresAt = meta?['expires_at'] != null
+                  ? DateTime.tryParse(meta!['expires_at'].toString())
+                  : null;
               _requestId = null;
               setState(() {
                 _isSubmitting = false;
@@ -969,15 +1034,19 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                 _expiresInMinutes =
                     (meta?['expires_in_minutes'] as num?)?.toInt() ??
                         _expiresInMinutes;
+                _isTokenExpired = false;
                 _currentStep = 4;
               });
+              _startCountdownTimer(expiresAt: parsedExpiresAt);
               _startStatusPolling();
               return;
             }
 
             setState(() {
+              _isTokenExpired = false;
               _currentStep = 4;
             });
+            _startCountdownTimer();
           },
         ),
         if (_isSubmitting)
@@ -1014,10 +1083,14 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                   Container(
                     padding: EdgeInsets.all(18 * scale),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6E1FF),
+                      color: _isTokenExpired
+                          ? const Color(0xFFFEF2F2)
+                          : const Color(0xFFF6E1FF),
                       borderRadius: BorderRadius.circular(18 * scale),
                       border: Border.all(
-                        color: const Color(0xFFD373FC),
+                        color: _isTokenExpired
+                            ? const Color(0xFFFCA5A5)
+                            : const Color(0xFFD373FC),
                         width: 1.4,
                       ),
                     ),
@@ -1029,16 +1102,26 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             vertical: 5 * scale,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF3CD),
+                            color: _isTokenExpired
+                                ? const Color(0xFFFEE2E2)
+                                : const Color(0xFFFFF3CD),
                             borderRadius: BorderRadius.circular(20 * scale),
-                            border: Border.all(color: const Color(0xFFFFC107)),
+                            border: Border.all(
+                              color: _isTokenExpired
+                                  ? const Color(0xFFDC2626)
+                                  : const Color(0xFFFFC107),
+                            ),
                           ),
                           child: Text(
-                            'Menunggu Penarikan',
+                            _isTokenExpired
+                                ? 'Token Hangus'
+                                : 'Menunggu Penarikan',
                             style: GoogleFonts.poppins(
                               fontSize: 12 * scale,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF856404),
+                              color: _isTokenExpired
+                                  ? const Color(0xFFB91C1C)
+                                  : const Color(0xFF856404),
                             ),
                           ),
                         ),
@@ -1048,7 +1131,9 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                           style: GoogleFonts.robotoSlab(
                             fontSize: 16 * scale,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF52086B),
+                            color: _isTokenExpired
+                                ? const Color(0xFF6B7280)
+                                : const Color(0xFF52086B),
                           ),
                         ),
                         SizedBox(height: 8 * scale),
@@ -1059,9 +1144,15 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             horizontal: 16 * scale,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: _isTokenExpired
+                                ? const Color(0xFFF3F4F6)
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(12 * scale),
-                            border: Border.all(color: const Color(0xFFCA31FF)),
+                            border: Border.all(
+                              color: _isTokenExpired
+                                  ? const Color(0xFFD1D5DB)
+                                  : const Color(0xFFCA31FF),
+                            ),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -1072,39 +1163,65 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                   fontSize: 28 * scale,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 3,
-                                  color: const Color(0xFF52086B),
+                                  decoration: _isTokenExpired
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  color: _isTokenExpired
+                                      ? const Color(0xFF9CA3AF)
+                                      : const Color(0xFF52086B),
                                 ),
                               ),
                               SizedBox(width: 8 * scale),
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.copy_rounded,
-                                  color: Color(0xFFCA31FF),
+                                  color: _isTokenExpired
+                                      ? const Color(0xFF9CA3AF)
+                                      : const Color(0xFFCA31FF),
                                 ),
-                                onPressed: () {
-                                  Clipboard.setData(
-                                    ClipboardData(text: _withdrawalCode),
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Kode token disalin.'),
-                                    ),
-                                  );
-                                },
+                                onPressed: _isTokenExpired
+                                    ? null
+                                    : () {
+                                        Clipboard.setData(
+                                          ClipboardData(text: _withdrawalCode),
+                                        );
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content:
+                                                Text('Kode token disalin.'),
+                                          ),
+                                        );
+                                      },
                               ),
                             ],
                           ),
                         ),
                         SizedBox(height: 10 * scale),
                         Text(
-                          'Berlaku $_expiresInMinutes menit • Total Rp ${WalletService.formatRupiah(totalPayment)}',
+                          _isTokenExpired
+                              ? 'Batas waktu $_expiresInMinutes menit berakhir • Kode otomatis hangus'
+                              : 'Batas waktu ${_formatCountdown(_remainingSeconds)} ($_expiresInMinutes menit) • Total Rp ${WalletService.formatRupiah(totalPayment)}',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.poppins(
                             fontSize: 12.5 * scale,
                             fontWeight: FontWeight.w600,
-                            color: Colors.black87,
+                            color: _isTokenExpired
+                                ? const Color(0xFFB91C1C)
+                                : Colors.black87,
                           ),
                         ),
+                        if (!_isTokenExpired) ...[
+                          SizedBox(height: 4 * scale),
+                          Text(
+                            'Jika tidak ditarik sebelum waktu habis, kode token otomatis hangus.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11 * scale,
+                              color: const Color(0xFF6B7280),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1112,18 +1229,26 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                   Container(
                     padding: EdgeInsets.all(14 * scale),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFAF5FD),
+                      color: _isTokenExpired
+                          ? const Color(0xFFFEF2F2)
+                          : const Color(0xFFFAF5FD),
                       borderRadius: BorderRadius.circular(12 * scale),
-                      border: Border.all(color: const Color(0xFFE6CCF2)),
+                      border: Border.all(
+                        color: _isTokenExpired
+                            ? const Color(0xFFFECACA)
+                            : const Color(0xFFE6CCF2),
+                      ),
                     ),
                     child: Text(
-                      isAtm
-                          ? '1. Pilih menu Transaksi Tanpa Kartu di ATM BCA.\n'
-                            '2. Masukkan nomor HP Xema & kode token di atas.\n'
-                            '3. Bukti transaksi akan muncul otomatis setelah penarikan dikonfirmasi.'
-                          : '1. Datang ke kasir $_selectedMethod dan sampaikan ingin Tarik Tunai Xema.\n'
-                            '2. Sebutkan kode token di atas beserta nomor HP terdaftar.\n'
-                            '3. Bukti transaksi akan muncul otomatis setelah kasir mengonfirmasi.',
+                      _isTokenExpired
+                          ? 'Kode token penarikan sudah hangus karena tidak digunakan sebelum batas waktu $_expiresInMinutes menit berakhir. Saldo Xema Wallet kamu tidak terpotong.'
+                          : isAtm
+                              ? '1. Pilih menu Transaksi Tanpa Kartu di ATM BCA.\n'
+                                '2. Masukkan nomor HP Xema & kode token di atas.\n'
+                                '3. Bukti transaksi akan muncul otomatis setelah penarikan dikonfirmasi.'
+                              : '1. Datang ke kasir $_selectedMethod dan sampaikan ingin Tarik Tunai Xema.\n'
+                                '2. Sebutkan kode token di atas beserta nomor HP terdaftar.\n'
+                                '3. Bukti transaksi akan muncul otomatis setelah kasir mengonfirmasi.',
                       style: GoogleFonts.poppins(
                         fontSize: 12.5 * scale,
                         height: 1.5,
@@ -1132,35 +1257,67 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                     ),
                   ),
                   SizedBox(height: 16 * scale),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 14 * scale,
-                        height: 14 * scale,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFFCA31FF),
-                        ),
-                      ),
-                      SizedBox(width: 8 * scale),
-                      Flexible(
-                        child: Text(
-                          isAtm
-                              ? 'Menunggu penarikan di ATM BCA...'
-                              : 'Menunggu penarikan di kasir $_selectedMethod...',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12 * scale,
-                            color: const Color(0xFF666666),
+                  if (!_isTokenExpired)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 14 * scale,
+                          height: 14 * scale,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFFCA31FF),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        SizedBox(width: 8 * scale),
+                        Flexible(
+                          child: Text(
+                            isAtm
+                                ? 'Menunggu penarikan di ATM BCA...'
+                                : 'Menunggu penarikan di kasir $_selectedMethod...',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12 * scale,
+                              color: const Color(0xFF666666),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   SizedBox(height: 22 * scale),
+                  if (_isTokenExpired) ...[
+                    OutlinedButton(
+                      onPressed: () {
+                        _pollingTimer?.cancel();
+                        _countdownTimer?.cancel();
+                        setState(() {
+                          _transactionId = null;
+                          _requestId = null;
+                          _isTokenExpired = false;
+                          _generateTransactionDetails();
+                          _currentStep = 1;
+                        });
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFCA31FF),
+                        side: const BorderSide(color: Color(0xFFCA31FF)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14 * scale),
+                        ),
+                        padding: EdgeInsets.symmetric(vertical: 14 * scale),
+                      ),
+                      child: Text(
+                        'Buat Kode Baru',
+                        style: GoogleFonts.poppins(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 10 * scale),
+                  ],
                   ElevatedButton(
                     onPressed: () {
                       _pollingTimer?.cancel();
+                      _countdownTimer?.cancel();
                       Navigator.pushAndRemoveUntil(
                         context,
                         MaterialPageRoute(builder: (_) => const BerandaScreen()),

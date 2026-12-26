@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\Wallet;
 use App\Services\FcmService;
+use App\Services\MidtransGatewayService;
 use App\Services\TransactionEmailService;
 use App\Services\TransactionPin;
 use Illuminate\Http\Client\ConnectionException;
@@ -19,12 +20,19 @@ use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, FcmService $fcmService): JsonResponse
     {
         $transactions = Transaction::where('user_id', $request->user()->id)
             ->latest()
             ->limit(50)
-            ->get();
+            ->get()
+            ->map(function (Transaction $tx) use ($fcmService) {
+                if ($tx->status === 'pending' && $tx->type === 'tarik_tunai') {
+                    return self::expireCashWithdrawalIfNeeded($tx, $fcmService);
+                }
+
+                return $tx;
+            });
 
         return response()->json([
             'status' => 'success',
@@ -111,16 +119,17 @@ class TransactionController extends Controller
                     $metadata['gateway'] = 'midtrans_core_sandbox';
                 }
             }
-            $gatewayUrl = $this->createMidtransSnapUrl(
+            $gatewaySession = app(MidtransGatewayService::class)->createCheckoutLink(
                 $referenceNo,
                 $totalAmount,
                 $user->email,
                 $validated['title'],
-                strict: $useSnapOnly,
                 phone: $user->phone,
+                strict: $useSnapOnly
             );
-            if ($useSnapOnly) {
-                $metadata['gateway'] = 'midtrans_snap_sandbox';
+            $gatewayUrl = $gatewaySession['url'];
+            if ($useSnapOnly || $gatewaySession['mode'] === 'midtrans_payment_link') {
+                $metadata['gateway'] = $gatewaySession['mode'];
             }
         }
 
@@ -211,8 +220,12 @@ class TransactionController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Akses ditolak.'], 403);
         }
 
-        if ($transaction->status === 'pending' && $transaction->type !== 'tarik_tunai') {
-            self::syncPendingFromMidtrans($transaction, $fcmService);
+        if ($transaction->status === 'pending') {
+            if ($transaction->type === 'tarik_tunai') {
+                self::expireCashWithdrawalIfNeeded($transaction, $fcmService);
+            } else {
+                self::syncPendingFromMidtrans($transaction, $fcmService);
+            }
         }
 
         return response()->json([
@@ -234,9 +247,13 @@ class TransactionController extends Controller
 
         $settled = self::settlePending($transaction, $fcmService, $emailService);
         if ($settled->status === 'failed') {
+            $isExpired = filter_var($settled->metadata['expired'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
             return response()->json([
                 'status' => 'error',
-                'message' => 'Saldo Xema Wallet tidak mencukupi untuk menyelesaikan penarikan.',
+                'message' => $isExpired
+                    ? 'Kode token penarikan sudah hangus karena melewati batas waktu.'
+                    : 'Saldo Xema Wallet tidak mencukupi untuk menyelesaikan penarikan.',
                 'transaction' => $settled,
             ], 422);
         }
@@ -248,8 +265,70 @@ class TransactionController extends Controller
         ]);
     }
 
+    public static function expireCashWithdrawalIfNeeded(Transaction $transaction, ?FcmService $fcmService = null): Transaction
+    {
+        if ($transaction->type !== 'tarik_tunai' || $transaction->status !== 'pending') {
+            return $transaction;
+        }
+
+        $expiresAtRaw = $transaction->metadata['expires_at'] ?? null;
+        if (! is_string($expiresAtRaw) || trim($expiresAtRaw) === '') {
+            return $transaction;
+        }
+
+        try {
+            $expiresAt = \Illuminate\Support\Carbon::parse($expiresAtRaw);
+        } catch (\Throwable) {
+            return $transaction;
+        }
+
+        if (now()->lt($expiresAt)) {
+            return $transaction;
+        }
+
+        $expiredNow = false;
+        DB::transaction(function () use ($transaction, &$expiredNow) {
+            $locked = Transaction::where('id', $transaction->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending' || $locked->type !== 'tarik_tunai') {
+                return;
+            }
+
+            $meta = is_array($locked->metadata) ? $locked->metadata : [];
+            $meta['expired'] = true;
+            $meta['expired_at'] = now()->toIso8601String();
+            $meta['failure_reason'] = 'Kode token penarikan hangus karena melewati batas waktu.';
+
+            $locked->update([
+                'status' => 'failed',
+                'metadata' => $meta,
+            ]);
+            $expiredNow = true;
+        });
+
+        $fresh = $transaction->fresh();
+        if ($expiredNow && $fresh && $fresh->user) {
+            $code = (string) ($fresh->target_number ?? ($fresh->metadata['withdrawal_code'] ?? ''));
+            $minutes = (int) ($fresh->metadata['expires_in_minutes'] ?? 15);
+            ($fcmService ?? app(FcmService::class))->sendToUser(
+                $fresh->user,
+                'Token Tarik Tunai Hangus',
+                "Kode token {$code} di {$fresh->provider} hangus karena melewati batas waktu {$minutes} menit. Saldo Xema Wallet tidak terpotong.",
+                'transaction'
+            );
+        }
+
+        return $fresh ?? $transaction;
+    }
+
     public static function settlePending(Transaction $transaction, FcmService $fcmService, ?TransactionEmailService $emailService = null): Transaction
     {
+        if ($transaction->type === 'tarik_tunai' && $transaction->status === 'pending') {
+            $checked = self::expireCashWithdrawalIfNeeded($transaction, $fcmService);
+            if ($checked->status !== 'pending') {
+                return $checked;
+            }
+        }
+
         $settledNow = false;
         DB::transaction(function () use ($transaction, &$settledNow) {
             $locked = Transaction::where('id', $transaction->id)->lockForUpdate()->first();
@@ -564,7 +643,14 @@ class TransactionController extends Controller
     {
         $user = $request->user();
         $reference = 'XM-TOPUP-'.Str::upper(Str::random(24));
-        $url = $this->createMidtransSnapUrl($reference, $amount, $user->email, 'Isi Saldo Xema', strict: true);
+        $session = app(MidtransGatewayService::class)->createCheckoutLink(
+            $reference,
+            $amount,
+            $user->email,
+            'Isi Saldo Xema',
+            phone: $user->phone,
+            strict: true
+        );
         $transaction = Transaction::create([
             'user_id' => $user->id,
             'reference_no' => $reference,
@@ -575,7 +661,8 @@ class TransactionController extends Controller
             'admin_fee' => 0,
             'total_amount' => $amount,
             'status' => 'pending',
-            'payment_gateway_url' => $url,
+            'payment_gateway_url' => $session['url'],
+            'metadata' => ['gateway' => $session['mode']],
         ]);
 
         return response()->json(['status' => 'success', 'transaction' => $transaction], 201);
@@ -611,9 +698,12 @@ class TransactionController extends Controller
             $failed = false;
 
             if ($result->status() === 403) {
-                $snapStatus = self::resolveSnapStatusFromGatewayUrl($key, $transaction->payment_gateway_url);
-                $paid = in_array($snapStatus, ['settlement', 'capture'], true);
-                $failed = in_array($snapStatus, ['expire', 'cancel', 'deny', 'failure'], true);
+                $fallbackStatus = app(MidtransGatewayService::class)->checkOrderStatus(
+                    $transaction->reference_no,
+                    $transaction->payment_gateway_url
+                );
+                $paid = in_array($fallbackStatus, ['settlement', 'capture'], true);
+                $failed = in_array($fallbackStatus, ['expire', 'cancel', 'deny', 'failure'], true);
             } else {
                 abort_unless($result->successful() || $notStarted, 503, 'Status pembayaran belum bisa diperiksa di Midtrans.');
                 $status = $remote['transaction_status'] ?? null;
@@ -630,6 +720,13 @@ class TransactionController extends Controller
                     $paid = in_array($status, ['settlement', 'capture'], true)
                         && (string) ($remote['status_code'] ?? '') === '200' && $fraud === 'accept';
                     $failed = in_array($status, ['expire', 'cancel', 'deny', 'failure'], true);
+                } elseif ($notStarted && is_string($transaction->payment_gateway_url) && str_contains($transaction->payment_gateway_url, 'payment-links')) {
+                    $plStatus = app(MidtransGatewayService::class)->checkOrderStatus(
+                        $transaction->reference_no,
+                        $transaction->payment_gateway_url
+                    );
+                    $paid = in_array($plStatus, ['settlement', 'capture'], true);
+                    $failed = in_array($plStatus, ['expire', 'cancel', 'deny', 'failure'], true);
                 }
             }
 
@@ -745,77 +842,12 @@ class TransactionController extends Controller
 
     public static function checkMidtransRemoteStatus(string $orderId, ?string $gatewayUrl = null): ?string
     {
-        $serverKey = env('MIDTRANS_SERVER_KEY');
-        if (empty($serverKey)) {
-            return null;
-        }
-
-        try {
-            $response = Http::withBasicAuth($serverKey, '')
-                ->acceptJson()
-                ->timeout(7)
-                ->get('https://api.sandbox.midtrans.com/v2/'.rawurlencode($orderId).'/status');
-
-            if ($response->successful()) {
-                $txStatus = $response->json('transaction_status');
-                if (! is_string($txStatus)) {
-                    return null;
-                }
-                $normalized = strtolower($txStatus);
-                if ($normalized === 'capture') {
-                    $fraudStatus = strtolower((string) ($response->json('fraud_status') ?? 'accept'));
-                    if ($fraudStatus !== 'accept') {
-                        return 'pending';
-                    }
-                }
-
-                return $normalized;
-            }
-
-            if ($response->status() === 403) {
-                return self::resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
-            }
-        } catch (\Throwable) {
-            return null;
-        }
-
-        return null;
+        return app(MidtransGatewayService::class)->checkOrderStatus($orderId, $gatewayUrl);
     }
 
-    /**
-     * Memeriksa status sesi Snap langsung menggunakan redirect token saat endpoint /v2 mengembalikan 403.
-     */
     public static function resolveSnapStatusFromGatewayUrl(string $serverKey, ?string $gatewayUrl): ?string
     {
-        if (! is_string($gatewayUrl)
-            || preg_match('/\/snap\/v\d+\/redirection\/([A-Za-z0-9\-]+)/', $gatewayUrl, $matches) !== 1
-        ) {
-            return null;
-        }
-
-        try {
-            $snapResp = Http::withBasicAuth($serverKey, '')
-                ->acceptJson()
-                ->timeout(7)
-                ->get('https://app.sandbox.midtrans.com/snap/v1/transactions/'.rawurlencode($matches[1]));
-
-            if ($snapResp->status() === 409) {
-                $messages = strtolower(implode(' ', (array) $snapResp->json('error_messages', [])));
-                if (str_contains($messages, 'succeed') || str_contains($messages, 'settled')) {
-                    return 'settlement';
-                }
-                if (str_contains($messages, 'expired')) {
-                    return 'expire';
-                }
-                if (str_contains($messages, 'cancel') || str_contains($messages, 'deny')) {
-                    return 'cancel';
-                }
-            }
-        } catch (\Throwable) {
-            return null;
-        }
-
-        return null;
+        return app(MidtransGatewayService::class)->resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
     }
 
     private function createMidtransSnapUrl(
@@ -826,48 +858,13 @@ class TransactionController extends Controller
         bool $strict = false,
         ?string $phone = null
     ): string {
-        $serverKey = env('MIDTRANS_SERVER_KEY');
-        if (! empty($serverKey)) {
-            try {
-                $customerDetails = [
-                    'email' => $email ?: 'pelanggan@xema.id',
-                ];
-                if (! empty($phone)) {
-                    $customerDetails['phone'] = $phone;
-                }
-
-                $response = Http::withBasicAuth($serverKey, '')
-                    ->acceptJson()
-                    ->timeout(10)
-                    ->post('https://app.sandbox.midtrans.com/snap/v1/transactions', [
-                        'transaction_details' => [
-                            'order_id' => $orderId,
-                            'gross_amount' => $grossAmount,
-                        ],
-                        'customer_details' => $customerDetails,
-                        'item_details' => [
-                            [
-                                'id' => $orderId,
-                                'price' => $grossAmount,
-                                'quantity' => 1,
-                                'name' => Str::limit($itemName, 45),
-                            ],
-                        ],
-                        'callbacks' => [
-                            'finish' => 'https://xema.local/payment/finish',
-                        ],
-                    ]);
-
-                if ($response->successful() && $response->json('redirect_url')) {
-                    return (string) $response->json('redirect_url');
-                }
-            } catch (\Throwable) {
-                // Jatuh ke URL simulasi sandbox jika offline / key sandbox belum valid
-            }
-        }
-
-        abort_if($strict, 502, 'Checkout Midtrans Sandbox belum bisa dibuat.');
-
-        return "https://app.sandbox.midtrans.com/snap/v2/vtweb/{$orderId}";
+        return app(MidtransGatewayService::class)->createCheckoutLink(
+            $orderId,
+            $grossAmount,
+            $email,
+            $itemName,
+            phone: $phone,
+            strict: $strict
+        )['url'];
     }
 }

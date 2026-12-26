@@ -300,4 +300,61 @@ class PulsaMidtransCheckoutTest extends TestCase
             )
             ->assertJsonPath('transaction.metadata.gateway', 'midtrans_snap_sandbox');
     }
+
+    public function test_checkout_prefers_midtrans_payment_link_api_and_checks_payment_link_status(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v1/payment-links' => Http::response([
+                'order_id' => 'PL-ORDER-123',
+                'payment_url' => 'https://app.sandbox.midtrans.com/payment-links/1234567890',
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+                'status_code' => '404',
+                'status_message' => "Transaction doesn't exist.",
+            ], 200),
+            'https://api.sandbox.midtrans.com/v1/payment-links/*' => Http::response([
+                'order_id' => 'XM-PULSA-PL',
+                'last_payment' => [
+                    'transaction_status' => 'settlement',
+                    'fraud_status' => 'accept',
+                ],
+            ], 200),
+        ]);
+
+        $user = $this->makeUser();
+
+        $checkout = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'pulsa',
+                'title' => '10.000 (Transfer Bank BCA)',
+                'target_number' => '082273013438',
+                'provider' => 'Telkomsel',
+                'payment_method' => 'Transfer Bank BCA',
+                'amount' => 10000,
+                'admin_fee' => 1500,
+                'metadata' => [
+                    'channel' => 'bca',
+                    'await_payment' => true,
+                    'payment_flow' => 'midtrans_snap',
+                ],
+            ]);
+
+        $checkout->assertStatus(201)
+            ->assertJsonPath(
+                'transaction.payment_gateway_url',
+                'https://app.sandbox.midtrans.com/payment-links/1234567890'
+            )
+            ->assertJsonPath('transaction.metadata.gateway', 'midtrans_payment_link');
+
+        $txId = (int) $checkout->json('transaction.id');
+
+        $this->actingAs($user, 'sanctum')
+            ->getJson("/api/transactions/{$txId}/status")
+            ->assertStatus(200)
+            ->assertJsonPath('transaction.status', 'success')
+            ->assertJsonPath('wallet.xema_points', 1000);
+    }
 }

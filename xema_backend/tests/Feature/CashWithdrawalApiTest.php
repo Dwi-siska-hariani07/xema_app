@@ -182,4 +182,43 @@ class CashWithdrawalApiTest extends TestCase
             ->assertJsonPath('transaction.admin_fee', 4000)
             ->assertJsonPath('transaction.total_amount', 204000);
     }
+
+    public function test_expired_cash_withdrawal_token_automatically_fails_without_deducting_wallet(): void
+    {
+        $user = $this->createAuthenticatedUser(500000);
+
+        $tx = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-TT-EXP01',
+            'type' => 'tarik_tunai',
+            'title' => 'Tarik Tunai ATM BCA',
+            'target_number' => '654321',
+            'provider' => 'ATM BCA',
+            'payment_method' => 'Saldo Xema Wallet',
+            'amount' => 200000,
+            'admin_fee' => 0,
+            'total_amount' => 200000,
+            'status' => 'pending',
+            'metadata' => [
+                'withdrawal_code' => '654321',
+                'channel_type' => 'atm',
+                'expires_at' => now()->subMinute()->toIso8601String(),
+                'expires_in_minutes' => 15,
+            ],
+        ]);
+
+        $statusResponse = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/transactions/{$tx->id}/status");
+
+        $statusResponse->assertStatus(200)
+            ->assertJsonPath('transaction.status', 'failed')
+            ->assertJsonPath('transaction.metadata.expired', true)
+            ->assertJsonPath('wallet.balance', 500000);
+
+        $confirmExpired = $this->actingAs($user, 'sanctum')
+            ->postJson("/api/transactions/{$tx->id}/confirm-withdrawal");
+
+        $confirmExpired->assertStatus(422)
+            ->assertJsonPath('transaction.status', 'failed');
+    }
 }

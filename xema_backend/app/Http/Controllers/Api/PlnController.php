@@ -8,6 +8,7 @@ use App\Models\PlnTransaction;
 use App\Models\Transaction;
 use App\Models\Wallet;
 use App\Services\FcmService;
+use App\Services\MidtransGatewayService;
 use App\Services\TransactionEmailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -607,82 +608,22 @@ class PlnController extends Controller
         string $email,
         string $itemName
     ): array {
-        $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
-        if ($serverKey !== '') {
-            try {
-                $response = Http::withBasicAuth($serverKey, '')
-                    ->acceptJson()
-                    ->timeout(10)
-                    ->post('https://app.sandbox.midtrans.com/snap/v1/transactions', [
-                        'transaction_details' => [
-                            'order_id' => $orderId,
-                            'gross_amount' => $grossAmount,
-                        ],
-                        'customer_details' => [
-                            'email' => $email,
-                        ],
-                        'item_details' => [[
-                            'id' => $orderId,
-                            'price' => $grossAmount,
-                            'quantity' => 1,
-                            'name' => Str::limit($itemName, 45),
-                        ]],
-                        'callbacks' => [
-                            'finish' => 'https://xema.local/pln/finish',
-                        ],
-                    ]);
+        $session = app(MidtransGatewayService::class)->createCheckoutLink(
+            $orderId,
+            $grossAmount,
+            $email,
+            $itemName,
+            finishUrl: 'https://xema.local/pln/finish'
+        );
 
-                if ($response->successful() && $response->json('token')) {
-                    return [
-                        'token' => (string) $response->json('token'),
-                        'redirect_url' => (string) ($response->json('redirect_url')
-                            ?? "https://app.sandbox.midtrans.com/snap/v2/vtweb/{$response->json('token')}"),
-                    ];
-                }
-            } catch (\Throwable) {
-                // Jatuh ke token sandbox simulasi jika jaringan/sandbox tidak terjangkau
-            }
-        }
-
-        $fallbackToken = 'snap-sandbox-' . Str::lower(Str::random(16));
         return [
-            'token' => $fallbackToken,
-            'redirect_url' => "https://app.sandbox.midtrans.com/snap/v2/vtweb/{$fallbackToken}",
+            'token' => $session['token'] ?? $orderId,
+            'redirect_url' => $session['url'],
         ];
     }
 
     private function fetchMidtransOrderStatus(string $orderId, ?string $gatewayUrl = null): ?string
     {
-        $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
-        if ($serverKey === '') {
-            return null;
-        }
-
-        try {
-            $response = Http::withBasicAuth($serverKey, '')
-                ->acceptJson()
-                ->timeout(7)
-                ->get('https://api.sandbox.midtrans.com/v2/'.rawurlencode($orderId).'/status');
-
-            if ($response->successful() && is_string($response->json('transaction_status'))) {
-                $normalized = strtolower((string) $response->json('transaction_status'));
-                if ($normalized === 'capture') {
-                    $fraudStatus = strtolower((string) ($response->json('fraud_status') ?? 'accept'));
-                    if ($fraudStatus !== 'accept') {
-                        return 'pending';
-                    }
-                }
-
-                return $normalized;
-            }
-
-            if ($response->status() === 403) {
-                return TransactionController::resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
-            }
-        } catch (\Throwable) {
-            return null;
-        }
-
-        return null;
+        return app(MidtransGatewayService::class)->checkOrderStatus($orderId, $gatewayUrl);
     }
 }
