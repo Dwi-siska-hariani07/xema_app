@@ -107,7 +107,7 @@ class TransactionController extends Controller
         $awaitPayment = filter_var($metadata['await_payment'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $isWalletPayment = stripos($validated['payment_method'], 'Saldo Xema') !== false;
         $paymentFlow = strtolower((string) ($metadata['payment_flow'] ?? ''));
-        $useSnapOnly = $paymentFlow === 'midtrans_snap';
+        $useSnapOnly = in_array($paymentFlow, ['midtrans_snap', 'midtrans_payment_link'], true);
 
         $gatewayUrl = null;
         if ($validated['type'] === 'topup' || ! $isWalletPayment) {
@@ -642,27 +642,37 @@ class TransactionController extends Controller
     private function startMidtransTopup(Request $request, int $amount): JsonResponse
     {
         $user = $request->user();
+        $provider = trim((string) $request->input('provider', ''));
+        $rawChannel = strtolower(trim((string) $request->input('metadata.channel', '')));
+        $channel = $rawChannel !== '' ? $rawChannel : null;
+        $linkTitle = $provider !== '' ? 'Isi Saldo '.$provider : 'Isi Saldo Xema';
+
         $reference = 'XM-TOPUP-'.Str::upper(Str::random(24));
         $session = app(MidtransGatewayService::class)->createCheckoutLink(
             $reference,
             $amount,
             $user->email,
-            'Isi Saldo Xema',
+            $linkTitle,
             phone: $user->phone,
-            strict: true
+            strict: true,
+            channel: $channel
         );
         $transaction = Transaction::create([
             'user_id' => $user->id,
             'reference_no' => $reference,
             'type' => 'topup',
-            'title' => 'Isi Saldo Midtrans',
+            'title' => $provider !== '' ? 'Isi Saldo '.$provider : 'Isi Saldo Midtrans',
+            'provider' => $provider !== '' ? $provider : null,
             'payment_method' => 'Midtrans Sandbox Gateway',
             'amount' => $amount,
             'admin_fee' => 0,
             'total_amount' => $amount,
             'status' => 'pending',
             'payment_gateway_url' => $session['url'],
-            'metadata' => ['gateway' => $session['mode']],
+            'metadata' => [
+                'gateway' => $session['mode'],
+                'channel' => $channel,
+            ],
         ]);
 
         return response()->json(['status' => 'success', 'transaction' => $transaction], 201);

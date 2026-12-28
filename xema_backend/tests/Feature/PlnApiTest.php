@@ -317,4 +317,49 @@ class PlnApiTest extends TestCase
             ->assertJsonPath('transaction.status', 'SUCCESS');
         $this->assertMatchesRegularExpression('/^\d{4} \d{4} \d{4} \d{4} \d{4}$/', (string) $response->json('transaction.token_stroom'));
     }
+
+    public function test_pln_checkout_creates_payment_link_and_settles_on_payment_link_status(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 16, 14, 0, 0, 'Asia/Jakarta'));
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        PlnCustomer::seedDefaultsIfEmpty();
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v1/payment-links' => Http::response([
+                'order_id' => 'XEMA-PLN-LINK-1',
+                'payment_url' => 'https://app.sandbox.midtrans.com/payment-links/pln-link-abc',
+            ], 200),
+            'https://api.sandbox.midtrans.com/v1/payment-links/*' => Http::response([
+                'gross_amount' => 51500,
+                'last_snap_transaction_status' => 'settlement',
+                'purchases' => [
+                    ['payment_status' => 'SETTLEMENT'],
+                ],
+            ], 200),
+        ]);
+
+        $checkout = $this->postJson('/api/pln/checkout', [
+            'idpel' => '45994543223',
+            'tipe_layanan' => 'PRABAYAR',
+            'nominal' => 50000,
+            'payment_method' => 'Transfer Bank BNI',
+            'channel' => 'bni',
+        ]);
+
+        $checkout->assertStatus(201)
+            ->assertJsonPath('transaction.status', 'PENDING')
+            ->assertJsonPath(
+                'transaction.midtrans_redirect_url',
+                'https://app.sandbox.midtrans.com/payment-links/pln-link-abc'
+            );
+
+        $orderId = $checkout->json('transaction.order_id');
+        $status = $this->getJson("/api/pln/transactions/{$orderId}/status");
+
+        $status->assertStatus(200)
+            ->assertJsonPath('transaction.status', 'SUCCESS');
+        $this->assertMatchesRegularExpression('/^\d{4} \d{4} \d{4} \d{4} \d{4}$/', (string) $status->json('transaction.token_stroom'));
+    }
 }

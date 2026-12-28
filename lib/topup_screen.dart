@@ -258,20 +258,45 @@ class _TopUpScreenState extends State<TopUpScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _showMidtransTopUpDialog() {
+  String? _channelForBank(String? bankName) {
+    switch (bankName) {
+      case 'Bank BCA':
+        return 'bca';
+      case 'Bank Mandiri':
+        return 'mandiri';
+      case 'Bank BRI':
+        return 'bri';
+      case 'Bank BNI':
+        return 'bni';
+      case 'Bank Syariah Indonesia (BSI)':
+        return 'bsi';
+      case 'Bank Permata':
+        return 'permata';
+      case 'Bank CIMB Niaga':
+        return 'cimb';
+      default:
+        return null;
+    }
+  }
+
+  void _showMidtransTopUpDialog({String? selectedBankName, String? channel}) {
     int selectedAmount = 100000;
     final options = [50000, 100000, 250000, 500000];
+    final customController = TextEditingController();
+    String? nominalError;
     bool isSubmitting = false;
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 28 + bottomInset),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -284,22 +309,77 @@ class _TopUpScreenState extends State<TopUpScreen> {
                     color: const Color(0xFF1C0823),
                   ),
                 ),
+                if (selectedBankName != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF7E9FF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFFCA31FF).withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      'Kanal: $selectedBankName (Midtrans Payment Link)',
+                      style: GoogleFonts.robotoSlab(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF5A0B78),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
                   children: options.map((val) {
-                    final active = selectedAmount == val;
+                    final active =
+                        customController.text.isEmpty && selectedAmount == val;
                     return ChoiceChip(
                       label: Text('Rp ${WalletService.formatRupiah(val)}'),
                       selected: active,
                       selectedColor: const Color(0xFFE498FF),
-                      onSelected: (_) =>
-                          setSheetState(() => selectedAmount = val),
+                      onSelected: (_) => setSheetState(() {
+                        selectedAmount = val;
+                        customController.clear();
+                        nominalError = null;
+                      }),
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: customController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: 'Atau isi nominal lain (min. Rp 10.000)',
+                    prefixText: 'Rp ',
+                    errorText: nominalError,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                  onChanged: (value) {
+                    final parsed = int.tryParse(value.trim());
+                    setSheetState(() {
+                      if (parsed != null && parsed > 0) {
+                        selectedAmount = parsed;
+                      }
+                      nominalError = null;
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
                 TextButton(
                   onPressed: isSubmitting ? null : () {
                     Navigator.pop(ctx);
@@ -311,14 +391,45 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   onPressed: isSubmitting
                       ? null
                       : () async {
+                          final customRaw = customController.text.trim();
+                          final finalAmount = customRaw.isNotEmpty
+                              ? (int.tryParse(customRaw) ?? 0)
+                              : selectedAmount;
+                          if (finalAmount < 10000) {
+                            setSheetState(() {
+                              nominalError = 'Minimal isi saldo Rp 10.000';
+                            });
+                            return;
+                          }
+                          if (ApiService.authToken == null) {
+                            Navigator.pop(ctx);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Silakan login terlebih dahulu untuk isi saldo via Midtrans.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           setSheetState(() => isSubmitting = true);
+                          final metadata = <String, dynamic>{
+                            'payment_flow': 'midtrans_payment_link',
+                          };
+                          if (channel != null && channel.isNotEmpty) {
+                            metadata['channel'] = channel;
+                          }
                           final res = await ApiService.submitTransaction(
                             type: 'topup',
-                            title:
-                                'Top Up Midtrans Rp ${WalletService.formatRupiah(selectedAmount)}',
+                            provider: selectedBankName,
+                            title: selectedBankName != null
+                                ? 'Top Up $selectedBankName Rp ${WalletService.formatRupiah(finalAmount)}'
+                                : 'Top Up Midtrans Rp ${WalletService.formatRupiah(finalAmount)}',
                             paymentMethod: 'Midtrans Sandbox Gateway',
-                            amount: selectedAmount,
+                            amount: finalAmount,
                             adminFee: 0,
+                            metadata: metadata,
                           );
                           if (!ctx.mounted) return;
                           Navigator.pop(ctx);
@@ -338,7 +449,9 @@ class _TopUpScreenState extends State<TopUpScreen> {
                             MaterialPageRoute(
                               builder: (_) => MidtransWebViewScreen(
                                 paymentUrl: url,
-                                title: 'Top Up Midtrans Sandbox',
+                                title: selectedBankName != null
+                                    ? 'Isi Saldo $selectedBankName'
+                                    : 'Top Up Midtrans Sandbox',
                                 confirmLabel: 'Kembali dan cek pembayaran',
                               ),
                             ),
@@ -368,7 +481,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
           );
         },
       ),
-    );
+    ).whenComplete(customController.dispose);
   }
 
   // =========================================================================
@@ -494,17 +607,26 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(29),
                     onTap: () {
-                      setState(() {
-                        if (_selectedMethodName == 'Indomaret') {
+                      if (_selectedMethodName == 'Indomaret') {
+                        setState(() {
                           _currentStep = TopUpStep.indomaretNominal;
                           _showKeypad = false;
                           _indomaretAmount = 0;
-                        } else if (_isRetail) {
+                        });
+                      } else if (_isRetail) {
+                        setState(() {
                           _currentStep = TopUpStep.detailRetail;
-                        } else {
+                        });
+                      } else if (ApiService.authToken != null) {
+                        _showMidtransTopUpDialog(
+                          selectedBankName: _selectedMethodName,
+                          channel: _channelForBank(_selectedMethodName),
+                        );
+                      } else {
+                        setState(() {
                           _currentStep = TopUpStep.detailVa;
-                        }
-                      });
+                        });
+                      }
                     },
                     child: Center(
                       child: Text(
@@ -854,6 +976,32 @@ class _TopUpScreenState extends State<TopUpScreen> {
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFFFF2F68),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showMidtransTopUpDialog(
+                            selectedBankName: _selectedMethodName,
+                            channel: _channelForBank(_selectedMethodName),
+                          ),
+                          icon: const Icon(Icons.payment_rounded, size: 18),
+                          label: Text(
+                            'Bayar via Midtrans Payment Link',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFCA31FF),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
                         ),
                       ),
                     ],

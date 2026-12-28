@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\FirebaseAuthAdminService;
 use App\Services\TransactionPin;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -83,6 +84,18 @@ class AuthController extends Controller
                 'name', 'phone', 'auth_provider', 'fcm_token', 'birth_date',
                 'address', 'latitude', 'longitude',
             ])->filter(fn ($value) => $value !== null)->all();
+
+            if (! empty($profile['phone'])) {
+                $normalizedPhone = $this->normalizePhone((string) $profile['phone']);
+                if ($normalizedPhone !== '') {
+                    $profile['phone'] = $normalizedPhone;
+                    abort_if(
+                        $this->findUserByNormalizedPhone($normalizedPhone, $user->id) !== null,
+                        422,
+                        'Nomor HP Anda sudah terdaftar pada akun lain. Silakan masuk di halaman Login.'
+                    );
+                }
+            }
 
             $user->fill($profile);
             $user->firebase_uid = $uid;
@@ -224,13 +237,31 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'email' => ['required', 'email'],
+            'phone' => ['nullable', 'string', 'max:20'],
         ]);
 
         $email = strtolower(trim($validated['email']));
-        if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+        $emailRegistered = User::whereRaw('LOWER(email) = ?', [$email])->exists();
+
+        $normalizedPhone = $this->normalizePhone((string) ($validated['phone'] ?? ''));
+        $phoneRegistered = strlen($normalizedPhone) >= 8
+            && $this->findUserByNormalizedPhone($normalizedPhone) !== null;
+
+        if ($emailRegistered || $phoneRegistered) {
+            if ($emailRegistered && $phoneRegistered) {
+                $message = 'Email dan nomor HP Anda sudah terdaftar. Tidak bisa mendaftar 2 kali, silakan masuk di halaman Login.';
+            } elseif ($emailRegistered) {
+                $message = 'Email Anda sudah terdaftar. Tidak bisa mendaftar 2 kali, silakan masuk di halaman Login.';
+            } else {
+                $message = 'Nomor HP Anda sudah terdaftar. Tidak bisa mendaftar 2 kali, silakan masuk di halaman Login.';
+            }
+
             return response()->json([
                 'status' => 'error',
-                'message' => 'Email sudah terdaftar. Silakan masuk (Login).',
+                'already_registered' => true,
+                'email_registered' => $emailRegistered,
+                'phone_registered' => $phoneRegistered,
+                'message' => $message,
             ], 422);
         }
 
@@ -293,10 +324,7 @@ class AuthController extends Controller
                 ], 422);
             }
 
-            $user = User::whereNotNull('phone')
-                ->where('phone', '!=', '')
-                ->get(['id', 'email', 'phone'])
-                ->first(fn (User $candidate) => $this->normalizePhone((string) $candidate->phone) === $normalizedPhone);
+            $user = $this->findUserByNormalizedPhone($normalizedPhone);
 
             if (! $user || empty($user->email)) {
                 return response()->json([
@@ -320,13 +348,28 @@ class AuthController extends Controller
         }
 
         $payload = $otpResponse->getData(true);
+        $maskedEmail = $this->maskEmail($email);
         $payload['email'] = $email;
+        $payload['masked_email'] = $maskedEmail;
         if (empty($validated['email'])) {
-            $maskedEmail = $this->maskEmail($email);
             $payload['message'] = "Kode OTP 6 digit telah dikirim ke Gmail terdaftar ({$maskedEmail}).";
         }
 
         return response()->json($payload);
+    }
+
+    private function findUserByNormalizedPhone(string $normalizedPhone, ?int $ignoreUserId = null): ?User
+    {
+        if ($normalizedPhone === '') {
+            return null;
+        }
+
+        return User::query()
+            ->when($ignoreUserId !== null, fn ($query) => $query->where('id', '!=', $ignoreUserId))
+            ->whereNotNull('phone')
+            ->where('phone', '!=', '')
+            ->get(['id', 'email', 'phone'])
+            ->first(fn (User $candidate) => $this->normalizePhone((string) $candidate->phone) === $normalizedPhone);
     }
 
     private function normalizePhone(string $raw): string
@@ -375,7 +418,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function resetPasswordWithOtp(Request $request): JsonResponse
+    public function resetPasswordWithOtp(Request $request, FirebaseAuthAdminService $firebaseAdmin): JsonResponse
     {
         $validated = $request->validate([
             'email' => ['required', 'email'],
@@ -394,12 +437,23 @@ class AuthController extends Controller
         }
 
         $user = User::whereRaw('LOWER(email) = ?', [$email])->firstOrFail();
+
+        if (! app()->runningUnitTests()) {
+            $firebaseResult = $firebaseAdmin->updateUserPassword($email, $user->firebase_uid, $validated['password']);
+            if (! $firebaseResult['ok']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $firebaseResult['message'],
+                ], 503);
+            }
+        }
+
         $user->update(['password' => Hash::make($validated['password'])]);
         Cache::forget('xema_pw_otp:'.$email);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Password berhasil diperbarui.',
+            'message' => 'Password berhasil diperbarui. Silakan login kembali dengan password baru.',
         ]);
     }
 

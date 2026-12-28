@@ -58,4 +58,37 @@ void main() {
     expect(find.text('Nominal Top Up Midtrans Sandbox'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+      'authenticated bank selection opens Midtrans Payment Link nominal sheet directly',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    ApiService.authToken = 'test-token';
+    addTearDown(() => ApiService.authToken = null);
+
+    await tester.pumpWidget(const MaterialApp(home: TopUpScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bayar Instan (Midtrans Payment Link)'), findsNothing);
+
+    await tester.tap(find.text('Transfer Bank'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank BNI'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Konfirmasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nominal Top Up Midtrans Sandbox'), findsOneWidget);
+    expect(
+      find.text('Kanal: Bank BNI (Midtrans Payment Link)'),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Bayar dengan Midtrans'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

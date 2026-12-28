@@ -328,13 +328,24 @@ class ApiService {
     );
   }
 
-  static Future<({bool ok, String message})> sendSignupOtp(String email) async {
+  static Future<
+      ({
+        bool ok,
+        String message,
+        bool alreadyRegistered,
+        bool emailRegistered,
+        bool phoneRegistered,
+      })> sendSignupOtp(String email, {String? phone}) async {
     try {
+      final payload = <String, dynamic>{'email': email.trim()};
+      if (phone != null && phone.trim().isNotEmpty) {
+        payload['phone'] = phone.trim();
+      }
       final response = await http
           .post(
             Uri.parse('$baseUrl/auth/signup-otp/send'),
             headers: _headers(),
-            body: jsonEncode({'email': email.trim()}),
+            body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 12));
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -343,17 +354,26 @@ class ApiService {
           ok: true,
           message: data['message']?.toString() ??
               'Kode OTP 6 digit telah dikirim ke email.',
+          alreadyRegistered: false,
+          emailRegistered: false,
+          phoneRegistered: false,
         );
       }
       return (
         ok: false,
         message: data['message']?.toString() ?? 'Gagal mengirim OTP ke email.',
+        alreadyRegistered: data['already_registered'] == true,
+        emailRegistered: data['email_registered'] == true,
+        phoneRegistered: data['phone_registered'] == true,
       );
     } catch (e) {
       debugPrint('ApiService sendSignupOtp: $e');
       return (
         ok: false,
         message: 'Tidak dapat terhubung ke server untuk mengirim OTP.',
+        alreadyRegistered: false,
+        emailRegistered: false,
+        phoneRegistered: false,
       );
     }
   }
@@ -391,7 +411,9 @@ class ApiService {
     }
   }
 
-  static Future<({bool ok, String message, String? email})> sendPasswordOtp({
+  static Future<
+      ({bool ok, String message, String? email, String? maskedEmail})>
+      sendPasswordOtp({
     String? email,
     String? phone,
   }) async {
@@ -417,12 +439,14 @@ class ApiService {
           message: data['message']?.toString() ??
               'Kode OTP 6 digit telah dikirim ke email.',
           email: data['email']?.toString(),
+          maskedEmail: data['masked_email']?.toString(),
         );
       }
       return (
         ok: false,
         message: data['message']?.toString() ?? 'Gagal mengirim OTP ke email.',
         email: null,
+        maskedEmail: null,
       );
     } catch (e) {
       debugPrint('ApiService sendPasswordOtp: $e');
@@ -430,6 +454,7 @@ class ApiService {
         ok: false,
         message: 'Tidak dapat terhubung ke server untuk mengirim OTP.',
         email: null,
+        maskedEmail: null,
       );
     }
   }

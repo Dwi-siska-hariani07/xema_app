@@ -7,8 +7,9 @@ import 'reset_password_screen.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
   final String? email;
+  final String? maskedEmail;
 
-  const VerifyOtpScreen({super.key, this.email});
+  const VerifyOtpScreen({super.key, this.email, this.maskedEmail});
 
   @override
   State<VerifyOtpScreen> createState() => _VerifyOtpScreenState();
@@ -112,6 +113,15 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
     );
   }
 
+  String _formatMaskedEmail(String email) {
+    final trimmed = email.trim();
+    final parts = trimmed.split('@');
+    if (parts.length != 2) return trimmed;
+    final local = parts[0];
+    final visible = local.length <= 2 ? local : local.substring(0, 2);
+    return '$visible***@${parts[1]}';
+  }
+
   @override
   void dispose() {
     _countdownTimer?.cancel();
@@ -181,19 +191,25 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        'Verify OTP',
-                        style: pochaevskFont(
-                          fontSize: 32,
-                          fontWeight: FontWeight.normal,
-                          color: textDarkPurple,
-                          shadows: const [
-                            BoxShadow(
-                              color: Color(0x40000000),
-                              offset: Offset(0, 4),
-                              blurRadius: 4,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Verify OTP',
+                            style: pochaevskFont(
+                              fontSize: 32,
+                              fontWeight: FontWeight.normal,
+                              color: textDarkPurple,
+                              shadows: const [
+                                BoxShadow(
+                                  color: Color(0x40000000),
+                                  offset: Offset(0, 4),
+                                  blurRadius: 4,
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ],
@@ -219,18 +235,20 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
 
                 // =========================================================================
                 // 3. TEKS DESKRIPSI
-                // "We have just sent a 6 digit code to your entered number. Enter the code below."
+                // Informasi pengiriman OTP 6 digit ke email terdaftar
                 // =========================================================================
                 Positioned(
-                  top: 365,
+                  top: 358,
                   left: 24,
                   right: 24,
                   child: Text(
-                    'We have just sent a 6 digit code to your entered number. Enter the code below.',
+                    widget.email != null && widget.email!.trim().isNotEmpty
+                        ? 'Kami telah mengirim kode OTP 6 digit ke email ${widget.maskedEmail ?? _formatMaskedEmail(widget.email!)}. Silakan cek email dan masukkan kodenya di bawah.'
+                        : 'We have just sent a 6 digit code to your registered email. Enter the code below.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.rasa(
-                      fontSize: 18,
-                      height: 1.25,
+                      fontSize: 16,
+                      height: 1.22,
                       fontWeight: FontWeight.normal,
                       color: textDarkPurple,
                     ),
@@ -312,8 +330,9 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                   top: 555,
                   left: 33.5,
                   width: 326,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         "Didn't receive any code? ",

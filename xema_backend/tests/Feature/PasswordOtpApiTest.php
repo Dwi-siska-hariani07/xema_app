@@ -106,8 +106,46 @@ class PasswordOtpApiTest extends TestCase
 
         $send->assertStatus(200)
             ->assertJsonPath('status', 'success')
-            ->assertJsonPath('email', 'annisaliandes02@gmail.com');
+            ->assertJsonPath('email', 'annisaliandes02@gmail.com')
+            ->assertJsonPath('masked_email', 'an***@gmail.com');
 
         $this->assertTrue(Cache::has('xema_pw_otp:annisaliandes02@gmail.com'));
+    }
+
+    public function test_signup_otp_rejects_duplicate_email_or_phone(): void
+    {
+        Mail::fake();
+
+        User::factory()->create([
+            'email' => 'terdaftar@gmail.com',
+            'phone' => '085178026366',
+        ]);
+
+        // Duplicate email only
+        $this->postJson('/api/auth/signup-otp/send', [
+            'email' => 'terdaftar@gmail.com',
+            'phone' => '081234567899',
+        ])->assertStatus(422)
+            ->assertJsonPath('already_registered', true)
+            ->assertJsonPath('email_registered', true)
+            ->assertJsonPath('phone_registered', false);
+
+        // Duplicate phone only (with +62 formatting and new email)
+        $this->postJson('/api/auth/signup-otp/send', [
+            'email' => 'emailbaru@gmail.com',
+            'phone' => '+62 851-7802-6366',
+        ])->assertStatus(422)
+            ->assertJsonPath('already_registered', true)
+            ->assertJsonPath('email_registered', false)
+            ->assertJsonPath('phone_registered', true);
+
+        // Both duplicate
+        $this->postJson('/api/auth/signup-otp/send', [
+            'email' => 'terdaftar@gmail.com',
+            'phone' => '085178026366',
+        ])->assertStatus(422)
+            ->assertJsonPath('already_registered', true)
+            ->assertJsonPath('email_registered', true)
+            ->assertJsonPath('phone_registered', true);
     }
 }

@@ -102,6 +102,9 @@ class PulsaMidtransCheckoutTest extends TestCase
         $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
 
         Http::fake([
+            'https://api.sandbox.midtrans.com/v1/payment-links' => Http::response([
+                'status_message' => 'Access denied',
+            ], 403),
             'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
                 'token' => 'snap-token-pulsa-123',
                 'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-pulsa-123',
@@ -267,6 +270,9 @@ class PulsaMidtransCheckoutTest extends TestCase
         $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
 
         Http::fake([
+            'https://api.sandbox.midtrans.com/v1/payment-links' => Http::response([
+                'status_message' => 'Access denied',
+            ], 403),
             'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
                 'token' => 'snap-token-game-123',
                 'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-game-123',
@@ -356,5 +362,49 @@ class PulsaMidtransCheckoutTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('transaction.status', 'success')
             ->assertJsonPath('wallet.xema_points', 1000);
+    }
+
+    public function test_topup_forwards_bank_channel_to_midtrans_payment_link(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v1/payment-links' => Http::response([
+                'order_id' => 'XM-TOPUP-BNI-123',
+                'payment_url' => 'https://app.sandbox.midtrans.com/payment-links/link-topup-bni-123',
+            ], 200),
+        ]);
+
+        $user = $this->makeUser();
+
+        $checkout = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'topup',
+                'provider' => 'Bank BNI',
+                'title' => 'Top Up Bank BNI Rp 100.000',
+                'payment_method' => 'Midtrans Sandbox Gateway',
+                'amount' => 100000,
+                'admin_fee' => 0,
+                'metadata' => [
+                    'channel' => 'bni',
+                    'payment_flow' => 'midtrans_payment_link',
+                ],
+            ]);
+
+        $checkout->assertStatus(201)
+            ->assertJsonPath(
+                'transaction.payment_gateway_url',
+                'https://app.sandbox.midtrans.com/payment-links/link-topup-bni-123'
+            )
+            ->assertJsonPath('transaction.provider', 'Bank BNI')
+            ->assertJsonPath('transaction.metadata.channel', 'bni');
+
+        Http::assertSent(function (HttpClientRequest $req) {
+            return str_contains($req->url(), '/v1/payment-links')
+                && $req->method() === 'POST'
+                && ($req['enabled_payments'] ?? null) === ['bni_va']
+                && ($req['transaction_details']['gross_amount'] ?? null) === 100000;
+        });
     }
 }

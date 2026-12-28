@@ -14,6 +14,33 @@ class MidtransGatewayService
     private const STATUS_BASE_URL = 'https://api.sandbox.midtrans.com/v2/';
 
     /**
+     * Memetakan kode channel Xema menjadi daftar `enabled_payments` Midtrans.
+     *
+     * @return array<int, string>|null
+     */
+    public static function mapChannelToEnabledPayments(?string $channel): ?array
+    {
+        $normalized = strtolower(trim((string) $channel));
+
+        return match ($normalized) {
+            'bca' => ['bca_va'],
+            'mandiri' => ['echannel'],
+            'bri' => ['bri_va'],
+            'bni' => ['bni_va'],
+            'bsi' => ['bsi_va'],
+            'cimb' => ['cimb_va'],
+            'permata' => ['permata_va'],
+            'seabank' => ['seabank_va'],
+            'gopay' => ['gopay'],
+            'dana' => ['dana'],
+            'ovo' => ['ovo'],
+            'shopeepay' => ['shopeepay'],
+            'qris' => ['other_qris', 'gopay'],
+            default => null,
+        };
+    }
+
+    /**
      * Membuat link pembayaran Midtrans dengan prioritas Payment Link API (/v1/payment-links),
      * dan fallback ke Snap (/snap/v1/transactions) apabila akses Payment Link API masih ditolak (403).
      *
@@ -26,13 +53,14 @@ class MidtransGatewayService
         string $itemName,
         ?string $phone = null,
         string $finishUrl = 'https://xema.local/payment/finish',
-        bool $strict = false
+        bool $strict = false,
+        ?string $channel = null
     ): array {
         $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
         $safeEmail = $email !== '' ? $email : 'pelanggan@xema.id';
 
         if ($serverKey !== '') {
-            $paymentLink = $this->tryCreatePaymentLink($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone);
+            $paymentLink = $this->tryCreatePaymentLink($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $channel);
             if ($paymentLink !== null) {
                 return [
                     'url' => $paymentLink,
@@ -148,7 +176,8 @@ class MidtransGatewayService
         int $grossAmount,
         string $email,
         string $itemName,
-        ?string $phone
+        ?string $phone,
+        ?string $channel = null
     ): ?string {
         try {
             $customerDetails = ['email' => $email];
@@ -156,29 +185,36 @@ class MidtransGatewayService
                 $customerDetails['phone'] = $phone;
             }
 
+            $payload = [
+                'transaction_details' => [
+                    'order_id' => $orderId,
+                    'gross_amount' => $grossAmount,
+                    'payment_link_id' => $orderId,
+                ],
+                'customer_required' => false,
+                'customer_details' => $customerDetails,
+                'item_details' => [[
+                    'id' => $orderId,
+                    'price' => $grossAmount,
+                    'quantity' => 1,
+                    'name' => Str::limit($itemName, 45),
+                ]],
+                'usage_limit' => 1,
+                'expiry' => [
+                    'duration' => 15,
+                    'unit' => 'minutes',
+                ],
+            ];
+
+            $enabledPayments = self::mapChannelToEnabledPayments($channel);
+            if ($enabledPayments !== null) {
+                $payload['enabled_payments'] = $enabledPayments;
+            }
+
             $response = Http::withBasicAuth($serverKey, '')
                 ->acceptJson()
                 ->timeout(10)
-                ->post(self::PAYMENT_LINK_ENDPOINT, [
-                    'transaction_details' => [
-                        'order_id' => $orderId,
-                        'gross_amount' => $grossAmount,
-                        'payment_link_id' => $orderId,
-                    ],
-                    'customer_required' => false,
-                    'customer_details' => $customerDetails,
-                    'item_details' => [[
-                        'id' => $orderId,
-                        'price' => $grossAmount,
-                        'quantity' => 1,
-                        'name' => Str::limit($itemName, 45),
-                    ]],
-                    'usage_limit' => 1,
-                    'expiry' => [
-                        'duration' => 15,
-                        'unit' => 'minutes',
-                    ],
-                ]);
+                ->post(self::PAYMENT_LINK_ENDPOINT, $payload);
 
             if ($response->successful() && is_string($response->json('payment_url')) && $response->json('payment_url') !== '') {
                 return (string) $response->json('payment_url');
@@ -259,6 +295,7 @@ class MidtransGatewayService
 
             $statusCandidate = $response->json('last_payment.transaction_status')
                 ?? $response->json('purchases.0.payment_status')
+                ?? $response->json('last_snap_transaction_status')
                 ?? $response->json('transaction_status');
 
             return $this->normalizeMidtransStatus($statusCandidate, $response->json('last_payment.fraud_status'));

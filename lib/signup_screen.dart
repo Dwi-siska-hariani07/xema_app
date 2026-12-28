@@ -114,10 +114,24 @@ class SignUpValidator {
   }
 }
 
+typedef SignupOtpCheckFn = Future<
+    ({
+      bool ok,
+      String message,
+      bool alreadyRegistered,
+      bool emailRegistered,
+      bool phoneRegistered,
+    })> Function(String email, {String? phone});
+
 class SignUpScreen extends StatefulWidget {
   final WidgetBuilder? nextScreenBuilder;
+  final SignupOtpCheckFn? checkSignupOtp;
 
-  const SignUpScreen({super.key, this.nextScreenBuilder});
+  const SignUpScreen({
+    super.key,
+    this.nextScreenBuilder,
+    this.checkSignupOtp,
+  });
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
@@ -272,24 +286,41 @@ class _SignUpScreenState extends State<SignUpScreen> {
     String? createdUid;
 
     try {
-      if (widget.nextScreenBuilder == null) {
-        final otpRes = await ApiService.sendSignupOtp(email);
+      if (widget.nextScreenBuilder == null || widget.checkSignupOtp != null) {
+        final otpChecker = widget.checkSignupOtp ?? ApiService.sendSignupOtp;
+        final otpRes = await otpChecker(email, phone: phone);
         if (!mounted) return;
         if (!otpRes.ok) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(otpRes.message),
-              backgroundColor: const Color(0xFFC62828),
-            ),
-          );
+          if (otpRes.alreadyRegistered) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => LoginScreen(
+                  initialEmail: otpRes.emailRegistered ? email : null,
+                  initialNotice: otpRes.message,
+                ),
+              ),
+            );
+            return;
+          }
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(otpRes.message),
+                backgroundColor: const Color(0xFFC62828),
+              ),
+            );
           return;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(otpRes.message),
-            backgroundColor: const Color(0xFF28A745),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(otpRes.message),
+              backgroundColor: const Color(0xFF28A745),
+            ),
+          );
       }
 
       if (!mounted) return;

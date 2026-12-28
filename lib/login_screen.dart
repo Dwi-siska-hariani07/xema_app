@@ -7,7 +7,14 @@ import 'forget_password_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final String? initialEmail;
+  final String? initialNotice;
+
+  const LoginScreen({
+    super.key,
+    this.initialEmail,
+    this.initialNotice,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -29,6 +36,45 @@ class _LoginScreenState extends State<LoginScreen> {
   final Color textPurple = const Color(0xFF772096); // Judul Login #772096
   final Color hintPurple = const Color(0xFFCA31FF); // Teks placeholder #CA31FF
   final Color darkText = const Color(0xFF570374); // Remember Me & teks utama #570374
+
+  @override
+  void initState() {
+    super.initState();
+    final presetEmail = widget.initialEmail?.trim();
+    if (presetEmail != null && presetEmail.isNotEmpty) {
+      _emailController.text = presetEmail;
+    }
+    final notice = widget.initialNotice?.trim();
+    if (notice != null && notice.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.info_outline_rounded, color: Colors.white),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      notice,
+                      style: GoogleFonts.poppins(fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: const Color(0xFFC62828),
+              duration: const Duration(seconds: 5),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          );
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -208,62 +254,71 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // Remember Me
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            rememberMe = !rememberMe;
-                          });
-                        },
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFDD3FF),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: const Color(0xFF9B1DC7),
-                                  width: 1.2,
+                      Flexible(
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              rememberMe = !rememberMe;
+                            });
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFDD3FF),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: const Color(0xFF9B1DC7),
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: rememberMe
+                                    ? const Icon(
+                                        Icons.check,
+                                        size: 18,
+                                        color: Color(0xFF570374),
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Remember Me',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.rasa(
+                                    fontSize: 18,
+                                    color: darkText,
+                                  ),
                                 ),
                               ),
-                              child: rememberMe
-                                  ? const Icon(
-                                      Icons.check,
-                                      size: 18,
-                                      color: Color(0xFF570374),
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Remember Me',
-                              style: GoogleFonts.rasa(
-                                fontSize: 18,
-                                color: darkText,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
 
                       // Forgot Password?
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const ForgetPasswordScreen(),
+                      Flexible(
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const ForgetPasswordScreen(),
+                              ),
+                            );
+                          },
+                          child: Text(
+                            'Forgot Password?',
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.rasa(
+                              fontSize: 18,
+                              color: hintPurple,
+                              fontWeight: FontWeight.w600,
                             ),
-                          );
-                        },
-                        child: Text(
-                          'Forgot Password?',
-                          style: GoogleFonts.rasa(
-                            fontSize: 18,
-                            color: hintPurple,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -376,11 +431,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 // =============================================================
                 Positioned(
                   top: 688,
-                  left: 0,
-                  right: 0,
+                  left: 16,
+                  right: 16,
                   child: Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           'Don’t have an account? ',

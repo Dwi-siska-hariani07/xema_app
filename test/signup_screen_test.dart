@@ -5,6 +5,9 @@ import 'package:xema_app/signup_screen.dart';
 import 'package:xema_app/signup_verify_otp_screen.dart';
 import 'package:xema_app/profile_screen.dart';
 import 'package:xema_app/pin_screen.dart';
+import 'package:xema_app/login_screen.dart';
+import 'package:xema_app/forget_password_screen.dart';
+import 'package:xema_app/verify_otp_screen.dart';
 import 'package:xema_app/core/api_service.dart';
 
 void main() {
@@ -217,6 +220,83 @@ void main() {
       await enter(LogicalKeyboardKey.digit3);
       expect(submitted, ['333333']);
       expect(find.text('Ke Beranda'), findsOneWidget);
+    });
+
+    testWidgets(
+        'duplicate email or phone redirects to LoginScreen with notification',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      String? capturedPhone;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SignUpScreen(
+            checkSignupOtp: (email, {phone}) async {
+              capturedPhone = phone;
+              return (
+                ok: false,
+                message:
+                    'Email dan nomor HP Anda sudah terdaftar. Tidak bisa mendaftar 2 kali, silakan masuk di halaman Login.',
+                alreadyRegistered: true,
+                emailRegistered: true,
+                phoneRegistered: true,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final textFields = find.byType(TextField);
+      await tester.enterText(textFields.at(0), '085178026366');
+      await tester.enterText(textFields.at(1), 'dwisiska577@gmail.com');
+      await tester.enterText(textFields.at(2), 'Xema2026');
+      await tester.enterText(textFields.at(3), 'Xema2026');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tanggal Lahir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+
+      expect(capturedPhone, '085178026366');
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text('Forgot Password?'), findsOneWidget);
+      expect(
+        find.textContaining('sudah terdaftar'),
+        findsOneWidget,
+      );
+      expect(find.text('dwisiska577@gmail.com'), findsOneWidget);
+    });
+
+    testWidgets(
+        'ForgetPasswordScreen and VerifyOtpScreen clearly explain email OTP',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const MaterialApp(home: ForgetPasswordScreen()));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('dikirim ke email'), findsOneWidget);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: VerifyOtpScreen(
+            email: 'dwisiska577@gmail.com',
+            maskedEmail: 'dw***@gmail.com',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('dw***@gmail.com'), findsOneWidget);
     });
   });
 }

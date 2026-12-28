@@ -153,7 +153,10 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => VerifyOtpScreen(email: res.email),
+          builder: (context) => VerifyOtpScreen(
+            email: res.email,
+            maskedEmail: res.maskedEmail,
+          ),
         ),
       );
     }
@@ -269,20 +272,23 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          'Forget Password',
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.pochaevsk(
-                            fontSize: 32,
-                            fontWeight: FontWeight.normal,
-                            color: textDarkPurple,
-                            shadows: [
-                              const BoxShadow(
-                                color: Color(0x40000000),
-                                offset: Offset(0, 4),
-                                blurRadius: 4,
-                              ),
-                            ],
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Forget Password',
+                            style: GoogleFonts.pochaevsk(
+                              fontSize: 32,
+                              fontWeight: FontWeight.normal,
+                              color: textDarkPurple,
+                              shadows: [
+                                const BoxShadow(
+                                  color: Color(0x40000000),
+                                  offset: Offset(0, 4),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -313,9 +319,9 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                   left: 16,
                   width: 362,
                   child: Text(
-                    'Please enter your phone number. We will send a code to your number to reset your password.',
+                    'Masukkan nomor HP yang terdaftar. Kode OTP 6 digit akan dikirim ke email yang terhubung dengan akun Anda.',
                     style: GoogleFonts.rasa(
-                      fontSize: 20,
+                      fontSize: 18,
                       height: 1.25,
                       fontWeight: FontWeight.normal,
                       color: textDescription,
