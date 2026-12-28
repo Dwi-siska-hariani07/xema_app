@@ -575,6 +575,45 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   return _buildBankRow(retail, isSelected, isRetail: true);
                 },
               ),
+
+              // Tombol tersendiri untuk Isi Saldo langsung via Midtrans Payment Link
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _showMidtransTopUpDialog,
+                      icon: const Icon(Icons.payment_rounded, size: 20),
+                      label: Text(
+                        'Isi Saldo via Midtrans',
+                        style: GoogleFonts.robotoSlab(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFCA31FF),
+                        foregroundColor: Colors.white,
+                        elevation: 2,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Pilih nominal cepat atau ketik sendiri (min. Rp 10.000)',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5,
+                        color: const Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

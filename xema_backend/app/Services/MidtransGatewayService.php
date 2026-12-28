@@ -216,6 +216,19 @@ class MidtransGatewayService
                 ->timeout(10)
                 ->post(self::PAYMENT_LINK_ENDPOINT, $payload);
 
+            // Jika channel bank tertentu belum aktif di Midtrans Sandbox, ulangi tanpa filter enabled_payments agar tetap masuk Payment Link
+            if (! $response->successful()
+                && isset($payload['enabled_payments'])
+                && $response->status() >= 400
+                && $response->status() < 500
+                && ! in_array($response->status(), [401, 403], true)) {
+                unset($payload['enabled_payments']);
+                $response = Http::withBasicAuth($serverKey, '')
+                    ->acceptJson()
+                    ->timeout(10)
+                    ->post(self::PAYMENT_LINK_ENDPOINT, $payload);
+            }
+
             if ($response->successful() && is_string($response->json('payment_url')) && $response->json('payment_url') !== '') {
                 return (string) $response->json('payment_url');
             }
