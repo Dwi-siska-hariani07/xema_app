@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../beranda_screen.dart';
 import '../ppob_screen.dart';
 import 'api_service.dart';
 import 'wallet_service.dart';
@@ -26,6 +27,8 @@ class PlnMidtransPaymentScreen extends StatefulWidget {
   final String totalFormatted;
   final Future<PlnStatusResult?> Function(String orderId)? statusFetcher;
   final Duration pollInterval;
+  final bool redirectToInboxOnSuccess;
+  final WidgetBuilder? inboxBuilder;
 
   const PlnMidtransPaymentScreen({
     super.key,
@@ -46,6 +49,8 @@ class PlnMidtransPaymentScreen extends StatefulWidget {
     required this.totalFormatted,
     this.statusFetcher,
     this.pollInterval = const Duration(seconds: 3),
+    this.redirectToInboxOnSuccess = true,
+    this.inboxBuilder,
   });
 
   @override
@@ -150,8 +155,25 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
               : 'PLN Token . ${widget.customerNameMasked}',
         );
         if (ApiService.authToken != null) {
-          unawaited(ApiService.fetchTransactions());
-          unawaited(ApiService.fetchNotifications());
+          await Future.wait([
+            ApiService.fetchTransactions(),
+            ApiService.fetchNotifications(),
+          ]);
+        }
+
+        if (!mounted) return;
+        if (widget.redirectToInboxOnSuccess) {
+          _showPurpleNotice(
+            'Pembayaran PLN berhasil terverifikasi! Cek detailnya di Inbox.',
+          );
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: widget.inboxBuilder ??
+                  (_) => const BerandaScreen(initialTabIndex: 2),
+            ),
+            (route) => false,
+          );
+          return;
         }
 
         Navigator.pushReplacement(

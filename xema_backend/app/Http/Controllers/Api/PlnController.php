@@ -233,7 +233,8 @@ class PlnController extends Controller
             $user?->email ?? 'pelanggan@xema.id',
             $tipeLayanan === PlnCustomer::SERVICE_PRABAYAR
                 ? "Token Listrik PLN {$customer->idpel}"
-                : "Tagihan Listrik PLN {$customer->idpel}"
+                : "Tagihan Listrik PLN {$customer->idpel}",
+            $channel !== '' ? $channel : null
         );
 
         $plnTransaction = PlnTransaction::create([
@@ -606,14 +607,16 @@ class PlnController extends Controller
         string $orderId,
         int $grossAmount,
         string $email,
-        string $itemName
+        string $itemName,
+        ?string $channel = null
     ): array {
         $session = app(MidtransGatewayService::class)->createCheckoutLink(
             $orderId,
             $grossAmount,
             $email,
             $itemName,
-            finishUrl: 'https://xema.local/pln/finish'
+            finishUrl: 'https://xema.local/pln/finish',
+            channel: $channel
         );
 
         return [

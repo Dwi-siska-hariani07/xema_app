@@ -407,4 +407,51 @@ class PulsaMidtransCheckoutTest extends TestCase
                 && ($req['transaction_details']['gross_amount'] ?? null) === 100000;
         });
     }
+
+    public function test_topup_retail_channels_indomaret_and_alfamart_forward_to_payment_link(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v1/payment-links' => Http::response([
+                'order_id' => 'XM-TOPUP-RETAIL-123',
+                'payment_url' => 'https://app.sandbox.midtrans.com/payment-links/link-retail-123',
+            ], 200),
+        ]);
+
+        $user = $this->makeUser();
+
+        foreach ([
+            ['provider' => 'Indomaret', 'channel' => 'indomaret', 'expected' => ['indomaret']],
+            ['provider' => 'Alfamart / Alfamidi', 'channel' => 'alfamart', 'expected' => ['alfamart']],
+        ] as $case) {
+            $res = $this->actingAs($user, 'sanctum')
+                ->postJson('/api/transactions', [
+                    'type' => 'topup',
+                    'provider' => $case['provider'],
+                    'title' => "Top Up {$case['provider']} Rp 50.000",
+                    'payment_method' => 'Midtrans Sandbox Gateway',
+                    'amount' => 50000,
+                    'admin_fee' => 0,
+                    'metadata' => [
+                        'channel' => $case['channel'],
+                        'payment_flow' => 'midtrans_payment_link',
+                    ],
+                ]);
+
+            $res->assertStatus(201)
+                ->assertJsonPath(
+                    'transaction.payment_gateway_url',
+                    'https://app.sandbox.midtrans.com/payment-links/link-retail-123'
+                )
+                ->assertJsonPath('transaction.metadata.channel', $case['channel']);
+
+            Http::assertSent(function (HttpClientRequest $req) use ($case) {
+                return str_contains($req->url(), '/v1/payment-links')
+                    && $req->method() === 'POST'
+                    && ($req['enabled_payments'] ?? null) === $case['expected'];
+            });
+        }
+    }
 }

@@ -293,7 +293,11 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (110 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const TopUpScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const TopUpScreen(
+                                    initialMethodName: 'Indomaret',
+                                  ),
+                                ),
                               ),
                             ),
 
@@ -305,7 +309,11 @@ class DaftarMenuScreen extends StatelessWidget {
                               height: cardHeight * (110 / 1492),
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const TopUpScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const TopUpScreen(
+                                    initialMethodName: 'Alfamart / Alfamidi',
+                                  ),
+                                ),
                               ),
                             ),
 

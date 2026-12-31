@@ -19,14 +19,16 @@ import 'core/xema_hover_scale.dart';
 import 'core/xema_motion.dart';
 
 class BerandaScreen extends StatefulWidget {
-  const BerandaScreen({super.key});
+  final int initialTabIndex;
+
+  const BerandaScreen({super.key, this.initialTabIndex = 0});
 
   @override
   State<BerandaScreen> createState() => _BerandaScreenState();
 }
 
 class _BerandaScreenState extends State<BerandaScreen> {
-  int _currentTabIndex = 0;
+  late int _currentTabIndex;
   int _currentBannerIndex = 0;
   bool _isBalanceVisible = true;
   late final PageController _bannerPageController;
@@ -41,6 +43,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   @override
   void initState() {
     super.initState();
+    _currentTabIndex = widget.initialTabIndex.clamp(0, 3);
     _bannerPageController = PageController(viewportFraction: 0.78);
     _bannerAutoTimer =
         Timer.periodic(const Duration(milliseconds: 3200), (_) {
@@ -232,120 +235,21 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 // Baris 4: Nominal Saldo + Ikon Mata Toggle Buka/Tutup di sebelah kanan
                 Padding(
                   padding: EdgeInsets.only(left: saldoLeftMargin),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Rp  ',
-                        style: GoogleFonts.poppins(
-                          fontSize: 15.5 * scale,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () {
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: WalletService.saldoNotifier,
+                    builder: (context, saldoVal, _) {
+                      return XemaBalanceRevealRow(
+                        balanceText:
+                            WalletService.formatRupiah(saldoVal.round()),
+                        isVisible: _isBalanceVisible,
+                        scale: scale,
+                        onToggle: () {
                           setState(() {
                             _isBalanceVisible = !_isBalanceVisible;
                           });
                         },
-                        child: XemaShimmerSweep(
-                          borderRadius: BorderRadius.circular(16 * scale),
-                          period: const Duration(milliseconds: 4200),
-                          highlightOpacity: 0.24,
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 14 * scale,
-                              vertical: 5 * scale,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(16 * scale),
-                            ),
-                            child: ValueListenableBuilder<double>(
-                              valueListenable: WalletService.saldoNotifier,
-                              builder: (context, saldoVal, _) {
-                                return AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 220),
-                                  transitionBuilder: (child, anim) =>
-                                      FadeTransition(
-                                    opacity: anim,
-                                    child: SlideTransition(
-                                      position: Tween<Offset>(
-                                        begin: const Offset(0, 0.2),
-                                        end: Offset.zero,
-                                      ).animate(anim),
-                                      child: child,
-                                    ),
-                                  ),
-                                  child: _isBalanceVisible
-                                      ? TweenAnimationBuilder<double>(
-                                          key: ValueKey<double>(saldoVal),
-                                          tween: Tween<double>(
-                                            begin: 0,
-                                            end: saldoVal,
-                                          ),
-                                          duration: const Duration(
-                                              milliseconds: 950),
-                                          curve: Curves.easeOutCubic,
-                                          builder: (context, animatedSaldo, _) {
-                                            return Text(
-                                              WalletService.formatRupiah(
-                                                animatedSaldo.round(),
-                                              ),
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 19 * scale,
-                                                fontWeight: FontWeight.w800,
-                                                color: Colors.white,
-                                                letterSpacing: 0.5,
-                                              ),
-                                            );
-                                          },
-                                        )
-                                      : Text(
-                                          '••••••••',
-                                          key: const ValueKey<String>('hidden'),
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 19 * scale,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.white,
-                                            letterSpacing: 2.5,
-                                          ),
-                                        ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 10 * scale),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          setState(() {
-                            _isBalanceVisible = !_isBalanceVisible;
-                          });
-                        },
-                        child: Container(
-                          width: 34 * scale,
-                          height: 34 * scale,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.22),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.35),
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Icon(
-                            _isBalanceVisible
-                                ? Icons.visibility_rounded
-                                : Icons.visibility_off_rounded,
-                            color: Colors.white,
-                            size: 18 * scale,
-                          ),
-                        ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -628,6 +532,48 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   // ==================== 5. BOTTOM NAVIGATION BAR UNGU MUDA KACA (#F3D8FF KONSISTEN) ====================
   Widget _buildBottomNav() {
+    return XemaBottomNavBar(
+      selectedIndex: _currentTabIndex,
+      onTabSelected: (index) {
+        setState(() {
+          _currentTabIndex = index;
+        });
+      },
+    );
+  }
+
+  Widget _buildMenuTapBox(VoidCallback onTap) {
+    return Expanded(
+      child: XemaHoverScale(
+        hoverScale: 1.06,
+        pressScale: 0.90,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            hoverColor: const Color(0x28CA31FF),
+            splashColor: const Color(0x48CA31FF),
+            highlightColor: const Color(0x28CA31FF),
+            onTap: onTap,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class XemaBottomNavBar extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onTabSelected;
+
+  const XemaBottomNavBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onTabSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final scale = (screenWidth / 373.0).clamp(0.85, 1.3);
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -668,25 +614,32 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       _buildGlassTabItem(
                         index: 0,
                         label: 'HOME',
-                        iconAssetPath: 'assets/icons/home_nav_icon.png',
+                        iconAssetPath: 'assets/icons/home_nav_icon_inactive.png',
+                        activeIconAssetPath: 'assets/icons/home_nav_icon.png',
                         scale: scale,
                       ),
                       _buildGlassTabItem(
                         index: 1,
                         label: 'HISTORY',
                         iconAssetPath: 'assets/icons/history_nav_icon.png',
+                        activeIconAssetPath:
+                            'assets/icons/history_nav_icon_active.png',
                         scale: scale,
                       ),
                       _buildGlassTabItem(
                         index: 2,
                         label: 'INBOX',
                         iconAssetPath: 'assets/icons/inbox_nav_icon.png',
+                        activeIconAssetPath:
+                            'assets/icons/inbox_nav_icon_active.png',
                         scale: scale,
                       ),
                       _buildGlassTabItem(
                         index: 3,
                         label: 'USER',
                         iconAssetPath: 'assets/icons/user_nav_icon.png',
+                        activeIconAssetPath:
+                            'assets/icons/user_nav_icon_active.png',
                         scale: scale,
                       ),
                     ],
@@ -700,32 +653,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  Widget _buildMenuTapBox(VoidCallback onTap) {
-    return Expanded(
-      child: XemaHoverScale(
-        hoverScale: 1.06,
-        pressScale: 0.90,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            hoverColor: const Color(0x28CA31FF),
-            splashColor: const Color(0x48CA31FF),
-            highlightColor: const Color(0x28CA31FF),
-            onTap: onTap,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildGlassTabItem({
     required int index,
     required String label,
     required String iconAssetPath,
+    required String activeIconAssetPath,
     required double scale,
   }) {
-    final isSelected = _currentTabIndex == index;
+    final isSelected = selectedIndex == index;
 
     return Expanded(
       child: XemaHoverScale(
@@ -733,11 +668,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         pressScale: 0.94,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () {
-            setState(() {
-              _currentTabIndex = index;
-            });
-          },
+          onTap: () => onTabSelected(index),
           child: Center(
             child: AnimatedScale(
               duration: const Duration(milliseconds: 220),
@@ -750,7 +681,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Image.asset(
-                      iconAssetPath,
+                      isSelected ? activeIconAssetPath : iconAssetPath,
                       width: 24 * scale,
                       height: 24 * scale,
                       fit: BoxFit.contain,
@@ -774,6 +705,110 @@ class _BerandaScreenState extends State<BerandaScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class XemaBalanceRevealRow extends StatelessWidget {
+  final String balanceText;
+  final bool isVisible;
+  final double scale;
+  final VoidCallback onToggle;
+
+  const XemaBalanceRevealRow({
+    super.key,
+    required this.balanceText,
+    required this.isVisible,
+    required this.scale,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(
+          'Rp  ',
+          style: GoogleFonts.poppins(
+            fontSize: 15.5 * scale,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+        GestureDetector(
+          key: const Key('balance-pill-toggle'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onToggle,
+          child: XemaShimmerSweep(
+            borderRadius: BorderRadius.circular(16 * scale),
+            period: const Duration(milliseconds: 4200),
+            highlightOpacity: 0.24,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14 * scale,
+                vertical: 5 * scale,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(16 * scale),
+              ),
+              child: AnimatedCrossFade(
+                duration: const Duration(milliseconds: 200),
+                firstCurve: Curves.easeOut,
+                secondCurve: Curves.easeOut,
+                sizeCurve: Curves.easeOutCubic,
+                alignment: Alignment.centerLeft,
+                crossFadeState: isVisible
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                firstChild: Text(
+                  '••••••••',
+                  style: GoogleFonts.poppins(
+                    fontSize: 19 * scale,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: 2.5,
+                  ),
+                ),
+                secondChild: Text(
+                  balanceText,
+                  style: GoogleFonts.poppins(
+                    fontSize: 19 * scale,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(width: 10 * scale),
+        GestureDetector(
+          key: const Key('balance-eye-toggle'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onToggle,
+          child: Container(
+            width: 34 * scale,
+            height: 34 * scale,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.22),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.35),
+                width: 1.0,
+              ),
+            ),
+            child: Icon(
+              isVisible
+                  ? Icons.visibility_rounded
+                  : Icons.visibility_off_rounded,
+              color: Colors.white,
+              size: 18 * scale,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

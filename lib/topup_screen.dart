@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'beranda_screen.dart';
 import 'core/api_service.dart';
 import 'core/app_icons.dart';
 import 'core/midtrans_webview_screen.dart';
@@ -16,7 +17,14 @@ enum TopUpStep {
 }
 
 class TopUpScreen extends StatefulWidget {
-  const TopUpScreen({super.key});
+  final WidgetBuilder? berandaBuilder;
+  final String? initialMethodName;
+
+  const TopUpScreen({
+    super.key,
+    this.berandaBuilder,
+    this.initialMethodName,
+  });
 
   @override
   State<TopUpScreen> createState() => _TopUpScreenState();
@@ -37,6 +45,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
   // State input nominal Indomaret
   int _indomaretAmount = 0;
   bool _showKeypad = false;
+  bool _isSubmittingGateway = false;
   final FocusNode _laptopFocusNode = FocusNode();
 
   // Countdown timer Indomaret Barcode (24 jam)
@@ -79,7 +88,35 @@ class _TopUpScreenState extends State<TopUpScreen> {
   @override
   void initState() {
     super.initState();
+    _applyInitialMethod();
     _startTimer();
+  }
+
+  void _applyInitialMethod() {
+    final initial = widget.initialMethodName?.trim();
+    if (initial == null || initial.isEmpty) return;
+
+    for (final retail in _retailMethods) {
+      if (retail['name'] == initial) {
+        _selectedMethodName = retail['name']!;
+        _selectedMethodLogo = retail['logo']!;
+        _isRetail = true;
+        if (initial == 'Indomaret') {
+          _currentStep = TopUpStep.indomaretNominal;
+        }
+        return;
+      }
+    }
+    for (final bank in _bankMethods) {
+      if (bank['name'] == initial) {
+        _selectedMethodName = bank['name']!;
+        _selectedMethodLogo = bank['logo']!;
+        _selectedVaNumber = bank['va']!;
+        _isRetail = false;
+        _isTransferBankExpanded = true;
+        return;
+      }
+    }
   }
 
   void _startTimer() {
@@ -245,6 +282,16 @@ class _TopUpScreenState extends State<TopUpScreen> {
     );
   }
 
+  void _goToBeranda({int tabIndex = 0}) {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: widget.berandaBuilder ??
+            (_) => BerandaScreen(initialTabIndex: tabIndex),
+      ),
+      (route) => false,
+    );
+  }
+
   Future<void> _checkMidtransTopUp({String? reference}) async {
     final status = await ApiService.checkMidtransTopup(reference: reference);
     if (!mounted) return;
@@ -256,10 +303,13 @@ class _TopUpScreenState extends State<TopUpScreen> {
       _ => 'Status pembayaran belum bisa diperiksa. Coba lagi dari menu Midtrans.',
     };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (status == 'success') {
+      _goToBeranda(tabIndex: 2);
+    }
   }
 
-  String? _channelForBank(String? bankName) {
-    switch (bankName) {
+  String? _channelForMethod(String? methodName) {
+    switch (methodName) {
       case 'Bank BCA':
         return 'bca';
       case 'Bank Mandiri':
@@ -274,9 +324,76 @@ class _TopUpScreenState extends State<TopUpScreen> {
         return 'permata';
       case 'Bank CIMB Niaga':
         return 'cimb';
+      case 'SeaBank':
+        return 'seabank';
+      case 'Indomaret':
+        return 'indomaret';
+      case 'Alfamart / Alfamidi':
+        return 'alfamart';
       default:
         return null;
     }
+  }
+
+  Future<bool> _launchMidtransCheckout({
+    required int amount,
+    String? methodName,
+    String? channel,
+  }) async {
+    if (ApiService.authToken == null) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Silakan login terlebih dahulu untuk isi saldo via Midtrans.',
+          ),
+        ),
+      );
+      return false;
+    }
+
+    final metadata = <String, dynamic>{
+      'payment_flow': 'midtrans_payment_link',
+    };
+    if (channel != null && channel.isNotEmpty) {
+      metadata['channel'] = channel;
+    }
+
+    final res = await ApiService.submitTransaction(
+      type: 'topup',
+      provider: methodName,
+      title: methodName != null
+          ? 'Top Up $methodName Rp ${WalletService.formatRupiah(amount)}'
+          : 'Top Up Midtrans Rp ${WalletService.formatRupiah(amount)}',
+      paymentMethod: 'Midtrans Sandbox Gateway',
+      amount: amount,
+      adminFee: 0,
+      metadata: metadata,
+    );
+    if (!mounted) return false;
+    final tx = res?['transaction'] as Map<String, dynamic>?;
+    final url = tx?['payment_gateway_url']?.toString();
+    final reference = tx?['reference_no'] as String?;
+    if (reference == null || url == null || url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Checkout Midtrans belum bisa dibuka.')),
+      );
+      return false;
+    }
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MidtransWebViewScreen(
+          paymentUrl: url,
+          title: methodName != null
+              ? 'Isi Saldo $methodName'
+              : 'Top Up Midtrans Sandbox',
+          confirmLabel: 'Kembali dan cek pembayaran',
+        ),
+      ),
+    );
+    if (mounted) await _checkMidtransTopUp(reference: reference);
+    return true;
   }
 
   void _showMidtransTopUpDialog({String? selectedBankName, String? channel}) {
@@ -401,62 +518,15 @@ class _TopUpScreenState extends State<TopUpScreen> {
                             });
                             return;
                           }
-                          if (ApiService.authToken == null) {
-                            Navigator.pop(ctx);
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Silakan login terlebih dahulu untuk isi saldo via Midtrans.',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
                           setSheetState(() => isSubmitting = true);
-                          final metadata = <String, dynamic>{
-                            'payment_flow': 'midtrans_payment_link',
-                          };
-                          if (channel != null && channel.isNotEmpty) {
-                            metadata['channel'] = channel;
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
                           }
-                          final res = await ApiService.submitTransaction(
-                            type: 'topup',
-                            provider: selectedBankName,
-                            title: selectedBankName != null
-                                ? 'Top Up $selectedBankName Rp ${WalletService.formatRupiah(finalAmount)}'
-                                : 'Top Up Midtrans Rp ${WalletService.formatRupiah(finalAmount)}',
-                            paymentMethod: 'Midtrans Sandbox Gateway',
+                          await _launchMidtransCheckout(
                             amount: finalAmount,
-                            adminFee: 0,
-                            metadata: metadata,
+                            methodName: selectedBankName,
+                            channel: channel,
                           );
-                          if (!ctx.mounted) return;
-                          Navigator.pop(ctx);
-                          final tx =
-                              res?['transaction'] as Map<String, dynamic>?;
-                          final url = tx?['payment_gateway_url']?.toString();
-                          final reference = tx?['reference_no'] as String?;
-                          if (!mounted) return;
-                          if (reference == null || url == null || url.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Checkout Midtrans belum bisa dibuka.')),
-                            );
-                            return;
-                          }
-                          await Navigator.push<bool>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MidtransWebViewScreen(
-                                paymentUrl: url,
-                                title: selectedBankName != null
-                                    ? 'Isi Saldo $selectedBankName'
-                                    : 'Top Up Midtrans Sandbox',
-                                confirmLabel: 'Kembali dan cek pembayaran',
-                              ),
-                            ),
-                          );
-                          if (mounted) await _checkMidtransTopUp(reference: reference);
                         },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFCA31FF),
@@ -652,15 +722,15 @@ class _TopUpScreenState extends State<TopUpScreen> {
                           _showKeypad = false;
                           _indomaretAmount = 0;
                         });
+                      } else if (ApiService.authToken != null) {
+                        _showMidtransTopUpDialog(
+                          selectedBankName: _selectedMethodName,
+                          channel: _channelForMethod(_selectedMethodName),
+                        );
                       } else if (_isRetail) {
                         setState(() {
                           _currentStep = TopUpStep.detailRetail;
                         });
-                      } else if (ApiService.authToken != null) {
-                        _showMidtransTopUpDialog(
-                          selectedBankName: _selectedMethodName,
-                          channel: _channelForBank(_selectedMethodName),
-                        );
                       } else {
                         setState(() {
                           _currentStep = TopUpStep.detailVa;
@@ -1023,7 +1093,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                         child: ElevatedButton.icon(
                           onPressed: () => _showMidtransTopUpDialog(
                             selectedBankName: _selectedMethodName,
-                            channel: _channelForBank(_selectedMethodName),
+                            channel: _channelForMethod(_selectedMethodName),
                           ),
                           icon: const Icon(Icons.payment_rounded, size: 18),
                           label: Text(
@@ -1122,12 +1192,14 @@ class _TopUpScreenState extends State<TopUpScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Text(
-                        _selectedMethodName ?? 'Alfamart / Alfamidi',
-                        style: GoogleFonts.robotoSlab(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black,
+                      Expanded(
+                        child: Text(
+                          _selectedMethodName ?? 'Alfamart / Alfamidi',
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black,
+                          ),
                         ),
                       ),
                     ],
@@ -1242,6 +1314,32 @@ class _TopUpScreenState extends State<TopUpScreen> {
                           color: const Color(0xFFFF2F68),
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showMidtransTopUpDialog(
+                            selectedBankName: _selectedMethodName,
+                            channel: _channelForMethod(_selectedMethodName),
+                          ),
+                          icon: const Icon(Icons.payment_rounded, size: 18),
+                          label: Text(
+                            'Bayar via Midtrans Payment Link',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFCA31FF),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1269,10 +1367,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
               backgroundColor: const Color(0xFF300742),
             ),
           );
-          setState(() {
-            _currentStep = TopUpStep.pilihMetode;
-            _selectedMethodName = null;
-          });
+          _goToBeranda();
         }),
       ],
     );
@@ -1678,16 +1773,30 @@ class _TopUpScreenState extends State<TopUpScreen> {
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(28),
-                      onTap: isAmountValid
-                          ? () {
-                              setState(() {
-                                _currentStep = TopUpStep.indomaretBarcode;
-                              });
+                      onTap: isAmountValid && !_isSubmittingGateway
+                          ? () async {
+                              if (ApiService.authToken != null) {
+                                setState(() => _isSubmittingGateway = true);
+                                await _launchMidtransCheckout(
+                                  amount: _indomaretAmount,
+                                  methodName: 'Indomaret',
+                                  channel: 'indomaret',
+                                );
+                                if (mounted) {
+                                  setState(() => _isSubmittingGateway = false);
+                                }
+                              } else {
+                                setState(() {
+                                  _currentStep = TopUpStep.indomaretBarcode;
+                                });
+                              }
                             }
                           : null,
                       child: Center(
                         child: Text(
-                          'Konfirmasi',
+                          _isSubmittingGateway
+                              ? 'Menghubungkan Midtrans...'
+                              : 'Konfirmasi',
                           style: GoogleFonts.robotoSlab(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -2052,6 +2161,46 @@ class _TopUpScreenState extends State<TopUpScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: _isSubmittingGateway
+                              ? null
+                              : () async {
+                                  final topUpAmt = _indomaretAmount >= 10000
+                                      ? _indomaretAmount
+                                      : 50000;
+                                  setState(() => _isSubmittingGateway = true);
+                                  await _launchMidtransCheckout(
+                                    amount: topUpAmt,
+                                    methodName: 'Indomaret',
+                                    channel: 'indomaret',
+                                  );
+                                  if (mounted) {
+                                    setState(
+                                      () => _isSubmittingGateway = false,
+                                    );
+                                  }
+                                },
+                          icon: const Icon(Icons.payment_rounded, size: 18),
+                          label: Text(
+                            'Bayar via Midtrans Payment Link',
+                            style: GoogleFonts.robotoSlab(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFCA31FF),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -2081,11 +2230,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
               backgroundColor: const Color(0xFF300742),
             ),
           );
-          setState(() {
-            _currentStep = TopUpStep.pilihMetode;
-            _selectedMethodName = null;
-            _indomaretAmount = 0;
-          });
+          _goToBeranda();
         }),
       ],
     );
