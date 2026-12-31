@@ -111,8 +111,8 @@ class TransactionController extends Controller
 
         $gatewayUrl = null;
         if ($validated['type'] === 'topup' || ! $isWalletPayment) {
+            $channel = strtolower(trim((string) ($metadata['channel'] ?? '')));
             if ($awaitPayment && ! $useSnapOnly) {
-                $channel = strtolower((string) ($metadata['channel'] ?? ''));
                 $realVa = $this->createMidtransCoreVa($referenceNo, $totalAmount, $channel, $user->email, $validated['title']);
                 if ($realVa !== null) {
                     $metadata['virtual_account'] = $realVa;
@@ -125,7 +125,8 @@ class TransactionController extends Controller
                 $user->email,
                 $validated['title'],
                 phone: $user->phone,
-                strict: $useSnapOnly
+                strict: $useSnapOnly,
+                channel: $channel !== '' ? $channel : null
             );
             $gatewayUrl = $gatewaySession['url'];
             if ($useSnapOnly || $gatewaySession['mode'] === 'midtrans_payment_link') {

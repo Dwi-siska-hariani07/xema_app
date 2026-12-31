@@ -224,6 +224,10 @@ void main() {
     expect(find.text('Rp1.500'), findsOneWidget);
     expect(find.text('Rp 50.500'), findsNWidgets(2));
 
+    BankPaymentInstructionScreen.debugInboxBuilder =
+        (_) => const Scaffold(key: Key('pln-inbox-target'));
+    addTearDown(() => BankPaymentInstructionScreen.debugInboxBuilder = null);
+
     // Tap Bayar -> skips PinPlnScreen and opens BankPaymentInstructionScreen
     await tester.tap(find.text('Bayar'));
     await tester.pump();
@@ -235,14 +239,12 @@ void main() {
     expect(find.byType(BankPaymentInstructionScreen), findsOneWidget);
     expect(find.text('Nomor Virtual Account'), findsOneWidget);
 
-    // Wait 3s poll -> settles to BuktiTransaksiScreen without deducting Xema saldo
+    // Wait 3s poll -> settles directly to Inbox without deducting Xema saldo
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    expect(find.byType(BuktiTransaksiScreen), findsOneWidget);
-    expect(find.text('9999 8888 7777 6666'), findsOneWidget);
-    expect(find.text('5555'), findsOneWidget);
-    expect(find.text('Rp 1.500'), findsOneWidget);
+    expect(find.byKey(const Key('pln-inbox-target')), findsOneWidget);
+    expect(find.byType(BankPaymentInstructionScreen), findsNothing);
     expect(WalletService.saldo, initialSaldo);
   });
 
@@ -323,6 +325,10 @@ void main() {
     expect(find.text('Rp1.000'), findsOneWidget);
     expect(find.text('Rp 301.000'), findsNWidgets(2));
 
+    BankPaymentInstructionScreen.debugInboxBuilder =
+        (_) => const Scaffold(key: Key('pln-inbox-target'));
+    addTearDown(() => BankPaymentInstructionScreen.debugInboxBuilder = null);
+
     await tester.tap(find.text('Bayar'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -332,14 +338,12 @@ void main() {
     expect(find.text('ID Pembayaran / Referensi'), findsOneWidget);
     expect(find.text('99887766551'), findsOneWidget);
 
-    // Wait 3s poll -> settles to BuktiTransaksiScreen
+    // Wait 3s poll -> settles directly to Inbox
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    expect(find.byType(BuktiTransaksiScreen), findsOneWidget);
-    expect(find.text('Transaksi Sukses'), findsOneWidget);
-    expect(find.text('ADMIN BANK'), findsOneWidget);
-    expect(find.text('Rp 1.000'), findsOneWidget);
+    expect(find.byKey(const Key('pln-inbox-target')), findsOneWidget);
+    expect(find.byType(BankPaymentInstructionScreen), findsNothing);
   });
 
   testWidgets(
@@ -363,6 +367,7 @@ void main() {
           initialGatewayUrl:
               'https://app.sandbox.midtrans.com/snap/v4/redirection/pln-snap-open-1',
           openMidtransGatewayOnInit: true,
+          redirectToInboxOnSuccess: false,
           gatewayLauncher: (_, url) async {
             openedUrl = url;
             return true;

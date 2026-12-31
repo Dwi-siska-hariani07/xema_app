@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../beranda_screen.dart';
 import 'api_service.dart';
 import 'midtrans_webview_screen.dart';
 import 'wallet_service.dart';
@@ -10,6 +11,8 @@ import 'wallet_service.dart';
 /// Layar Menunggu Pembayaran Virtual Account Bank / E-Wallet.
 /// Memantau status transaksi di backend secara berkala hingga pembayaran selesai.
 class BankPaymentInstructionScreen extends StatefulWidget {
+  static WidgetBuilder? debugInboxBuilder;
+
   final String transactionType;
   final String title;
   final String targetNumber;
@@ -34,6 +37,8 @@ class BankPaymentInstructionScreen extends StatefulWidget {
   final String? initialGatewayUrl;
   final Future<bool?> Function(BuildContext context, String url)?
       gatewayLauncher;
+  final bool redirectToInboxOnSuccess;
+  final WidgetBuilder? inboxBuilder;
 
   const BankPaymentInstructionScreen({
     super.key,
@@ -59,6 +64,8 @@ class BankPaymentInstructionScreen extends StatefulWidget {
     this.preferMidtransSnapLink = false,
     this.initialGatewayUrl,
     this.gatewayLauncher,
+    this.redirectToInboxOnSuccess = true,
+    this.inboxBuilder,
   });
 
   @override
@@ -425,7 +432,10 @@ class _BankPaymentInstructionScreenState
     widget.onPlnSettled?.call(plnResult);
 
     if (ApiService.authToken != null) {
-      await ApiService.fetchTransactions();
+      await Future.wait([
+        ApiService.fetchTransactions(),
+        ApiService.fetchNotifications(),
+      ]);
     } else {
       WalletService.recordLocalTransactionOnly(
         title:
@@ -437,6 +447,27 @@ class _BankPaymentInstructionScreenState
     }
 
     if (!mounted) return;
+    if (widget.redirectToInboxOnSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pembayaran berhasil terverifikasi! Cek detailnya di Inbox.',
+            style: GoogleFonts.poppins(fontSize: 13),
+          ),
+          backgroundColor: const Color(0xFF300742),
+        ),
+      );
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: widget.inboxBuilder ??
+              BankPaymentInstructionScreen.debugInboxBuilder ??
+              (_) => const BerandaScreen(initialTabIndex: 2),
+        ),
+        (route) => false,
+      );
+      return;
+    }
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(

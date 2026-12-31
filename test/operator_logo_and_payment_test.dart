@@ -387,6 +387,7 @@ void main() {
             baseAmount: 12500,
             adminFee: 1000,
             initialTransactionId: 99,
+            redirectToInboxOnSuccess: false,
             pollInterval: const Duration(milliseconds: 150),
             statusChecker: (_) async {
               pollCalls++;
@@ -451,6 +452,7 @@ void main() {
                 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-pulsa-120',
             openMidtransGatewayOnInit: true,
             preferMidtransSnapLink: true,
+            redirectToInboxOnSuccess: false,
             gatewayLauncher: (context, url) async {
               openedUrl = url;
               return true;
@@ -543,6 +545,44 @@ void main() {
       await tester.tap(find.text('Buka Simulator Midtrans (Uji Coba)'));
       await tester.pumpAndSettle();
       expect(openedUrl, 'https://simulator.sandbox.midtrans.com/');
+    });
+
+    testWidgets(
+        'Settling gateway payment via Cek Status Pembayaran switches directly to Inbox tab by default',
+        (WidgetTester tester) async {
+      WalletService.reset();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BankPaymentInstructionScreen(
+            transactionType: 'pulsa',
+            title: '10.000',
+            targetNumber: '082273013438',
+            providerName: 'Telkomsel',
+            paymentMethodLabel: 'Transfer Bank BCA',
+            channelCode: 'bca',
+            baseAmount: 10000,
+            adminFee: 1500,
+            initialTransactionId: 122,
+            initialGatewayUrl:
+                'https://app.sandbox.midtrans.com/payment-links/pl-test-122',
+            openMidtransGatewayOnInit: false,
+            preferMidtransSnapLink: true,
+            statusChecker: (_) async => 'success',
+            inboxBuilder: (_) => const Scaffold(key: Key('inbox-tab-target')),
+            successReceiptBuilder: (_) => const SizedBox.shrink(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Cek Status Pembayaran'));
+      await tester.tap(find.text('Cek Status Pembayaran'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('inbox-tab-target')), findsOneWidget);
+      expect(find.byType(BankPaymentInstructionScreen), findsNothing);
     });
   });
 }
