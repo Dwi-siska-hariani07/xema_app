@@ -70,7 +70,7 @@ class _HistoryScreenState extends State<HistoryScreen>
     return Container(
       width: double.infinity,
       height: headerHeight,
-      color: const Color(0xFFD373FC),
+      color: const Color(0xFFA655D9),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -123,7 +123,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                           return Theme(
                             data: Theme.of(context).copyWith(
                               colorScheme: const ColorScheme.light(
-                                primary: Color(0xFFD373FC),
+                                primary: Color(0xFFA655D9),
                                 onPrimary: Colors.white,
                                 onSurface: AppColors.textDark,
                               ),
@@ -273,7 +273,7 @@ class _HistoryPendingTab extends StatelessWidget {
             height: 150,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFFF8E7FF).withValues(alpha: 0.7),
+              color: const Color(0xFFF3ECF9).withValues(alpha: 0.7),
             ),
           ),
           const Icon(
@@ -385,7 +385,7 @@ class _TransactionCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3D8FF), // Exact Figma Fill: #F3D8FF 100%
+        color: const Color(0xFFE8D9F6), // Exact Figma Fill: #F3D8FF 100%
         borderRadius: BorderRadius.circular(15), // Corner radius: 15
         border: Border.all(
           color: const Color(0xFF000000)

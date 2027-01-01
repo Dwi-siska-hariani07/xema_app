@@ -129,19 +129,19 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                   height: 600,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6E1FF),
+                      color: const Color(0xFFF3ECF9),
                       borderRadius: BorderRadius.circular(28),
                       boxShadow: [
                         BoxShadow(
                           color:
-                              const Color(0xFFCA31FF).withValues(alpha: 0.45),
+                              const Color(0xFF8B29C2).withValues(alpha: 0.45),
                           blurRadius: 24,
                           spreadRadius: 2,
                           offset: const Offset(0, 8),
                         ),
                         BoxShadow(
                           color:
-                              const Color(0xFFCA31FF).withValues(alpha: 0.20),
+                              const Color(0xFF8B29C2).withValues(alpha: 0.20),
                           blurRadius: 8,
                           spreadRadius: 0,
                           offset: const Offset(0, 2),
@@ -163,7 +163,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                                   width: 60,
                                   height: 60,
                                   fallbackIcon: Icons.check_circle,
-                                  fallbackColor: const Color(0xFFCA31FF),
+                                  fallbackColor: const Color(0xFF8B29C2),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
@@ -200,7 +200,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
 
                                 const SizedBox(height: 12),
                                 const Divider(
-                                  color: Color(0xFFD8C7E2),
+                                  color: Color(0xFFE8D9F6),
                                   height: 1,
                                   thickness: 1,
                                 ),
@@ -213,10 +213,10 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 28,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFFCA31FF),
+                                    color: const Color(0xFF8B29C2),
                                     shadows: [
                                       Shadow(
-                                        color: const Color(0xFFCA31FF)
+                                        color: const Color(0xFF8B29C2)
                                             .withValues(alpha: 0.38),
                                         blurRadius: 12,
                                         offset: const Offset(0, 2),
@@ -253,7 +253,7 @@ class EwalletDanaSuccessScreen extends StatelessWidget {
 
                                 const SizedBox(height: 12),
                                 const Divider(
-                                  color: Color(0xFFD8C7E2),
+                                  color: Color(0xFFE8D9F6),
                                   height: 1,
                                   thickness: 1,
                                 ),

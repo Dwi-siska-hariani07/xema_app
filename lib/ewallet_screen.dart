@@ -94,7 +94,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
                 Container(
                   width: 393,
                   height: 110,
-                  color: const Color(0xFFC736FE),
+                  color: const Color(0xFF8B29C2),
                   padding: const EdgeInsets.only(top: 45, left: 16, right: 18),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

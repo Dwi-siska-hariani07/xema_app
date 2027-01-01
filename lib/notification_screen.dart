@@ -306,7 +306,7 @@ class _FigmaNotifItemCard extends StatelessWidget {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3DEFF),
+                  color: const Color(0xFFE8D9F6),
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Icon(

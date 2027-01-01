@@ -161,12 +161,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool _rePasswordTouched = false;
 
   // Warna Presisi Sesuai Desain Figma Sign Up
-  static const Color _inputBgColor = Color(0xFFF3D8FF);
-  static const Color _strokeColor = Color(0xFFCA31FF);
+  static const Color _inputBgColor = Color(0xFFE8D9F6);
+  static const Color _strokeColor = Color(0xFF8B29C2);
   static const Color _textPurple = Color(0xFF570374);
-  static const Color _hintPurple = Color(0xFFC751EE);
+  static const Color _hintPurple = Color(0xFF8B29C2);
   static const Color _iconColor = Color(0xFF1E1E1E);
-  static const Color _btnDaftarColor = Color(0xFFCA31FF);
+  static const Color _btnDaftarColor = Color(0xFF8B29C2);
   static const Color _errorColor = Color(0xFFD32F2F);
   static const Color _validColor = Color(0xFF2E7D32);
 

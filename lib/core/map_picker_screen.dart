@@ -149,7 +149,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
         children: [
           if (!widget.viewOnly)
             Container(
-              color: const Color(0xFFF6EEF9),
+              color: const Color(0xFFF3ECF9),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: SizedBox(
                 height: 36,
@@ -169,7 +169,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                         ),
                       ),
                       backgroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0xFFD373FC)),
+                      side: const BorderSide(color: Color(0xFFA655D9)),
                       onPressed: () => _jumpToPreset(item),
                     );
                   },
@@ -191,7 +191,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                 children: [
                   const Icon(
                     Icons.location_on_rounded,
-                    color: Color(0xFFCA31FF),
+                    color: Color(0xFF8B29C2),
                     size: 20,
                   ),
                   const SizedBox(width: 6),
@@ -221,7 +221,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFCA31FF),
+                    backgroundColor: const Color(0xFF8B29C2),
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(

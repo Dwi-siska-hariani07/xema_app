@@ -63,7 +63,7 @@ class MidtransGatewayService
         $safeEmail = $email !== '' ? $email : 'pelanggan@xema.id';
 
         if ($serverKey !== '') {
-            $paymentLink = $this->tryCreatePaymentLink($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $channel);
+            $paymentLink = $this->tryCreatePaymentLink($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $finishUrl, $channel);
             if ($paymentLink !== null) {
                 return [
                     'url' => $paymentLink,
@@ -104,30 +104,20 @@ class MidtransGatewayService
         }
 
         try {
-            $response = Http::withBasicAuth($serverKey, '')
-                ->acceptJson()
-                ->timeout(7)
-                ->get(self::STATUS_BASE_URL . rawurlencode($orderId) . '/status');
-
-            if ($response->successful()) {
-                $normalized = $this->normalizeMidtransStatus(
-                    $response->json('transaction_status'),
-                    $response->json('fraud_status')
-                );
-                if ($normalized !== null) {
-                    return $normalized;
-                }
+            $v2 = $this->fetchV2Status($serverKey, $orderId);
+            if ($v2['status'] !== null) {
+                return $v2['status'];
             }
 
             // Jika transaksi dibuat lewat Payment Link dan status /v2 belum terbentuk (mis. 404), cek detail Payment Link
-            if ($response->status() === 404 || ($gatewayUrl !== null && str_contains($gatewayUrl, 'payment-links'))) {
+            if ($v2['http_status'] === 404 || ($gatewayUrl !== null && str_contains($gatewayUrl, 'payment-links'))) {
                 $plStatus = $this->checkPaymentLinkOrderStatus($serverKey, $orderId);
                 if ($plStatus !== null) {
                     return $plStatus;
                 }
             }
 
-            if ($response->status() === 403) {
+            if ($v2['http_status'] === 403) {
                 return $this->resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
             }
         } catch (\Throwable) {
@@ -135,6 +125,39 @@ class MidtransGatewayService
         }
 
         return null;
+    }
+
+    /**
+     * Memeriksa status order pada endpoint Core/Snap /v2/{orderId}/status.
+     *
+     * @return array{status: ?string, http_status: int}
+     */
+    private function fetchV2Status(string $serverKey, string $orderId): array
+    {
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(7)
+                ->get(self::STATUS_BASE_URL . rawurlencode($orderId) . '/status');
+
+            $normalized = null;
+            if ($response->successful()) {
+                $normalized = $this->normalizeMidtransStatus(
+                    $response->json('transaction_status'),
+                    $response->json('fraud_status')
+                );
+            }
+
+            return [
+                'status' => $normalized,
+                'http_status' => $response->status(),
+            ];
+        } catch (\Throwable) {
+            return [
+                'status' => null,
+                'http_status' => 0,
+            ];
+        }
     }
 
     /**
@@ -180,6 +203,7 @@ class MidtransGatewayService
         string $email,
         string $itemName,
         ?string $phone,
+        string $finishUrl,
         ?string $channel = null
     ): ?string {
         try {
@@ -202,6 +226,9 @@ class MidtransGatewayService
                     'quantity' => 1,
                     'name' => Str::limit($itemName, 45),
                 ]],
+                'callbacks' => [
+                    'finish' => $finishUrl,
+                ],
                 'usage_limit' => 1,
                 'expiry' => [
                     'duration' => 15,
@@ -309,12 +336,49 @@ class MidtransGatewayService
                 return null;
             }
 
-            $statusCandidate = $response->json('last_payment.transaction_status')
-                ?? $response->json('purchases.0.payment_status')
-                ?? $response->json('last_snap_transaction_status')
-                ?? $response->json('transaction_status');
+            $directStatus = $this->normalizeMidtransStatus(
+                $response->json('last_payment.transaction_status')
+                    ?? $response->json('last_snap_transaction_status')
+                    ?? $response->json('transaction_status'),
+                $response->json('last_payment.fraud_status')
+            );
+            if (in_array($directStatus, ['settlement', 'capture'], true)) {
+                return $directStatus;
+            }
 
-            return $this->normalizeMidtransStatus($statusCandidate, $response->json('last_payment.fraud_status'));
+            $fallbackStatus = $directStatus;
+            $purchases = $response->json('purchases');
+            if (is_array($purchases)) {
+                foreach (array_reverse($purchases) as $purchase) {
+                    if (! is_array($purchase)) {
+                        continue;
+                    }
+
+                    $purchaseStatus = $this->normalizeMidtransStatus(
+                        $purchase['payment_status'] ?? $purchase['transaction_status'] ?? null,
+                        $purchase['fraud_status'] ?? null
+                    );
+                    if (in_array($purchaseStatus, ['settlement', 'capture'], true)) {
+                        return $purchaseStatus;
+                    }
+                    if ($fallbackStatus === null && $purchaseStatus !== null) {
+                        $fallbackStatus = $purchaseStatus;
+                    }
+
+                    $childOrderId = trim((string) ($purchase['order_id'] ?? ''));
+                    if ($childOrderId !== '' && $childOrderId !== $orderId) {
+                        $childV2 = $this->fetchV2Status($serverKey, $childOrderId);
+                        if (in_array($childV2['status'], ['settlement', 'capture'], true)) {
+                            return $childV2['status'];
+                        }
+                        if ($childV2['status'] !== null && ($fallbackStatus === null || $fallbackStatus === 'pending')) {
+                            $fallbackStatus = $childV2['status'];
+                        }
+                    }
+                }
+            }
+
+            return $fallbackStatus;
         } catch (\Throwable) {
             return null;
         }

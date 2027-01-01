@@ -24,11 +24,11 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   bool _isSendingOtp = false;
 
   // Kode Warna Presisi Figma Xema
-  final Color primaryPurple = const Color(0xFFB952DD); // #B952DD Tombol Get OTP
+  final Color primaryPurple = const Color(0xFFA655D9); // #B952DD Tombol Get OTP
   final Color textDarkPurple = const Color(0xFF52086B); // #52086B Judul Forget Password
   final Color textDescription = const Color(0xFF570374); // #570374 Teks instruksi
   final Color inputBorderColor = const Color(0xFFD9D9D9); // #D9D9D9 Border input
-  final Color purpleBg50 = const Color(0x80CA31FF); // #CA31FF dengan 50% opacity (Figma Ellipse)
+  final Color purpleBg50 = const Color(0x808B29C2); // #CA31FF dengan 50% opacity (Figma Ellipse)
 
   void _onKeyPress(String val) {
     if (_phoneController.text.length >= 15) return;
@@ -486,7 +486,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                     right: 0,
                     child: Container(
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF8F5FA),
+                        color: Color(0xFFF3ECF9),
                         borderRadius:
                             BorderRadius.vertical(top: Radius.circular(24)),
                         boxShadow: [
@@ -525,7 +525,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFCA31FF),
+                                    color: const Color(0xFF8B29C2),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(

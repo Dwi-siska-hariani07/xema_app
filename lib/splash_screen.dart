@@ -65,7 +65,7 @@ class _SplashScreenState extends State<SplashScreen>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFCA31FF), // Warna solid Figma Splash Screen
+      backgroundColor: const Color(0xFF8B29C2), // Warna solid Figma Splash Screen
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _goToOnboarding, // Memungkinkan dosen atau mahasiswa mengetuk layar untuk langsung lanjut tanpa menunggu

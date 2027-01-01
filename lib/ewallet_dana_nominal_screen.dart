@@ -106,7 +106,7 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                     Container(
                       width: 393,
                       height: 110,
-                      color: const Color(0xFFC736FE),
+                      color: const Color(0xFF8B29C2),
                       padding:
                           const EdgeInsets.only(top: 45, left: 16, right: 18),
                       child: Row(
@@ -320,7 +320,7 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                                   width: 48,
                                   height: 48,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFC736FE),
+                                    color: const Color(0xFF8B29C2),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   alignment: Alignment.center,
@@ -389,7 +389,7 @@ class _EwalletDanaNominalScreenState extends State<EwalletDanaNominalScreen> {
                       onPressed: hasNominal ? _openConfirmPopup : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: hasNominal
-                            ? const Color(0xFFCA31FF)
+                            ? const Color(0xFF8B29C2)
                             : const Color(0xFFD4D4D4),
                         disabledBackgroundColor: const Color(0xFFD4D4D4),
                         foregroundColor: Colors.white,

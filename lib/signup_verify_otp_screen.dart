@@ -33,7 +33,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
   final Color textDarkPurple = const Color(0xFF52086B);
   final Color textDescription = const Color(0xFF570374);
   final Color boxBorderColor = const Color(0xFFD9D9D9);
-  final Color linkPurple = const Color(0xFFCA31FF);
+  final Color linkPurple = const Color(0xFF8B29C2);
   final Color keyBgColor = const Color(0xFFD9D9D9);
   final Color keyTextColor = const Color(0xFF000000);
 
@@ -319,7 +319,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                             decoration: BoxDecoration(
                               color: isExpired
                                   ? const Color(0xFFFFEBEE)
-                                  : const Color(0xFFF6E7FF),
+                                  : const Color(0xFFF3ECF9),
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Text(
@@ -359,7 +359,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: hasChar || isCurrent
-                                      ? const Color(0xFFCA31FF)
+                                      ? const Color(0xFF8B29C2)
                                       : boxBorderColor,
                                   width: hasChar || isCurrent ? 1.8 : 1.2,
                                 ),
@@ -484,7 +484,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
             height: 48,
             decoration: BoxDecoration(
               color: k.isHighlighted
-                  ? const Color(0xFFCA31FF)
+                  ? const Color(0xFF8B29C2)
                   : (k.isAction ? const Color(0xFFD0D0D0) : keyBgColor),
               borderRadius: BorderRadius.circular(14),
               boxShadow: [

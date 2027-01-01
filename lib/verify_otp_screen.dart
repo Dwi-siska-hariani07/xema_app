@@ -91,10 +91,10 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
   }
 
   // Warna Presisi Sesuai Figma
-  final Color primaryPurple = const Color(0xFFB952DD); // Warna solid tombol Verify (#B952DD)
+  final Color primaryPurple = const Color(0xFFA655D9); // Warna solid tombol Verify (#B952DD)
   final Color textDarkPurple = const Color(0xFF52086B); // Warna teks judul & deskripsi
   final Color boxBorderColor = const Color(0xFFD9D9D9); // Warna garis border kotak OTP
-  final Color linkPurple = const Color(0xFFB828EE); // Warna ungu link Resend
+  final Color linkPurple = const Color(0xFF8B29C2); // Warna ungu link Resend
 
   // Style font Pochaevsk resmi dari Google Fonts
   TextStyle pochaevskFont({
@@ -479,7 +479,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                     right: 0,
                     child: Container(
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF8F5FA),
+                        color: Color(0xFFF3ECF9),
                         borderRadius:
                             BorderRadius.vertical(top: Radius.circular(24)),
                         boxShadow: [
@@ -516,7 +516,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFCA31FF),
+                                    color: const Color(0xFF8B29C2),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(

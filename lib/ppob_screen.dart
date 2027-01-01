@@ -605,7 +605,7 @@ class _PaperPlanePainter extends CustomPainter {
     canvas.drawPath(path, paint);
 
     final foldPaint = Paint()
-      ..color = const Color(0xFFCA31FF)
+      ..color = const Color(0xFF8B29C2)
       ..strokeWidth = 1.3
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
@@ -749,7 +749,7 @@ class _EWalletFigmaPainter extends CustomPainter {
 
     // Garis lipatan / celah flap dompet di bagian atas
     final slitPaint = Paint()
-      ..color = const Color(0xFFF3EBF7)
+      ..color = const Color(0xFFF3ECF9)
       ..style = PaintingStyle.fill;
     final slitRRect = RRect.fromRectAndRadius(
       const Rect.fromLTWH(2.5, 3.2, 16.0, 1.8),
@@ -927,13 +927,13 @@ class _AnimatedOkButtonState extends State<_AnimatedOkButton> {
           height: widget.height,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.borderRadius),
-            color: const Color(0xFFCA31FF),
+            color: const Color(0xFF8B29C2),
             boxShadow: [
               BoxShadow(
                 color: _isHovered
                     ? const Color(
-                        0x80CA31FF) // Glow lebih terang saat disentuh kursor
-                    : const Color(0x4DCA31FF),
+                        0x808B29C2) // Glow lebih terang saat disentuh kursor
+                    : const Color(0x4D8B29C2),
                 blurRadius: _isHovered ? 20 : 14,
                 offset: _isHovered ? const Offset(0, 6) : const Offset(0, 5),
                 spreadRadius: _isHovered ? 2 : 0,
@@ -1305,7 +1305,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFD373FC),
+          backgroundColor: const Color(0xFFA655D9),
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back,
@@ -1495,11 +1495,11 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                       width: 52,
                       height: 52,
                       decoration: const BoxDecoration(
-                        color: Color(0xFFCA31FF),
+                        color: Color(0xFF8B29C2),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Color(0x60CA31FF),
+                            color: Color(0x608B29C2),
                             blurRadius: 10,
                             offset: Offset(0, 4),
                           ),
@@ -1897,7 +1897,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFD373FC),
+          backgroundColor: const Color(0xFFA655D9),
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back,
@@ -2176,7 +2176,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                                   height: 3,
                                   decoration: BoxDecoration(
                                     color: _selectedTab == 0
-                                        ? const Color(0xFFCA31FF)
+                                        ? const Color(0xFF8B29C2)
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
@@ -2208,7 +2208,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                                   height: 3,
                                   decoration: BoxDecoration(
                                     color: _selectedTab == 1
-                                        ? const Color(0xFFCA31FF)
+                                        ? const Color(0xFF8B29C2)
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
@@ -2317,18 +2317,18 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
             decoration: BoxDecoration(
               color:
-                  const Color(0xFFFBF2FF), // Warna card persis Figma (#FBF2FF)
+                  const Color(0xFFF3ECF9), // Warna card persis Figma (#FBF2FF)
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: (_isPressed || _isHovered)
-                    ? const Color(0xFFCA31FF)
+                    ? const Color(0xFF8B29C2)
                     : const Color(0xFFC5C3C8),
                 width: (_isPressed || _isHovered) ? 1.8 : 1.0,
               ),
               boxShadow: [
                 BoxShadow(
                   color: (_isPressed || _isHovered)
-                      ? const Color(0x28CA31FF)
+                      ? const Color(0x288B29C2)
                       : const Color(0x06000000),
                   blurRadius: (_isPressed || _isHovered) ? 8 : 3,
                   offset: const Offset(0, 2),
@@ -2602,11 +2602,11 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0x80EED0FB) : const Color(0xFFFAFAFA),
+          color: isSelected ? const Color(0x80E8D9F6) : const Color(0xFFFAFAFA),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color:
-                isSelected ? const Color(0xFFCA31FF) : const Color(0xFFE6E6E6),
+                isSelected ? const Color(0xFF8B29C2) : const Color(0xFFE6E6E6),
             width: 1.2,
           ),
         ),
@@ -2627,7 +2627,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
             if (isSelected)
               const Icon(
                 Icons.check_circle_rounded,
-                color: Color(0xFFCA31FF),
+                color: Color(0xFF8B29C2),
                 size: 20,
               ),
           ],
@@ -2727,7 +2727,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: active ? const Color(0xFFCA31FF) : const Color(0xFFBDBDBD),
+          color: active ? const Color(0xFF8B29C2) : const Color(0xFFBDBDBD),
           width: 2.0,
         ),
       ),
@@ -2737,7 +2737,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                 width: 12,
                 height: 12,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFCA31FF),
+                  color: Color(0xFF8B29C2),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -2771,12 +2771,12 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: selectedPaymentMethod == 'wallet'
-                  ? const Color(0xFFF9F0FD)
+                  ? const Color(0xFFF3ECF9)
                   : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selectedPaymentMethod == 'wallet'
-                    ? const Color(0xFFCA31FF)
+                    ? const Color(0xFF8B29C2)
                     : const Color(0xFFE0E0E0),
                 width: selectedPaymentMethod == 'wallet' ? 1.6 : 1.0,
               ),
@@ -2795,14 +2795,14 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                   height: 40,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFA82BFF), Color(0xFF6E0ECC)],
+                      colors: [Color(0xFF8B29C2), Color(0xFF6E0ECC)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x33A82BFF),
+                        color: Color(0x338B29C2),
                         blurRadius: 4,
                         offset: Offset(0, 2),
                       ),
@@ -2862,12 +2862,12 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: selectedPaymentMethod == 'bank'
-                  ? const Color(0xFFF9F0FD)
+                  ? const Color(0xFFF3ECF9)
                   : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selectedPaymentMethod == 'bank'
-                    ? const Color(0xFFCA31FF)
+                    ? const Color(0xFF8B29C2)
                     : const Color(0xFFE0E0E0),
                 width: selectedPaymentMethod == 'bank' ? 1.6 : 1.0,
               ),
@@ -2887,7 +2887,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0x14CA31FF),
+                        color: const Color(0x148B29C2),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -2927,7 +2927,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                 ),
                 if (selectedPaymentMethod == 'bank') ...[
                   const SizedBox(height: 14),
-                  const Divider(height: 1, color: Color(0xFFE8D7F1)),
+                  const Divider(height: 1, color: Color(0xFFE8D9F6)),
                   const SizedBox(height: 12),
                   _buildBankOption(
                       'bca', 'Bank BCA', 'assets/icons/btn_grid_bca.png'),
@@ -2969,12 +2969,12 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: selectedPaymentMethod == 'ewallet'
-                  ? const Color(0xFFF9F0FD)
+                  ? const Color(0xFFF3ECF9)
                   : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selectedPaymentMethod == 'ewallet'
-                    ? const Color(0xFFCA31FF)
+                    ? const Color(0xFF8B29C2)
                     : const Color(0xFFE0E0E0),
                 width: selectedPaymentMethod == 'ewallet' ? 1.6 : 1.0,
               ),
@@ -2994,7 +2994,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0x14CA31FF),
+                        color: const Color(0x148B29C2),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -3033,7 +3033,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                 ),
                 if (selectedPaymentMethod == 'ewallet') ...[
                   const SizedBox(height: 14),
-                  const Divider(height: 1, color: Color(0xFFE8D7F1)),
+                  const Divider(height: 1, color: Color(0xFFE8D9F6)),
                   const SizedBox(height: 12),
                   _buildEwalletOption('gopay', 'GoPay',
                       'assets/images/ewallet_gopay_icon.png',
@@ -3189,7 +3189,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFD373FC),
+        backgroundColor: const Color(0xFFA655D9),
         elevation: 0,
         leading: IconButton(
           icon:
@@ -3319,7 +3319,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                         height: 3,
                                         decoration: BoxDecoration(
                                           color: !isKuota
-                                              ? const Color(0xFFCA31FF)
+                                              ? const Color(0xFF8B29C2)
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(2),
@@ -3349,7 +3349,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                         height: 3,
                                         decoration: BoxDecoration(
                                           color: isKuota
-                                              ? const Color(0xFFCA31FF)
+                                              ? const Color(0xFF8B29C2)
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(2),
@@ -3490,11 +3490,11 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFF6E2FE),
+                                          color: const Color(0xFFF3ECF9),
                                           borderRadius:
                                               BorderRadius.circular(12),
                                           border: Border.all(
-                                            color: const Color(0xFFE0A8FB),
+                                            color: const Color(0xFFD5B3EE),
                                           ),
                                         ),
                                         child: Row(
@@ -3503,7 +3503,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                             const Icon(
                                               Icons.stars_rounded,
                                               size: 15,
-                                              color: Color(0xFF9024B5),
+                                              color: Color(0xFF68179A),
                                             ),
                                             const SizedBox(width: 5),
                                             Text(
@@ -3650,11 +3650,11 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                       width: 188,
                                       height: 46,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFCA31FF),
+                                        color: const Color(0xFF8B29C2),
                                         borderRadius: BorderRadius.circular(23),
                                         boxShadow: const [
                                           BoxShadow(
-                                            color: Color(0x50CA31FF),
+                                            color: Color(0x508B29C2),
                                             blurRadius: 8,
                                             offset: Offset(0, 3),
                                           ),
@@ -3850,7 +3850,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
           Container(
             height: 220,
             width: double.infinity,
-            color: const Color(0xFFD373FC),
+            color: const Color(0xFFA655D9),
           ),
 
           SafeArea(
@@ -3901,13 +3901,13 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6E2FE),
+                      color: const Color(0xFFF3ECF9),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                          color: const Color(0xFFECC2FE), width: 1.0),
+                          color: const Color(0xFFD5B3EE), width: 1.0),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x4DCA31FF),
+                          color: Color(0x4D8B29C2),
                           blurRadius: 20,
                           spreadRadius: 2,
                           offset: Offset(0, 8),
@@ -3932,7 +3932,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
                                 width: 67,
                                 height: 67,
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFFCA31FF),
+                                  color: Color(0xFF8B29C2),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Center(
@@ -3970,7 +3970,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
 
                         // GARIS PEMISAH FULL-WIDTH EDGE TO EDGE (Stroke persis Figma)
                         const Divider(
-                            color: Color(0xFFDCC4E8),
+                            color: Color(0xFFE8D9F6),
                             thickness: 1.2,
                             height: 1.2),
 
@@ -3985,11 +3985,11 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 26,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFFCA31FF),
+                                    color: const Color(0xFF8B29C2),
                                     letterSpacing: 0.8,
                                     shadows: const [
                                       Shadow(
-                                        color: Color(0x60CA31FF),
+                                        color: Color(0x608B29C2),
                                         blurRadius: 10,
                                         offset: Offset(0, 3),
                                       ),
@@ -4018,7 +4018,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
 
                         // GARIS PEMISAH FULL-WIDTH EDGE TO EDGE
                         const Divider(
-                            color: Color(0xFFDCC4E8),
+                            color: Color(0xFFE8D9F6),
                             thickness: 1.2,
                             height: 1.2),
 
@@ -4039,7 +4039,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
 
                         // GARIS PEMISAH FULL-WIDTH EDGE TO EDGE
                         const Divider(
-                            color: Color(0xFFDCC4E8),
+                            color: Color(0xFFE8D9F6),
                             thickness: 1.2,
                             height: 1.2),
 
@@ -4179,18 +4179,18 @@ class _AnimatedNominalCardState extends State<_AnimatedNominalCard> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: isActive
-                    ? const Color(0xFFF0D0FF)
-                    : const Color(0xFFF3D8FF),
+                    ? const Color(0xFFD5B3EE)
+                    : const Color(0xFFE8D9F6),
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
-                  color: const Color(0xFFCA31FF),
+                  color: const Color(0xFF8B29C2),
                   width: isActive ? 2.5 : 1.0,
                 ),
                 boxShadow: isActive
                     ? const [
                         BoxShadow(
                           color: Color(
-                              0x66CA31FF), // Glowing vibrant purple shadow
+                              0x668B29C2), // Glowing vibrant purple shadow
                           blurRadius: 12,
                           spreadRadius: 1,
                           offset: Offset(0, 4),
@@ -4463,7 +4463,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE2C8EF)),
+              border: Border.all(color: const Color(0xFFE8D9F6)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -4473,7 +4473,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                   height: 30,
                   child: CircularProgressIndicator(
                     strokeWidth: 3,
-                    color: Color(0xFFCA31FF),
+                    color: Color(0xFF8B29C2),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -4575,7 +4575,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEDDF4),
+                    color: const Color(0xFFE8D9F6),
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: const [
                       BoxShadow(
@@ -4815,11 +4815,11 @@ class _ListrikScreenState extends State<ListrikScreen> {
       width: double.infinity,
       height: 50,
       decoration: BoxDecoration(
-        color: const Color(0xFFCA31FF),
+        color: const Color(0xFF8B29C2),
         borderRadius: BorderRadius.circular(26),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x60CA31FF),
+            color: Color(0x608B29C2),
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -4852,7 +4852,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
       appBar: widget.isEmbedded
           ? null
           : AppBar(
-              backgroundColor: const Color(0xFFC764F6),
+              backgroundColor: const Color(0xFFA655D9),
               elevation: 0,
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back,
@@ -4893,11 +4893,11 @@ class _ListrikScreenState extends State<ListrikScreen> {
                       child: Container(
                         decoration: BoxDecoration(
                           color: _selectedType == 1
-                              ? const Color(0xFFEDD0F9)
-                              : const Color(0xFFF3D8FF),
+                              ? const Color(0xFFE8D9F6)
+                              : const Color(0xFFE8D9F6),
                           borderRadius: BorderRadius.circular(15),
                           border: Border.all(
-                              color: const Color(0xFFCA31FF), width: 1.0),
+                              color: const Color(0xFF8B29C2), width: 1.0),
                           boxShadow: const [
                             BoxShadow(
                               color: Color(0x26000000),
@@ -5318,7 +5318,7 @@ Future<void> _launchPlnPaymentFlow(
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE2C8EF)),
+            border: Border.all(color: const Color(0xFFE8D9F6)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -5328,7 +5328,7 @@ Future<void> _launchPlnPaymentFlow(
                 height: 30,
                 child: CircularProgressIndicator(
                   strokeWidth: 3,
-                  color: Color(0xFFCA31FF),
+                  color: Color(0xFF8B29C2),
                 ),
               ),
               const SizedBox(height: 14),
@@ -5519,7 +5519,7 @@ class _KonfirmasiPembayaranTagihanScreenState
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFC764F6),
+        backgroundColor: const Color(0xFFA655D9),
         elevation: 0,
         leading: IconButton(
           icon:
@@ -5683,7 +5683,7 @@ class _KonfirmasiPembayaranTagihanScreenState
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x4DCA31FF),
+                      color: Color(0x4D8B29C2),
                       blurRadius: 14,
                       offset: Offset(0, 5),
                     ),
@@ -5707,7 +5707,7 @@ class _KonfirmasiPembayaranTagihanScreenState
                     statusFetcher: widget.statusFetcher,
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFCA31FF),
+                    backgroundColor: const Color(0xFF8B29C2),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(28),
                     ),
@@ -5834,7 +5834,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFD373FC),
+        backgroundColor: const Color(0xFFA655D9),
         elevation: 0,
         leading: IconButton(
           icon:
@@ -6162,11 +6162,11 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                       height: 52,
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFCA31FF),
+                        color: const Color(0xFF8B29C2),
                         borderRadius: BorderRadius.circular(28),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x60CA31FF),
+                            color: Color(0x608B29C2),
                             blurRadius: 10,
                             offset: Offset(0, 4),
                           ),
@@ -6269,7 +6269,7 @@ class PinPlnScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE2C8EF)),
+              border: Border.all(color: const Color(0xFFE8D9F6)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -6279,7 +6279,7 @@ class PinPlnScreen extends StatelessWidget {
                   height: 30,
                   child: CircularProgressIndicator(
                     strokeWidth: 3,
-                    color: Color(0xFFCA31FF),
+                    color: Color(0xFF8B29C2),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -6541,7 +6541,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
             right: 0,
             height: topPadding + 215,
             child: Container(
-              color: const Color(0xFFD373FC),
+              color: const Color(0xFFA655D9),
             ),
           ),
 
@@ -6591,7 +6591,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF6E1FF),
+                      color: Color(0xFFF3ECF9),
                       borderRadius: BorderRadius.only(
                         topLeft: Radius.circular(34),
                         topRight: Radius.circular(34),
@@ -6599,16 +6599,16 @@ class BuktiTransaksiScreen extends StatelessWidget {
                         bottomRight: Radius.circular(0),
                       ),
                       border: Border(
-                        top: BorderSide(color: Color(0xFFE2C8EF), width: 1.0),
-                        left: BorderSide(color: Color(0xFFE2C8EF), width: 1.0),
-                        right: BorderSide(color: Color(0xFFE2C8EF), width: 1.0),
+                        top: BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
+                        left: BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
+                        right: BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
                         bottom:
-                            BorderSide(color: Color(0xFFE2C8EF), width: 1.0),
+                            BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
                       ),
                       boxShadow: [
                         BoxShadow(
                           color: Color(
-                              0x66CA31FF), // 40% Pure Glowing Magenta Shadow
+                              0x668B29C2), // 40% Pure Glowing Magenta Shadow
                           blurRadius: 24,
                           spreadRadius: 3,
                           offset: Offset(0, 10),
@@ -6639,10 +6639,10 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     height: 62,
                                     decoration: const BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xFFCA31FF),
+                                      color: Color(0xFF8B29C2),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Color(0x66CA31FF),
+                                          color: Color(0x668B29C2),
                                           blurRadius: 14,
                                           offset: Offset(0, 5),
                                         ),
@@ -6674,7 +6674,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFDDBAEA),
+                                      color: const Color(0xFFE8D9F6),
                                       borderRadius: BorderRadius.circular(16),
                                       boxShadow: const [
                                         BoxShadow(
@@ -6795,7 +6795,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     height: 58,
                                     decoration: const BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xFFCA31FF),
+                                      color: Color(0xFF8B29C2),
                                     ),
                                     child: const Icon(
                                       Icons.check,
@@ -6877,7 +6877,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                             const Padding(
                               padding: EdgeInsets.symmetric(horizontal: 20),
                               child: Divider(
-                                  color: Color(0xFFE2C8EF), thickness: 1),
+                                  color: Color(0xFFE8D9F6), thickness: 1),
                             ),
 
                             // SECTION 2: KOTAK TOKEN 20 DIGIT
@@ -6902,7 +6902,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFDDBAEA),
+                                      color: const Color(0xFFE8D9F6),
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Row(
@@ -6959,7 +6959,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 12),
                                   const Divider(
-                                      color: Color(0xFFE2C8EF), thickness: 1),
+                                      color: Color(0xFFE8D9F6), thickness: 1),
                                   const SizedBox(height: 10),
                                   _buildReceiptRow('NOMINAL', effectiveNominal),
                                   const SizedBox(height: 8),
@@ -6975,7 +6975,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                             const Padding(
                               padding: EdgeInsets.symmetric(horizontal: 20),
                               child: Divider(
-                                  color: Color(0xFFE2C8EF), thickness: 1),
+                                  color: Color(0xFFE8D9F6), thickness: 1),
                             ),
 
                             // SECTION 4: TOTAL ROW

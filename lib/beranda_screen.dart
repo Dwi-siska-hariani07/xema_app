@@ -170,7 +170,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                     )
                                   : Icon(
                                       Icons.person,
-                                      color: const Color(0xFFCA31FF),
+                                      color: const Color(0xFF8B29C2),
                                       size: 26 * scale,
                                     ),
                             );
@@ -432,8 +432,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       width: active ? 20 * scale : 6 * scale,
                       decoration: BoxDecoration(
                         color: active
-                            ? const Color(0xFFCA31FF)
-                            : const Color(0xFFDDC2EB),
+                            ? const Color(0xFF8B29C2)
+                            : const Color(0xFFE8D9F6),
                         borderRadius: BorderRadius.circular(999),
                       ),
                     );
@@ -551,9 +551,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            hoverColor: const Color(0x28CA31FF),
-            splashColor: const Color(0x48CA31FF),
-            highlightColor: const Color(0x28CA31FF),
+            hoverColor: const Color(0x288B29C2),
+            splashColor: const Color(0x488B29C2),
+            highlightColor: const Color(0x288B29C2),
             onTap: onTap,
           ),
         ),
@@ -597,10 +597,10 @@ class XemaBottomNavBar extends StatelessWidget {
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
             child: Container(
               decoration: const BoxDecoration(
-                color: Color(0xFFF3D8FF),
+                color: Color(0xFFE8D9F6),
                 border: Border(
                   top: BorderSide(
-                    color: Color(0xCCE5B8FB),
+                    color: Color(0xCCD5B3EE),
                     width: 1.2,
                   ),
                 ),

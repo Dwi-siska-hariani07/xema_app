@@ -305,7 +305,8 @@ class _BankPaymentInstructionScreenState
                 builder: (_) => MidtransWebViewScreen(
                   paymentUrl: url,
                   title: 'Pembayaran Midtrans',
-                  confirmLabel: 'Cek Status Pembayaran',
+                  confirmLabel: 'Cek Status',
+                  simulatorChannel: widget.channelCode,
                 ),
               ),
             );
@@ -328,19 +329,22 @@ class _BankPaymentInstructionScreenState
 
     setState(() => _isOpeningGateway = true);
     try {
+      final targetSimulatorUrl =
+          MidtransWebViewScreen.simulatorUrlForChannel(widget.channelCode);
       final completed = widget.gatewayLauncher != null
           ? await widget.gatewayLauncher!(
               context,
-              MidtransWebViewScreen.simulatorUrl,
+              targetSimulatorUrl,
             )
           : await Navigator.push<bool>(
               context,
               MaterialPageRoute(
-                builder: (_) => const MidtransWebViewScreen(
-                  paymentUrl: MidtransWebViewScreen.simulatorUrl,
+                builder: (_) => MidtransWebViewScreen(
+                  paymentUrl: targetSimulatorUrl,
                   title: 'Midtrans Payment Simulator',
                   confirmLabel: 'Selesai & Cek Status',
                   showSimulatorShortcut: false,
+                  simulatorChannel: widget.channelCode,
                 ),
               ),
             );
@@ -525,9 +529,9 @@ class _BankPaymentInstructionScreenState
                 '4. Selesaikan pembayaran. Status transaksi akan otomatis diperbarui setelah terverifikasi.');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F1FA),
+      backgroundColor: const Color(0xFFF3ECF9),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFD373FC),
+        backgroundColor: const Color(0xFFA655D9),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF52086B)),
@@ -551,7 +555,7 @@ class _BankPaymentInstructionScreenState
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF52086B), Color(0xFF9C27B0)],
+                  colors: [Color(0xFF52086B), Color(0xFF8B29C2)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -656,10 +660,10 @@ class _BankPaymentInstructionScreenState
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF9F0FD),
+                        color: const Color(0xFFF3ECF9),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFFCA31FF),
+                          color: const Color(0xFF8B29C2),
                           width: 1.4,
                         ),
                       ),
@@ -686,7 +690,7 @@ class _BankPaymentInstructionScreenState
                             icon: const Icon(Icons.copy_rounded, size: 16),
                             label: const Text('Salin'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFCA31FF),
+                              backgroundColor: const Color(0xFF8B29C2),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -706,10 +710,10 @@ class _BankPaymentInstructionScreenState
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF9F0FD),
+                        color: const Color(0xFFF3ECF9),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFFE7B8FA),
+                          color: const Color(0xFFD5B3EE),
                           width: 1.1,
                         ),
                       ),
@@ -757,7 +761,7 @@ class _BankPaymentInstructionScreenState
                   ),
                   if (_isLoadingGateway) ...[
                     const SizedBox(height: 14),
-                    const LinearProgressIndicator(color: Color(0xFFCA31FF)),
+                    const LinearProgressIndicator(color: Color(0xFF8B29C2)),
                   ],
                 ],
               ),
@@ -809,7 +813,7 @@ class _BankPaymentInstructionScreenState
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFCA31FF),
+                    backgroundColor: const Color(0xFF8B29C2),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(26),
@@ -837,7 +841,7 @@ class _BankPaymentInstructionScreenState
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFD373FC)),
+                    side: const BorderSide(color: Color(0xFFA655D9)),
                     backgroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
@@ -868,7 +872,7 @@ class _BankPaymentInstructionScreenState
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFD373FC)),
+                    side: const BorderSide(color: Color(0xFFA655D9)),
                     backgroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
@@ -880,11 +884,11 @@ class _BankPaymentInstructionScreenState
               Container(
                 height: 52,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCA31FF),
+                  color: const Color(0xFF8B29C2),
                   borderRadius: BorderRadius.circular(26),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x40CA31FF),
+                      color: Color(0x408B29C2),
                       blurRadius: 8,
                       offset: Offset(0, 3),
                     ),

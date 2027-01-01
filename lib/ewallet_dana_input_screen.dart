@@ -197,7 +197,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                     Container(
                       width: 393,
                       height: 110,
-                      color: const Color(0xFFC736FE),
+                      color: const Color(0xFF8B29C2),
                       padding:
                           const EdgeInsets.only(top: 45, left: 16, right: 18),
                       child: Row(
@@ -399,7 +399,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                       onPressed: _onContinue,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _isReadyToContinue
-                            ? const Color(0xFFCA31FF)
+                            ? const Color(0xFF8B29C2)
                             : const Color(0xFFD4D4D4),
                         foregroundColor: _isReadyToContinue
                             ? Colors.white

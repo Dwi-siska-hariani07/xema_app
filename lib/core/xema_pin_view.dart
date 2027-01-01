@@ -226,7 +226,7 @@ class _XemaPinViewState extends State<XemaPinView> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFCA31FF),
+              backgroundColor: const Color(0xFF8B29C2),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -357,7 +357,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                               child: const Center(
                                 child: Icon(
                                   Icons.vpn_key_rounded,
-                                  color: Color(0xFFCA31FF),
+                                  color: Color(0xFF8B29C2),
                                   size: 40,
                                 ),
                               ),
@@ -408,7 +408,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                                               height: 18,
                                               decoration: const BoxDecoration(
                                                 shape: BoxShape.circle,
-                                                color: Color(0xFFCA31FF),
+                                                color: Color(0xFF8B29C2),
                                               ),
                                             ))
                                       : Container(
@@ -569,11 +569,11 @@ class _XemaPinViewState extends State<XemaPinView> {
                     width: 44,
                     height: 44,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFCA31FF),
+                      color: Color(0xFF8B29C2),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0x50CA31FF),
+                          color: Color(0x508B29C2),
                           blurRadius: 8,
                           offset: Offset(0, 3),
                         ),

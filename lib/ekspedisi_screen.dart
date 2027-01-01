@@ -205,7 +205,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(Icons.local_shipping_rounded, color: Color(0xFFCA31FF)),
+            const Icon(Icons.local_shipping_rounded, color: Color(0xFF8B29C2)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -228,7 +228,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFCA31FF),
+              backgroundColor: const Color(0xFF8B29C2),
               foregroundColor: Colors.white,
             ),
             onPressed: () {
@@ -257,9 +257,9 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F1FA),
+      backgroundColor: const Color(0xFFF3ECF9),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFD373FC),
+        backgroundColor: const Color(0xFFA655D9),
         foregroundColor: const Color(0xFF52086B),
         elevation: 0,
         title: Text(
@@ -396,13 +396,13 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF9F0FD),
+                    color: const Color(0xFFF3ECF9),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFD373FC)),
+                    border: Border.all(color: const Color(0xFFA655D9)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.location_on, color: Color(0xFFCA31FF)),
+                      const Icon(Icons.location_on, color: Color(0xFF8B29C2)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -445,7 +445,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
             const Center(
               child: Padding(
                 padding: EdgeInsets.all(20),
-                child: CircularProgressIndicator(color: Color(0xFFCA31FF)),
+                child: CircularProgressIndicator(color: Color(0xFF8B29C2)),
               ),
             )
           else
@@ -459,11 +459,11 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFF9F0FD) : Colors.white,
+                    color: isSelected ? const Color(0xFFF3ECF9) : Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: isSelected
-                          ? const Color(0xFFCA31FF)
+                          ? const Color(0xFF8B29C2)
                           : const Color(0xFFE0E0E0),
                       width: isSelected ? 1.8 : 1.0,
                     ),
@@ -523,7 +523,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
             child: ElevatedButton(
               onPressed: _isSubmittingShipment ? null : _submitShipment,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFCA31FF),
+                backgroundColor: const Color(0xFF8B29C2),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(26),
@@ -548,7 +548,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
   Widget _buildShipmentsListTab() {
     if (_isLoadingShipments) {
       return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFCA31FF)),
+        child: CircularProgressIndicator(color: Color(0xFF8B29C2)),
       );
     }
     if (_myShipments.isEmpty) {
@@ -618,7 +618,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3E5F5),
+                        color: const Color(0xFFF3ECF9),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(

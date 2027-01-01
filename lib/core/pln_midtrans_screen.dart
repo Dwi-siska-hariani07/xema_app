@@ -238,7 +238,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFFE2C8EF)),
+          side: const BorderSide(color: Color(0xFFE8D9F6)),
         ),
         title: Text(
           'Transaksi Masih Pending',
@@ -259,7 +259,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
               'Lanjutkan Bayar',
               style: GoogleFonts.robotoSlab(
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFFCA31FF),
+                color: const Color(0xFF8B29C2),
               ),
             ),
           ),
@@ -294,7 +294,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFD373FC),
+        backgroundColor: const Color(0xFFA655D9),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF52086B), size: 26),
@@ -335,9 +335,9 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF6E1FF),
+              color: const Color(0xFFF3ECF9),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2C8EF)),
+              border: Border.all(color: const Color(0xFFE8D9F6)),
             ),
             child: Row(
               children: [
@@ -384,7 +384,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                       decoration: BoxDecoration(
                         color: isFailedOrExpired
                             ? const Color(0xFFC62828)
-                            : const Color(0xFFCA31FF),
+                            : const Color(0xFF8B29C2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -434,7 +434,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                       ? () => Navigator.pop(context)
                       : () => _checkStatus(silent: false)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFCA31FF),
+                backgroundColor: const Color(0xFF8B29C2),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(26),
@@ -466,9 +466,9 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: const Color(0xFFF6E1FF),
+            color: const Color(0xFFF3ECF9),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE2C8EF)),
+            border: Border.all(color: const Color(0xFFE8D9F6)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -480,7 +480,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                 size: 52,
                 color: isFailed
                     ? const Color(0xFFC62828)
-                    : const Color(0xFFCA31FF),
+                    : const Color(0xFF8B29C2),
               ),
               const SizedBox(height: 12),
               Text(

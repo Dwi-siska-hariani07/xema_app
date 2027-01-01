@@ -174,7 +174,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFCA31FF),
+                          backgroundColor: const Color(0xFF8B29C2),
                           foregroundColor: Colors.white,
                           elevation: 4,
                           padding: EdgeInsets.zero,

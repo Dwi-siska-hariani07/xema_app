@@ -454,4 +454,63 @@ class PulsaMidtransCheckoutTest extends TestCase
             });
         }
     }
+
+    public function test_dana_payment_link_includes_callbacks_finish_and_verifies_child_order_id_from_purchases(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        $parentOrderId = 'XM-PULSA-DANA-999';
+        $childOrderId = 'XM-PULSA-DANA-999-1704099999';
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v1/payment-links' => Http::response([
+                'order_id' => $parentOrderId,
+                'payment_url' => 'https://app.sandbox.midtrans.com/payment-links/link-dana-999',
+            ], 200),
+            "https://api.sandbox.midtrans.com/v2/{$parentOrderId}/status" => Http::response([
+                'status_code' => '404',
+                'status_message' => "Transaction doesn't exist.",
+            ], 404),
+            "https://api.sandbox.midtrans.com/v1/payment-links/{$parentOrderId}" => Http::response([
+                'payment_link_id' => $parentOrderId,
+                'purchases' => [
+                    [
+                        'order_id' => $childOrderId,
+                        'payment_status' => 'PENDING',
+                        'payment_method' => 'dana',
+                    ],
+                ],
+            ], 200),
+            "https://api.sandbox.midtrans.com/v2/{$childOrderId}/status" => Http::response([
+                'status_code' => '200',
+                'order_id' => $childOrderId,
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+            ], 200),
+        ]);
+
+        $gateway = app(\App\Services\MidtransGatewayService::class);
+        $link = $gateway->createCheckoutLink(
+            $parentOrderId,
+            11500,
+            'annisa@example.com',
+            'Pulsa Telkomsel 10.000',
+            finishUrl: 'https://xema.local/payment/finish',
+            channel: 'dana'
+        );
+
+        $this->assertSame('midtrans_payment_link', $link['mode']);
+        $this->assertSame('https://app.sandbox.midtrans.com/payment-links/link-dana-999', $link['url']);
+
+        Http::assertSent(function (HttpClientRequest $req) {
+            return str_contains($req->url(), '/v1/payment-links')
+                && $req->method() === 'POST'
+                && ($req['enabled_payments'] ?? null) === ['dana']
+                && ($req['callbacks']['finish'] ?? null) === 'https://xema.local/payment/finish';
+        });
+
+        $resolvedStatus = $gateway->checkOrderStatus($parentOrderId, $link['url']);
+        $this->assertSame('settlement', $resolvedStatus);
+    }
 }

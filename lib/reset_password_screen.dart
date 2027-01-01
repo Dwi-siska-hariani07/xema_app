@@ -28,7 +28,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool _isSubmitting = false;
 
   // Warna Presisi Sesuai Figma
-  final Color primaryPurple = const Color(0xFFB952DD); // #B952DD Tombol Reset
+  final Color primaryPurple = const Color(0xFFA655D9); // #B952DD Tombol Reset
   final Color textDarkPurple = const Color(0xFF1E1E1E); // Warna icon back arrow hitam presisi Figma
   final Color inputBorderColor = const Color(0xFFD9D9D9); // #D9D9D9 Border input
 
@@ -461,7 +461,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                 height: 76,
                                 decoration: const BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Color(0xFFB952DD),
+                                  color: Color(0xFFA655D9),
                                 ),
                                 child: const Icon(
                                   Icons.check_rounded,
@@ -501,8 +501,8 @@ class _FigmaResetMonitorPainter extends CustomPainter {
     final h = size.height;
 
     final monitorRect = Rect.fromLTWH(0, 0, w, h * 0.78);
-    final screenPaint = Paint()..color = const Color(0xFFF1D4FC);
-    final purplePaint = Paint()..color = const Color(0xFFCF42F8);
+    final screenPaint = Paint()..color = const Color(0xFFD5B3EE);
+    final purplePaint = Paint()..color = const Color(0xFF8B29C2);
 
     // 1. Layar monitor pastel lavender
     canvas.drawRRect(

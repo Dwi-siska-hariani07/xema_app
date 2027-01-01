@@ -64,7 +64,7 @@ class _GameScreenState extends State<GameScreen> {
                     _openGameTopUp(game);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFCA31FF),
+                    backgroundColor: const Color(0xFF8B29C2),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
                     ),
@@ -99,7 +99,7 @@ class _GameScreenState extends State<GameScreen> {
             // ========================================================
             Container(
               width: double.infinity,
-              color: const Color(0xFFD373FC),
+              color: const Color(0xFFA655D9),
               child: SafeArea(
                 bottom: false,
                 child: Stack(

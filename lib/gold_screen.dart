@@ -135,7 +135,7 @@ class _GoldScreenState extends State<GoldScreen> {
           Container(
             width: double.infinity,
             height: 68 + MediaQuery.paddingOf(context).top,
-            color: const Color(0xFFD373FC),
+            color: const Color(0xFFA655D9),
             padding: EdgeInsets.only(
                 top: MediaQuery.paddingOf(context).top, left: 12, right: 16),
             child: Row(
@@ -188,7 +188,7 @@ class _GoldScreenState extends State<GoldScreen> {
                     padding: const EdgeInsets.symmetric(
                         vertical: 20, horizontal: 17),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3D8FF),
+                      color: const Color(0xFFE8D9F6),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: const [
                         BoxShadow(
@@ -241,7 +241,7 @@ class _GoldScreenState extends State<GoldScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFCA31FF),
+                            color: const Color(0xFF8B29C2),
                             borderRadius: BorderRadius.circular(15.5),
                             border: Border.all(color: Colors.white, width: 1.2),
                             boxShadow: const [
@@ -286,7 +286,7 @@ class _GoldScreenState extends State<GoldScreen> {
                         child: Container(
                           height: 84,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3D8FF),
+                            color: const Color(0xFFE8D9F6),
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: const [
                               BoxShadow(
@@ -333,7 +333,7 @@ class _GoldScreenState extends State<GoldScreen> {
                         child: Container(
                           height: 84,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3D8FF),
+                            color: const Color(0xFFE8D9F6),
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: const [
                               BoxShadow(

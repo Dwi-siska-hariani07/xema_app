@@ -24,13 +24,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _showSuccessPopup = false;
 
-  final Color figmaPurple = const Color(0xFFE498FF);
+  final Color figmaPurple = const Color(0xFFD5B3EE);
   final Color titlePurple = const Color(0xFF1C0823);
   final Color descPurple = const Color(0xFF1E1E1E);
   final Color inputBorderColor = const Color(0xFFD9D9D9);
   final Color iconPurple = const Color(0xFF772096);
-  final Color saveBtnActive = const Color(0xFF9024B5);
-  final Color saveBtnDisabled = const Color(0xFFD185EC);
+  final Color saveBtnActive = const Color(0xFF68179A);
+  final Color saveBtnDisabled = const Color(0xFFA655D9);
 
   @override
   void initState() {
@@ -346,7 +346,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               height: 76,
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Color(0xFFCA31FF),
+                                color: Color(0xFF8B29C2),
                               ),
                               child: const Icon(
                                 Icons.check_rounded,

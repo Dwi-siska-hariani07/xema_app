@@ -343,7 +343,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                       ),
                                     ),
                                     selected: selectedBank == bank,
-                                    selectedColor: const Color(0xFFCA31FF),
+                                    selectedColor: const Color(0xFF8B29C2),
                                     onSelected: (_) => setSheetState(
                                         () => selectedBank = bank),
                                   ))
@@ -377,7 +377,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                       ),
                                     ),
                                     selected: selectedEwallet == ew,
-                                    selectedColor: const Color(0xFFCA31FF),
+                                    selectedColor: const Color(0xFF8B29C2),
                                     onSelected: (_) => setSheetState(
                                         () => selectedEwallet = ew),
                                   ))
@@ -599,7 +599,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFCA31FF),
+                              backgroundColor: const Color(0xFF8B29C2),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(22),
                               ),
@@ -639,11 +639,11 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFAF0FE) : Colors.grey[50],
+          color: isSelected ? const Color(0xFFF3ECF9) : Colors.grey[50],
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFFCA31FF)
+                ? const Color(0xFF8B29C2)
                 : const Color(0xFFE0E0E0),
             width: isSelected ? 1.5 : 1,
           ),
@@ -654,7 +654,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
               icon,
               size: 22,
               color:
-                  isSelected ? const Color(0xFFCA31FF) : Colors.grey[700],
+                  isSelected ? const Color(0xFF8B29C2) : Colors.grey[700],
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -684,7 +684,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                   ? Icons.radio_button_checked
                   : Icons.radio_button_off,
               size: 20,
-              color: isSelected ? const Color(0xFFCA31FF) : Colors.grey[400],
+              color: isSelected ? const Color(0xFF8B29C2) : Colors.grey[400],
             ),
           ],
         ),
@@ -735,7 +735,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
             // ========================================================
             Container(
               width: double.infinity,
-              color: const Color(0xFFD373FC),
+              color: const Color(0xFFA655D9),
               child: SafeArea(
                 bottom: false,
                 child: Stack(
@@ -842,7 +842,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFFE7A6FF),
+                                      color: const Color(0xFFD5B3EE),
                                     ),
                                   ),
                                 ],
@@ -863,7 +863,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                       margin: const EdgeInsets.symmetric(horizontal: 18),
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFAF0FE),
+                        color: const Color(0xFFF3ECF9),
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: const [
                           BoxShadow(
@@ -966,7 +966,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                 onPressed: _onLanjutkan,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: _isAccountReady
-                                      ? const Color(0xFFCA31FF)
+                                      ? const Color(0xFF8B29C2)
                                       : const Color(0xFFD4D4D4),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(20),
@@ -1038,7 +1038,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isActive ? const Color(0xFFCA31FF) : const Color(0xFFE0E0E0),
+          color: isActive ? const Color(0xFF8B29C2) : const Color(0xFFE0E0E0),
           width: 1.5,
         ),
         boxShadow: const [

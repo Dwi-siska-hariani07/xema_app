@@ -257,7 +257,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide:
-                      const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
+                      const BorderSide(color: Color(0xFF8B29C2), width: 1.5),
                 ),
               ),
             ),
@@ -273,7 +273,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFCA31FF),
+              backgroundColor: const Color(0xFF8B29C2),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
             ),
@@ -353,7 +353,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide:
-                        const BorderSide(color: Color(0xFFCA31FF), width: 1.5),
+                        const BorderSide(color: Color(0xFF8B29C2), width: 1.5),
                   ),
                 ),
                 onChanged: (val) {
@@ -374,7 +374,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFCA31FF),
+                backgroundColor: const Color(0xFF8B29C2),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
@@ -536,7 +536,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFCA31FF),
+                backgroundColor: const Color(0xFF8B29C2),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
@@ -635,8 +635,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 16),
             ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Color(0xFFF3E5F5),
-                child: Icon(Icons.camera_alt_rounded, color: Color(0xFFCA31FF)),
+                backgroundColor: Color(0xFFF3ECF9),
+                child: Icon(Icons.camera_alt_rounded, color: Color(0xFF8B29C2)),
               ),
               title: Text(
                 'Ambil Foto dengan Kamera',
@@ -650,9 +650,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Color(0xFFF3E5F5),
+                backgroundColor: Color(0xFFF3ECF9),
                 child:
-                    Icon(Icons.photo_library_rounded, color: Color(0xFFCA31FF)),
+                    Icon(Icons.photo_library_rounded, color: Color(0xFF8B29C2)),
               ),
               title: Text(
                 'Pilih dari Galeri Foto',
@@ -778,7 +778,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ListTile(
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFFEDE7F6),
-                child: Icon(Icons.image_outlined, color: Color(0xFFCA31FF)),
+                child: Icon(Icons.image_outlined, color: Color(0xFF8B29C2)),
               ),
               title: Text(
                 'Pilih dari Galeri Foto',
@@ -914,7 +914,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 Row(
                   children: [
                     const Icon(Icons.badge_rounded,
-                        color: Color(0xFFCA31FF), size: 22),
+                        color: Color(0xFF8B29C2), size: 22),
                     const SizedBox(width: 8),
                     Text(
                       'Simulasi KTP',
@@ -1116,7 +1116,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFCA31FF),
+                    backgroundColor: const Color(0xFF8B29C2),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     shape: RoundedRectangleBorder(
@@ -1233,7 +1233,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(3),
                             decoration: const BoxDecoration(
-                              color: Color(0xFFCA31FF),
+                              color: Color(0xFF8B29C2),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -1323,7 +1323,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 height: 52,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFCA31FF),
+                    backgroundColor: const Color(0xFF8B29C2),
                     elevation: 3,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

@@ -34,7 +34,7 @@ class DaftarMenuScreen extends StatelessWidget {
             Container(
               width: screenWidth,
               height: headerHeight,
-              color: const Color(0xFFCA31FF),
+              color: const Color(0xFF8B29C2),
               child: Stack(
                 children: [
                   // Latar Belakang Header Asli Figma (Motif Bubble + Logo XEMA)
@@ -463,9 +463,9 @@ class DaftarMenuScreen extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          hoverColor: const Color(0x18CA31FF),
-          splashColor: const Color(0x28CA31FF),
-          highlightColor: const Color(0x14CA31FF),
+          hoverColor: const Color(0x188B29C2),
+          splashColor: const Color(0x288B29C2),
+          highlightColor: const Color(0x148B29C2),
           onTap: onTap,
         ),
       ),

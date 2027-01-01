@@ -200,7 +200,7 @@ class EwalletConfirmSheet extends StatelessWidget {
                 );
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFCA31FF),
+                backgroundColor: const Color(0xFF8B29C2),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -305,7 +305,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
           Container(
             width: double.infinity,
             height: 110,
-            color: const Color(0xFFC736FE),
+            color: const Color(0xFF8B29C2),
             padding: const EdgeInsets.only(top: 45, left: 16, right: 18),
             child: Row(
               children: [

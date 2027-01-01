@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xema_app/core/bank_payment_screen.dart';
+import 'package:xema_app/core/midtrans_webview_screen.dart';
 import 'package:xema_app/core/wallet_service.dart';
 import 'package:xema_app/ppob_screen.dart';
 
@@ -544,7 +545,7 @@ void main() {
       await tester.ensureVisible(find.text('Buka Simulator Midtrans (Uji Coba)'));
       await tester.tap(find.text('Buka Simulator Midtrans (Uji Coba)'));
       await tester.pumpAndSettle();
-      expect(openedUrl, 'https://simulator.sandbox.midtrans.com/');
+      expect(openedUrl, 'https://simulator.sandbox.midtrans.com/bca/va/index');
     });
 
     testWidgets(
@@ -583,6 +584,39 @@ void main() {
 
       expect(find.byKey(const Key('inbox-tab-target')), findsOneWidget);
       expect(find.byType(BankPaymentInstructionScreen), findsNothing);
+    });
+
+    test('MidtransWebViewScreen handles non-HTTP schemes, intent fallback URLs, and DANA finish URLs', () {
+      expect(MidtransWebViewScreen.isNonHttpScheme('dana://pay?ref=123'), isTrue);
+      expect(MidtransWebViewScreen.isNonHttpScheme('intent://pay#Intent;end'), isTrue);
+      expect(MidtransWebViewScreen.isNonHttpScheme('xema://payment/finish'), isTrue);
+      expect(
+        MidtransWebViewScreen.isNonHttpScheme(
+          'https://simulator.sandbox.midtrans.com/dana/payment-pin?referenceId=abc',
+        ),
+        isFalse,
+      );
+
+      final fallback = MidtransWebViewScreen.extractFallbackHttpUri(
+        'intent://dana/pay#Intent;scheme=dana;S.browser_fallback_url=https%3A%2F%2Fsimulator.sandbox.midtrans.com%2Fdana%2Fpayment-pin%3FreferenceId%3Dabc123;end',
+      );
+      expect(
+        fallback.toString(),
+        'https://simulator.sandbox.midtrans.com/dana/payment-pin?referenceId=abc123',
+      );
+
+      expect(
+        MidtransWebViewScreen.isFinishUrl(
+          'https://xema.local/payment/finish?order_id=XM-1&transaction_status=settlement',
+        ),
+        isTrue,
+      );
+      expect(
+        MidtransWebViewScreen.isFinishUrl(
+          'https://simulator.sandbox.midtrans.com/dana/payment-pin?referenceId=abc',
+        ),
+        isFalse,
+      );
     });
   });
 }

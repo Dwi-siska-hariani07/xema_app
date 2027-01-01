@@ -31,10 +31,10 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
 
   // Kode Warna Presisi Figma Xema
-  final Color inputBgColor = const Color(0xFFF3D8FF); // Fill kotak #F3D8FF
-  final Color strokeColor = const Color(0xFFCA31FF); // Border kotak #CA31FF
+  final Color inputBgColor = const Color(0xFFE8D9F6); // Fill kotak #F3D8FF
+  final Color strokeColor = const Color(0xFF8B29C2); // Border kotak #CA31FF
   final Color textPurple = const Color(0xFF772096); // Judul Login #772096
-  final Color hintPurple = const Color(0xFFCA31FF); // Teks placeholder #CA31FF
+  final Color hintPurple = const Color(0xFF8B29C2); // Teks placeholder #CA31FF
   final Color darkText = const Color(0xFF570374); // Remember Me & teks utama #570374
 
   @override
@@ -268,10 +268,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 width: 24,
                                 height: 24,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFDD3FF),
+                                  color: const Color(0xFFD5B3EE),
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
-                                    color: const Color(0xFF9B1DC7),
+                                    color: const Color(0xFF68179A),
                                     width: 1.2,
                                   ),
                                 ),

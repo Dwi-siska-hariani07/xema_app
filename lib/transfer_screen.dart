@@ -431,7 +431,7 @@ class _TransferScreenState extends State<TransferScreen> {
       },
       child: Scaffold(
         backgroundColor:
-            _currentStep == 5 ? const Color(0xFFF8EAFF) : Colors.white,
+            _currentStep == 5 ? const Color(0xFFF3ECF9) : Colors.white,
         appBar: (_currentStep == 4 || _currentStep == 5)
             ? null
             : _buildCustomNavbar(),
@@ -448,7 +448,7 @@ class _TransferScreenState extends State<TransferScreen> {
     return PreferredSize(
       preferredSize: const Size.fromHeight(60),
       child: Container(
-        color: const Color(0xFFD373FC),
+        color: const Color(0xFFA655D9),
         child: SafeArea(
           bottom: false,
           child: Padding(
@@ -573,7 +573,7 @@ class _TransferScreenState extends State<TransferScreen> {
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 22),
             alignment: Alignment.centerLeft,
-            color: const Color(0xFFD373FC),
+            color: const Color(0xFFA655D9),
             child: Text(
               'Semua Bank',
               style: GoogleFonts.robotoSlab(
@@ -831,7 +831,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 width: double.infinity,
                 height: 56,
                 color: _isAccountInputReady
-                    ? const Color(0xFFD373FC)
+                    ? const Color(0xFFA655D9)
                     : const Color(0xFFD4D4D4),
                 alignment: Alignment.center,
                 child: Text(
@@ -993,7 +993,7 @@ class _TransferScreenState extends State<TransferScreen> {
                     child: Container(
                       width: double.infinity,
                       height: 56,
-                      color: const Color(0xFFD373FC),
+                      color: const Color(0xFFA655D9),
                       alignment: Alignment.center,
                       child: Text(
                         'Konfirmasi',
@@ -1288,7 +1288,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 height: 56,
                 decoration: BoxDecoration(
                   color: _isAmountInputReady
-                      ? const Color(0xFFD373FC)
+                      ? const Color(0xFFA655D9)
                       : const Color(0xFFD4D4D4),
                   borderRadius: BorderRadius.circular(30),
                 ),
@@ -1317,7 +1317,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 width: double.infinity,
                 height: 56,
                 color: _isAmountInputReady
-                    ? const Color(0xFFD373FC)
+                    ? const Color(0xFFA655D9)
                     : const Color(0xFFD4D4D4),
                 alignment: Alignment.center,
                 child: Text(
@@ -1655,7 +1655,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3D8FF),
+                  color: const Color(0xFFE8D9F6),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
@@ -1742,7 +1742,7 @@ class _TransferScreenState extends State<TransferScreen> {
                   child: ElevatedButton(
                     onPressed: _konfirmasiOnSubmit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFCA31FF),
+                      backgroundColor: const Color(0xFF8B29C2),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(25),
                       ),
@@ -1880,7 +1880,7 @@ class _TransferScreenState extends State<TransferScreen> {
               right: 0,
               height: 280,
               child: Container(
-                color: const Color(0xFFD373FC),
+                color: const Color(0xFFA655D9),
               ),
             ),
 
@@ -1916,7 +1916,7 @@ class _TransferScreenState extends State<TransferScreen> {
                                     Container(
                                       width: double.infinity,
                                       height: 220,
-                                      color: const Color(0xFFD373FC),
+                                      color: const Color(0xFFA655D9),
                                     ),
                                     // Tombol Share di pojok kanan atas
                                     Positioned(
@@ -1957,19 +1957,19 @@ class _TransferScreenState extends State<TransferScreen> {
                                         left: 25, right: 17),
                                     child: Container(
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF6E1FF),
+                                        color: const Color(0xFFF3ECF9),
                                         borderRadius: BorderRadius.circular(28),
                                         boxShadow: [
                                           // Bayangan Ungu Otentik Figma Frame #403:1048 (glow lavender kaya pekat)
                                           BoxShadow(
-                                            color: const Color(0xFFCA31FF)
+                                            color: const Color(0xFF8B29C2)
                                                 .withValues(alpha: 0.45),
                                             blurRadius: 24,
                                             spreadRadius: 2,
                                             offset: const Offset(0, 8),
                                           ),
                                           BoxShadow(
-                                            color: const Color(0xFFCA31FF)
+                                            color: const Color(0xFF8B29C2)
                                                 .withValues(alpha: 0.20),
                                             blurRadius: 8,
                                             spreadRadius: 0,
@@ -1989,7 +1989,7 @@ class _TransferScreenState extends State<TransferScreen> {
                                             height: 67,
                                             fallbackIcon: Icons.check_circle,
                                             fallbackColor:
-                                                const Color(0xFFCA31FF),
+                                                const Color(0xFF8B29C2),
                                           ),
                                           const SizedBox(height: 12),
 
@@ -2035,7 +2035,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
                                           const SizedBox(height: 18),
                                           const Divider(
-                                              color: Color(0xFFD8C7E2),
+                                              color: Color(0xFFE8D9F6),
                                               height: 1,
                                               thickness: 1),
                                           const SizedBox(height: 16),
@@ -2047,10 +2047,10 @@ class _TransferScreenState extends State<TransferScreen> {
                                             style: GoogleFonts.robotoSlab(
                                               fontSize: 28,
                                               fontWeight: FontWeight.bold,
-                                              color: const Color(0xFFCA31FF),
+                                              color: const Color(0xFF8B29C2),
                                               shadows: [
                                                 Shadow(
-                                                  color: const Color(0xFFCA31FF)
+                                                  color: const Color(0xFF8B29C2)
                                                       .withValues(alpha: 0.38),
                                                   blurRadius: 12,
                                                   offset: const Offset(0, 2),
@@ -2154,7 +2154,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
                                           const SizedBox(height: 18),
                                           const Divider(
-                                              color: Color(0xFFD8C7E2),
+                                              color: Color(0xFFE8D9F6),
                                               height: 1,
                                               thickness: 1),
                                           const SizedBox(height: 16),
@@ -2322,7 +2322,7 @@ class _TransferScreenState extends State<TransferScreen> {
                                       height: 48,
                                       child: Container(
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFCA31FF),
+                                          color: const Color(0xFF8B29C2),
                                           borderRadius:
                                               BorderRadius.circular(24),
                                           border: Border.all(

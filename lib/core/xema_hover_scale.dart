@@ -52,7 +52,7 @@ class _XemaHoverScaleState extends State<XemaHoverScale> {
           boxShadow: widget.enabled && _hovered && !_pressed
               ? const [
                   BoxShadow(
-                    color: Color(0x38CA31FF),
+                    color: Color(0x388B29C2),
                     blurRadius: 14,
                     spreadRadius: 1,
                     offset: Offset(0, 4),

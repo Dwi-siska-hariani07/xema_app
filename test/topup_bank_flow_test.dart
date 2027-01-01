@@ -166,4 +166,27 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+      'typing custom nominal and closing Midtrans sheet disposes controller cleanly without _dependents assertion',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    ApiService.authToken = 'test-token';
+    addTearDown(() => ApiService.authToken = null);
+
+    await tester.pumpWidget(const MaterialApp(home: TopUpScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Isi Saldo via Midtrans'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '50000');
+    await tester.pump();
+    await tester.tap(find.text('Cek top-up tertunda'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
 }

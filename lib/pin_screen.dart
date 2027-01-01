@@ -100,7 +100,7 @@ Future<String?> _promptPhoneForGoogleUser(BuildContext context) async {
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFCA31FF),
+              backgroundColor: const Color(0xFF8B29C2),
             ),
             onPressed: () {
               final normalized =
@@ -242,7 +242,7 @@ class _PinScreenState extends State<PinScreen> {
                           height: 68,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Color(0xFFCA30FE),
+                            color: Color(0xFF8B29C2),
                           ),
                           child: const Icon(
                             Icons.check_rounded,
@@ -278,7 +278,7 @@ class _PinScreenState extends State<PinScreen> {
                           child: ElevatedButton(
                             onPressed: widget.onFinished ?? _onGoToHome,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFB952DD),
+                              backgroundColor: const Color(0xFFA655D9),
                               shape: RoundedRectangle100PercentBorder(),
                               elevation: 0,
                             ),
