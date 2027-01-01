@@ -197,7 +197,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                     Container(
                       width: 393,
                       height: 110,
-                      color: const Color(0xFF8B29C2),
+                      color: const Color(0xFF9867C5),
                       padding:
                           const EdgeInsets.only(top: 45, left: 16, right: 18),
                       child: Row(
@@ -210,7 +210,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                                 child: const Icon(
                                   Icons.arrow_back,
                                   size: 26,
-                                  color: Color(0xFF52086B),
+                                  color: Color(0xFF6B3FA0),
                                 ),
                               ),
                               const SizedBox(width: 14),
@@ -219,7 +219,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF52086B),
+                                  color: const Color(0xFF6B3FA0),
                                 ),
                               ),
                             ],
@@ -374,7 +374,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: _lookupResult!.found
-                                    ? const Color(0xFF52086B)
+                                    ? const Color(0xFF6B3FA0)
                                     : const Color(0xFFC62828),
                               ),
                             ),
@@ -399,7 +399,7 @@ class _EwalletDanaInputScreenState extends State<EwalletDanaInputScreen> {
                       onPressed: _onContinue,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _isReadyToContinue
-                            ? const Color(0xFF8B29C2)
+                            ? const Color(0xFF9867C5)
                             : const Color(0xFFD4D4D4),
                         foregroundColor: _isReadyToContinue
                             ? Colors.white

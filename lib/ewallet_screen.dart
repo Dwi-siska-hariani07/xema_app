@@ -94,7 +94,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
                 Container(
                   width: 393,
                   height: 110,
-                  color: const Color(0xFF8B29C2),
+                  color: const Color(0xFF9867C5),
                   padding: const EdgeInsets.only(top: 45, left: 16, right: 18),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -106,7 +106,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
                             child: const Icon(
                               Icons.arrow_back,
                               size: 26,
-                              color: Color(0xFF52086B),
+                              color: Color(0xFF6B3FA0),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -115,7 +115,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF52086B),
+                              color: const Color(0xFF6B3FA0),
                             ),
                           ),
                         ],

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_numeric_keypad.dart';
 import 'verify_otp_screen.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
@@ -24,11 +25,11 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   bool _isSendingOtp = false;
 
   // Kode Warna Presisi Figma Xema
-  final Color primaryPurple = const Color(0xFFA655D9); // #B952DD Tombol Get OTP
-  final Color textDarkPurple = const Color(0xFF52086B); // #52086B Judul Forget Password
-  final Color textDescription = const Color(0xFF570374); // #570374 Teks instruksi
+  final Color primaryPurple = const Color(0xFFAD84D4); // #B952DD Tombol Get OTP
+  final Color textDarkPurple = const Color(0xFF6B3FA0); // #52086B Judul Forget Password
+  final Color textDescription = const Color(0xFF6B3FA0); // #570374 Teks instruksi
   final Color inputBorderColor = const Color(0xFFD9D9D9); // #D9D9D9 Border input
-  final Color purpleBg50 = const Color(0x808B29C2); // #CA31FF dengan 50% opacity (Figma Ellipse)
+  final Color purpleBg50 = const Color(0x809867C5); // #CA31FF dengan 50% opacity (Figma Ellipse)
 
   void _onKeyPress(String val) {
     if (_phoneController.text.length >= 15) return;
@@ -419,7 +420,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                         color: primaryPurple,
                         borderRadius: BorderRadius.circular(15),
                         border: Border.all(
-                          color: const Color(0xFF1C0823),
+                          color: const Color(0xFF2C1647),
                           width: 1.0,
                         ),
                         boxShadow: [
@@ -486,7 +487,7 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                     right: 0,
                     child: Container(
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF3ECF9),
+                        color: Color(0xFFF7F3FC),
                         borderRadius:
                             BorderRadius.vertical(top: Radius.circular(24)),
                         boxShadow: [
@@ -499,51 +500,63 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                       ),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 24, vertical: 10),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Masukkan Nomor Telepon',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: textDarkPurple,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              GestureDetector(
-                                onTap: _onCloseKeyboard,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF8B29C2),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
+                      child: SafeArea(
+                        top: false,
+                        bottom: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
                                   child: Text(
-                                    'Selesai',
+                                    'Masukkan Nomor Telepon',
+                                    overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: textDarkPurple,
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          _buildKeyboardGrid(),
-                          const SizedBox(height: 6),
-                        ],
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: _onCloseKeyboard,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF9867C5),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      'Selesai',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            XemaNumericKeypad(
+                              backgroundColor: Colors.transparent,
+                              padding: EdgeInsets.zero,
+                              keyHeight: 44,
+                              onDigit: _onKeyPress,
+                              onDelete: _onDelete,
+                              onClearAll: () =>
+                                  setState(() => _phoneController.clear()),
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -553,76 +566,6 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
         ),
       ),
       ),
-    );
-  }
-
-  // ============================================================================
-  // GRID TOMBOL KEYBOARD NUMERIK (1 - 9, 0, Backspace)
-  // ============================================================================
-  Widget _buildKeyboardGrid() {
-    final List<String> keys = [
-      '1', '2', '3',
-      '4', '5', '6',
-      '7', '8', '9',
-      '', '0', 'delete',
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 2.4,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 6,
-      ),
-      itemCount: keys.length,
-      itemBuilder: (context, index) {
-        final keyVal = keys[index];
-        if (keyVal.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        if (keyVal == 'delete') {
-          return Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            elevation: 2,
-            shadowColor: const Color(0x1A000000),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _onDelete,
-              child: const Center(
-                child: Icon(
-                  Icons.backspace_outlined,
-                  size: 20,
-                  color: Color(0xFF1E1E1E),
-                ),
-              ),
-            ),
-          );
-        }
-
-        return Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          elevation: 2,
-          shadowColor: const Color(0x1A000000),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _onKeyPress(keyVal),
-            child: Center(
-              child: Text(
-                keyVal,
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF1E1E1E),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

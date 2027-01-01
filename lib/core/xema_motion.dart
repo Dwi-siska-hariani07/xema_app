@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Transisi halaman global ala showcase UI modern:
-/// layar baru masuk dengan perspektif 3D lembut + slide + fade,
-/// sementara layar sebelumnya menyusut halus di latar belakang.
+/// Transisi halaman global yang halus dan ringan di GPU:
+/// layar baru meluncur masuk dengan geseran horizontal natural + fade lembut,
+/// sementara layar sebelumnya bergeser tipis ke kiri (parallax).
 class XemaPageTransitionsBuilder extends PageTransitionsBuilder {
   const XemaPageTransitionsBuilder();
 
@@ -18,53 +18,49 @@ class XemaPageTransitionsBuilder extends PageTransitionsBuilder {
   ) {
     if (route.isFirst) return child;
 
-    final enter = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+    final enterSlide = Tween<Offset>(
+      begin: const Offset(0.18, 0.0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
     );
 
-    final exit = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: Curves.easeOutCubic,
+    final enterFade = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+        reverseCurve: Curves.easeIn,
+      ),
     );
 
-    return AnimatedBuilder(
-      animation: Listenable.merge([enter, exit]),
-      builder: (context, childWidget) {
-        final e = enter.value;
-        final x = exit.value;
+    final exitParallax = Tween<Offset>(
+      begin: Offset.zero,
+      end: const Offset(-0.06, 0.0),
+    ).animate(
+      CurvedAnimation(
+        parent: secondaryAnimation,
+        curve: Curves.easeInOutCubic,
+      ),
+    );
 
-        final tiltY = (1.0 - e) * 0.08;
-        final scaleIn = 0.96 + (0.04 * e);
-        final scaleOut = 1.0 - (0.035 * x);
-
-        final transform = Matrix4.identity()
-          ..setEntry(3, 2, 0.0012)
-          ..rotateY(tiltY);
-
-        return Opacity(
-          opacity: e.clamp(0.0, 1.0),
-          child: FractionalTranslation(
-            translation: Offset((1.0 - e) * 0.08, 0),
-            child: Transform(
-              alignment: Alignment.center,
-              transform: transform,
-              child: Transform.scale(
-                scale: scaleIn * scaleOut,
-                child: childWidget,
-              ),
-            ),
-          ),
-        );
-      },
-      child: child,
+    return SlideTransition(
+      position: exitParallax,
+      child: SlideTransition(
+        position: enterSlide,
+        child: FadeTransition(
+          opacity: enterFade,
+          child: child,
+        ),
+      ),
     );
   }
 }
 
-/// Animasi masuk per layout/kartu dengan efek 3D perspective tip-up + pegas halus
-/// sehingga setiap elemen terasa "mengangkat" saat muncul.
+/// Animasi masuk elemen layar yang halus tanpa efek 3D kaku.
 class XemaEntrance extends StatefulWidget {
   final Widget child;
   final Duration delay;
@@ -75,8 +71,8 @@ class XemaEntrance extends StatefulWidget {
     super.key,
     required this.child,
     this.delay = Duration.zero,
-    this.duration = const Duration(milliseconds: 520),
-    this.offsetY = 24,
+    this.duration = const Duration(milliseconds: 340),
+    this.offsetY = 14,
   });
 
   @override
@@ -95,7 +91,7 @@ class _XemaEntranceState extends State<XemaEntrance>
     _controller = AnimationController(vsync: this, duration: widget.duration);
     _curved = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutBack,
+      curve: Curves.easeOutCubic,
     );
 
     if (widget.delay == Duration.zero) {
@@ -116,35 +112,19 @@ class _XemaEntranceState extends State<XemaEntrance>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _curved,
-      builder: (context, childWidget) {
-        final t = _curved.value;
-        final opacity = t.clamp(0.0, 1.0);
-        final translateY = (1.0 - t) * widget.offsetY;
-        final rotateX = (1.0 - opacity) * 0.22;
-        final scale = 0.94 + (0.06 * t);
-
-        final matrix = Matrix4.identity()
-          ..setEntry(3, 2, 0.0014)
-          ..rotateX(rotateX);
-
-        return Opacity(
-          opacity: opacity,
-          child: Transform.translate(
+    return FadeTransition(
+      opacity: _curved,
+      child: AnimatedBuilder(
+        animation: _curved,
+        builder: (context, childWidget) {
+          final translateY = (1.0 - _curved.value) * widget.offsetY;
+          return Transform.translate(
             offset: Offset(0, translateY),
-            child: Transform(
-              alignment: Alignment.bottomCenter,
-              transform: matrix,
-              child: Transform.scale(
-                scale: scale,
-                child: childWidget,
-              ),
-            ),
-          ),
-        );
-      },
-      child: widget.child,
+            child: childWidget,
+          );
+        },
+        child: widget.child,
+      ),
     );
   }
 }

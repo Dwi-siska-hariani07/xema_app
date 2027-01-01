@@ -135,7 +135,7 @@ class _GoldScreenState extends State<GoldScreen> {
           Container(
             width: double.infinity,
             height: 68 + MediaQuery.paddingOf(context).top,
-            color: const Color(0xFFA655D9),
+            color: const Color(0xFFAD84D4),
             padding: EdgeInsets.only(
                 top: MediaQuery.paddingOf(context).top, left: 12, right: 16),
             child: Row(
@@ -155,7 +155,7 @@ class _GoldScreenState extends State<GoldScreen> {
                   },
                   child: const Icon(
                     Icons.arrow_back,
-                    color: Color(0xFF52086B),
+                    color: Color(0xFF6B3FA0),
                     size: 26,
                   ),
                 ),
@@ -165,7 +165,7 @@ class _GoldScreenState extends State<GoldScreen> {
                   style: GoogleFonts.robotoSlab(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF52086B),
+                    color: const Color(0xFF6B3FA0),
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -188,7 +188,7 @@ class _GoldScreenState extends State<GoldScreen> {
                     padding: const EdgeInsets.symmetric(
                         vertical: 20, horizontal: 17),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8D9F6),
+                      color: const Color(0xFFEFE8F8),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: const [
                         BoxShadow(
@@ -241,7 +241,7 @@ class _GoldScreenState extends State<GoldScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF8B29C2),
+                            color: const Color(0xFF9867C5),
                             borderRadius: BorderRadius.circular(15.5),
                             border: Border.all(color: Colors.white, width: 1.2),
                             boxShadow: const [
@@ -286,7 +286,7 @@ class _GoldScreenState extends State<GoldScreen> {
                         child: Container(
                           height: 84,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8D9F6),
+                            color: const Color(0xFFEFE8F8),
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: const [
                               BoxShadow(
@@ -333,7 +333,7 @@ class _GoldScreenState extends State<GoldScreen> {
                         child: Container(
                           height: 84,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8D9F6),
+                            color: const Color(0xFFEFE8F8),
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: const [
                               BoxShadow(
@@ -387,7 +387,7 @@ class _GoldScreenState extends State<GoldScreen> {
                           height: 56,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF570374),
+                              backgroundColor: const Color(0xFF6B3FA0),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),
@@ -414,7 +414,7 @@ class _GoldScreenState extends State<GoldScreen> {
                           height: 56,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF570374),
+                              backgroundColor: const Color(0xFF6B3FA0),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),

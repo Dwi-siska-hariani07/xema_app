@@ -70,7 +70,7 @@ class _HistoryScreenState extends State<HistoryScreen>
     return Container(
       width: double.infinity,
       height: headerHeight,
-      color: const Color(0xFFA655D9),
+      color: const Color(0xFFAD84D4),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -106,7 +106,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                       style: GoogleFonts.robotoSlab(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF54086D),
+                        color: const Color(0xFF6B3FA0),
                       ),
                     ),
                   ),
@@ -123,7 +123,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                           return Theme(
                             data: Theme.of(context).copyWith(
                               colorScheme: const ColorScheme.light(
-                                primary: Color(0xFFA655D9),
+                                primary: Color(0xFFAD84D4),
                                 onPrimary: Colors.white,
                                 onSurface: AppColors.textDark,
                               ),
@@ -157,10 +157,10 @@ class _HistoryScreenState extends State<HistoryScreen>
             right: 0,
             child: TabBar(
               controller: _tabController,
-              labelColor: const Color(0xFF54086D),
+              labelColor: const Color(0xFF6B3FA0),
               unselectedLabelColor:
-                  const Color(0xFF54086D).withValues(alpha: 0.65),
-              indicatorColor: const Color(0xFF54086D),
+                  const Color(0xFF6B3FA0).withValues(alpha: 0.65),
+              indicatorColor: const Color(0xFF6B3FA0),
               indicatorWeight: 2.5,
               indicatorSize: TabBarIndicatorSize.label,
               labelStyle: GoogleFonts.cormorantGaramond(
@@ -273,7 +273,7 @@ class _HistoryPendingTab extends StatelessWidget {
             height: 150,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFFF3ECF9).withValues(alpha: 0.7),
+              color: const Color(0xFFF7F3FC).withValues(alpha: 0.7),
             ),
           ),
           const Icon(
@@ -385,7 +385,7 @@ class _TransactionCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8D9F6), // Exact Figma Fill: #F3D8FF 100%
+        color: const Color(0xFFEFE8F8), // Exact Figma Fill: #F3D8FF 100%
         borderRadius: BorderRadius.circular(15), // Corner radius: 15
         border: Border.all(
           color: const Color(0xFF000000)

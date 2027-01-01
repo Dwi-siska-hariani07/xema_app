@@ -189,7 +189,7 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF52086B),
+        backgroundColor: const Color(0xFF6B3FA0),
         foregroundColor: Colors.white,
         title: Text(
           _onSimulator ? 'Midtrans Simulator' : widget.title,
@@ -210,7 +210,7 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
                 preferredSize: const Size.fromHeight(3),
                 child: LinearProgressIndicator(
                   value: _progress,
-                  color: const Color(0xFFD5B3EE),
+                  color: const Color(0xFFD8C7EB),
                   backgroundColor: Colors.white24,
                 ),
               )
@@ -242,18 +242,18 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
                         ? Icons.receipt_long_rounded
                         : Icons.science_outlined,
                     size: 17,
-                    color: const Color(0xFF772096),
+                    color: const Color(0xFF7E51B3),
                   ),
                   label: Text(
                     _onSimulator ? 'Link Bayar' : 'Buka Simulator',
                     style: GoogleFonts.poppins(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF772096),
+                      color: const Color(0xFF7E51B3),
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFA655D9)),
+                    side: const BorderSide(color: Color(0xFFAD84D4)),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 12,
@@ -279,7 +279,7 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(

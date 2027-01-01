@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io' show File;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'firebase_service.dart';
 import 'wallet_service.dart';
 
@@ -131,18 +133,117 @@ class ApiService {
 
     authToken = data['token'] as String? ?? authToken;
     if (authToken == null) throw StateError('Sesi Xema tidak tersedia.');
+    await persistAuthToken(authToken);
     final user = data['user'] as Map<String, dynamic>?;
-    WalletService.setUserProfile(
-      name: user?['name']?.toString(),
-      email: user?['email']?.toString(),
-      phone: user?['phone']?.toString(),
-      address: user?['address']?.toString(),
-      clearEmptyPhone: true,
-    );
+    _applyUserSnapshot(user);
     final wallet = user?['wallet'] as Map<String, dynamic>?;
     if (wallet != null) _applyWalletSnapshot(wallet);
     await Future.wait([fetchTransactions(), fetchNotifications()]);
     return 'success';
+  }
+
+  static Uint8List? _decodeBase64Image(dynamic raw) {
+    final value = raw?.toString().trim() ?? '';
+    if (value.isEmpty) return null;
+    try {
+      return base64Decode(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static void _applyUserSnapshot(Map<String, dynamic>? user) {
+    if (user == null) return;
+    WalletService.setUserProfile(
+      name: user['name']?.toString(),
+      email: user['email']?.toString(),
+      phone: user['phone']?.toString(),
+      address: user['address']?.toString(),
+      clearEmptyPhone: true,
+    );
+
+    final ktpNumber = user['ktp_number']?.toString().trim() ?? '';
+    final ktpFileName = user['ktp_file_name']?.toString().trim();
+    final avatarBytes = _decodeBase64Image(user['avatar_base64']);
+    final ktpBytes = _decodeBase64Image(user['ktp_photo_base64']);
+
+    WalletService.setUserMedia(
+      ktpNumber: ktpNumber,
+      clearKtpNumber: ktpNumber.isEmpty,
+      ktpFileName: ktpFileName,
+      avatarBytes: avatarBytes,
+      clearAvatar: avatarBytes == null,
+      ktpPhotoBytes: ktpBytes,
+      clearKtpPhoto: ktpBytes == null,
+    );
+  }
+
+  /// Menyimpan perubahan profil (nama, foto profil, nomor KTP, dan foto KTP) ke backend Laravel.
+  static Future<({bool ok, String message})> updateUserProfile({
+    String? name,
+    String? ktpNumber,
+    bool clearKtp = false,
+    Uint8List? avatarBytes,
+    bool clearAvatar = false,
+    Uint8List? ktpPhotoBytes,
+    String? ktpFileName,
+    bool clearKtpPhoto = false,
+  }) async {
+    if (authToken == null) {
+      return (ok: true, message: 'Perubahan tersimpan secara lokal.');
+    }
+
+    try {
+      final payload = <String, dynamic>{};
+      if (name != null && name.trim().isNotEmpty) {
+        payload['name'] = name.trim();
+      }
+      if (clearKtp) {
+        payload['clear_ktp'] = true;
+      } else if (ktpNumber != null) {
+        payload['ktp_number'] = ktpNumber.trim();
+      }
+      if (clearAvatar) {
+        payload['clear_avatar'] = true;
+      } else if (avatarBytes != null) {
+        payload['avatar_base64'] = base64Encode(avatarBytes);
+      }
+      if (clearKtpPhoto) {
+        payload['clear_ktp_photo'] = true;
+      } else if (ktpPhotoBytes != null) {
+        payload['ktp_photo_base64'] = base64Encode(ktpPhotoBytes);
+        if (ktpFileName != null && ktpFileName.trim().isNotEmpty) {
+          payload['ktp_file_name'] = ktpFileName.trim();
+        }
+      }
+
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/profile'),
+            headers: _headers(authenticated: true),
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && data['status'] == 'success') {
+        final user = data['user'] as Map<String, dynamic>?;
+        _applyUserSnapshot(user);
+        return (ok: true, message: 'Profil berhasil diperbarui.');
+      }
+
+      return (
+        ok: false,
+        message: data['message']?.toString() ??
+            'Perubahan profil belum bisa disimpan ke server.',
+      );
+    } catch (e) {
+      debugPrint('ApiService updateUserProfile: $e');
+      return (
+        ok: false,
+        message: 'Tidak dapat terhubung ke server saat menyimpan profil.',
+      );
+    }
   }
 
   static Future<Map<String, dynamic>> gold(String action,
@@ -1267,6 +1368,106 @@ class ApiService {
       debugPrint('ApiService plnTransactionStatus error: $e');
     }
     return null;
+  }
+
+  static Future<File?> _sessionFile() async {
+    if (kIsWeb) return null;
+    try {
+      final dir = await getApplicationSupportDirectory()
+          .timeout(const Duration(milliseconds: 500));
+      return File('${dir.path}/xema_session.json');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Menyimpan token sesi Xema secara lokal agar pengguna tetap masuk saat membuka ulang aplikasi.
+  static Future<void> persistAuthToken(String? token) async {
+    final trimmed = token?.trim();
+    try {
+      final file = await _sessionFile();
+      if (file == null) return;
+      if (trimmed == null || trimmed.isEmpty) {
+        if (await file.exists()) await file.delete();
+        return;
+      }
+      await file.writeAsString(jsonEncode({'auth_token': trimmed}));
+    } catch (e) {
+      debugPrint('ApiService persistAuthToken: $e');
+    }
+  }
+
+  /// Menghapus token sesi Xema dari memori dan penyimpanan lokal saat Log Out.
+  static Future<void> clearPersistedSession() async {
+    authToken = null;
+    await persistAuthToken(null);
+  }
+
+  /// Memulihkan sesi login terakhir yang tersimpan tanpa memaksa login ulang.
+  static Future<bool> restoreSession() async {
+    try {
+      var savedToken = authToken?.trim();
+      if (savedToken == null || savedToken.isEmpty) {
+        final file = await _sessionFile();
+        if (file != null && await file.exists()) {
+          final raw = await file.readAsString();
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            final token = decoded['auth_token']?.toString().trim();
+            if (token != null && token.isNotEmpty) {
+              savedToken = token;
+            }
+          }
+        }
+      }
+
+      if (savedToken == null || savedToken.isEmpty) {
+        return false;
+      }
+
+      authToken = savedToken;
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/auth/me'),
+            headers: _headers(authenticated: true),
+          )
+          .timeout(const Duration(seconds: 6));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data is Map<String, dynamic>) {
+          final user = data['user'] as Map<String, dynamic>?;
+          if (user != null) {
+            _applyUserSnapshot(user);
+            final wallet = user['wallet'] as Map<String, dynamic>?;
+            if (wallet != null) _applyWalletSnapshot(wallet);
+            await Future.wait([fetchTransactions(), fetchNotifications()]);
+            return true;
+          }
+        }
+      }
+
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        try {
+          final refreshedIdToken =
+              await FirebaseService.currentUser?.getIdToken(true);
+          if (refreshedIdToken != null && refreshedIdToken.isNotEmpty) {
+            final syncStatus =
+                await exchangeFirebaseToken(idToken: refreshedIdToken);
+            if (syncStatus == 'success') {
+              return true;
+            }
+          }
+        } catch (_) {}
+        await clearPersistedSession();
+        return false;
+      }
+
+      return false;
+    } catch (e) {
+      debugPrint('ApiService restoreSession: $e');
+      return false;
+    }
   }
 }
 

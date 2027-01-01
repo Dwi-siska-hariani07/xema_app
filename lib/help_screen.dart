@@ -70,7 +70,7 @@ class HelpScreen extends StatelessWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: 21.0, vertical: 24.0),
               decoration: const BoxDecoration(
-                color: Color(0xFFA655D9),
+                color: Color(0xFFAD84D4),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

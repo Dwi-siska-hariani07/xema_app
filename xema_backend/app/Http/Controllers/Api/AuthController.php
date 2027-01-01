@@ -176,6 +176,82 @@ class AuthController extends Controller
         ]);
     }
 
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:120',
+            'ktp_number' => 'nullable|string|max:24',
+            'clear_ktp' => 'nullable|boolean',
+            'avatar_base64' => 'nullable|string|max:2000000',
+            'clear_avatar' => 'nullable|boolean',
+            'ktp_photo_base64' => 'nullable|string|max:2000000',
+            'ktp_file_name' => 'nullable|string|max:120',
+            'clear_ktp_photo' => 'nullable|boolean',
+        ]);
+
+        $user = $request->user();
+        $updates = [];
+
+        if (isset($validated['name']) && trim($validated['name']) !== '') {
+            $updates['name'] = trim($validated['name']);
+        }
+
+        if (! empty($validated['clear_ktp'])) {
+            $updates['ktp_number'] = null;
+        } elseif (array_key_exists('ktp_number', $validated)) {
+            $digits = preg_replace('/\D/', '', (string) ($validated['ktp_number'] ?? ''));
+            if ($digits === '') {
+                $updates['ktp_number'] = null;
+            } elseif (strlen($digits) === 16) {
+                $updates['ktp_number'] = trim(chunk_split($digits, 4, ' '));
+            } else {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Nomor KTP harus terdiri dari 16 digit angka.',
+                ], 422);
+            }
+        }
+
+        if (! empty($validated['clear_avatar'])) {
+            $updates['avatar_base64'] = null;
+        } elseif (! empty($validated['avatar_base64'])) {
+            $decodedAvatar = base64_decode($validated['avatar_base64'], true);
+            if ($decodedAvatar === false) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Format foto profil tidak valid.',
+                ], 422);
+            }
+            $updates['avatar_base64'] = $validated['avatar_base64'];
+        }
+
+        if (! empty($validated['clear_ktp_photo'])) {
+            $updates['ktp_photo_base64'] = null;
+            $updates['ktp_file_name'] = null;
+        } elseif (! empty($validated['ktp_photo_base64'])) {
+            $decodedKtp = base64_decode($validated['ktp_photo_base64'], true);
+            if ($decodedKtp === false) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Format foto KTP tidak valid.',
+                ], 422);
+            }
+            $updates['ktp_photo_base64'] = $validated['ktp_photo_base64'];
+            if (! empty($validated['ktp_file_name'])) {
+                $updates['ktp_file_name'] = trim($validated['ktp_file_name']);
+            }
+        }
+
+        if (! empty($updates)) {
+            $user->update($updates);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'user' => $user->fresh('wallet'),
+        ]);
+    }
+
     public function verifyPin(Request $request, TransactionPin $transactionPin): JsonResponse
     {
         $validated = $request->validate([

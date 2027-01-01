@@ -68,7 +68,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
             // ========================================================
             Container(
               width: double.infinity,
-              color: const Color(0xFFA655D9),
+              color: const Color(0xFFAD84D4),
               child: SafeArea(
                 bottom: false,
                 child: Stack(
@@ -142,7 +142,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                             child: Container(
                               height: 64,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                                 borderRadius: BorderRadius.circular(12),
                                 boxShadow: const [
                                   BoxShadow(
@@ -192,10 +192,10 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF3ECF9),
+                              color: const Color(0xFFF7F3FC),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFFD5B3EE),
+                                color: const Color(0xFFD8C7EB),
                               ),
                             ),
                             child: Row(
@@ -207,7 +207,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                       const Icon(
                                         Icons.account_balance_wallet_rounded,
                                         size: 18,
-                                        color: Color(0xFF772096),
+                                        color: Color(0xFF7E51B3),
                                       ),
                                       const SizedBox(width: 8),
                                       Flexible(
@@ -252,7 +252,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 18),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3ECF9),
+                        color: const Color(0xFFF7F3FC),
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: const [
                           BoxShadow(
@@ -275,14 +275,14 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF1C0823),
+                                    color: const Color(0xFF2C1647),
                                   ),
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF8B29C2)
+                                    color: const Color(0xFF9867C5)
                                         .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -291,7 +291,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF772096),
+                                      color: const Color(0xFF7E51B3),
                                     ),
                                   ),
                                 ),
@@ -323,7 +323,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: isSelected
-                                          ? const Color(0xFF8B29C2)
+                                          ? const Color(0xFF9867C5)
                                           : Colors.transparent,
                                       width: 1.5,
                                     ),

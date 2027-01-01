@@ -7,6 +7,7 @@ import 'core/api_service.dart';
 import 'core/app_icons.dart';
 import 'core/midtrans_webview_screen.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_numeric_keypad.dart';
 
 enum TopUpStep {
   pilihMetode,
@@ -75,13 +76,6 @@ class _TopUpScreenState extends State<TopUpScreen> {
       'logo': AppIcons.logoAlfamart,
       'instruction':
           'Kunjungi gerai Alfamart atau Alfamidi terdekat. Berikan nomor handphone di atas kepada kasir untuk memproses pembayaran. Saldo Anda akan otomatis bertambah',
-    },
-    {
-      'name': 'Kantor Pos Indonesia',
-      'phone': '0851 2343 5656',
-      'logo': AppIcons.logoPos,
-      'instruction':
-          'Lakukan pembayaran melalui aplikasi Pospay, atau kunjungi loket Kantor Pos terdekat dengan menunjukkan nomor handphone di atas. Saldo otomatis bertambah',
     },
   ];
 
@@ -228,7 +222,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
     final topPadding = MediaQuery.of(context).padding.top;
     return Container(
       width: double.infinity,
-      color: const Color(0xFFA655D9),
+      color: const Color(0xFFAD84D4),
       padding: EdgeInsets.only(top: topPadding),
       child: SizedBox(
         height: 60,
@@ -243,7 +237,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   padding: EdgeInsets.all(4.0),
                   child: Icon(
                     Icons.arrow_back,
-                    color: Color(0xFF300742),
+                    color: Color(0xFF6B3FA0),
                     size: 28,
                   ),
                 ),
@@ -257,7 +251,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   style: GoogleFonts.rasa(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF300742),
+                    color: const Color(0xFF6B3FA0),
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -292,8 +286,19 @@ class _TopUpScreenState extends State<TopUpScreen> {
     );
   }
 
-  Future<void> _checkMidtransTopUp({String? reference}) async {
-    final status = await ApiService.checkMidtransTopup(reference: reference);
+  Future<void> _checkMidtransTopUp({
+    String? reference,
+    bool retryWhenPending = false,
+  }) async {
+    var status = await ApiService.checkMidtransTopup(reference: reference);
+    if (retryWhenPending && status == 'pending') {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1600));
+        if (!mounted) return;
+        status = await ApiService.checkMidtransTopup(reference: reference);
+        if (status != 'pending') break;
+      }
+    }
     if (!mounted) return;
     final message = switch (status) {
       'success' => 'Pembayaran terverifikasi. Saldo Xema bertambah.',
@@ -393,7 +398,12 @@ class _TopUpScreenState extends State<TopUpScreen> {
         ),
       ),
     );
-    if (mounted) await _checkMidtransTopUp(reference: reference);
+    if (mounted) {
+      await _checkMidtransTopUp(
+        reference: reference,
+        retryWhenPending: true,
+      );
+    }
     return true;
   }
 
@@ -449,7 +459,12 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ),
         ),
       );
-      if (mounted) await _checkMidtransTopUp(reference: reference);
+      if (mounted) {
+        await _checkMidtransTopUp(
+          reference: reference,
+          retryWhenPending: true,
+        );
+      }
     }
   }
 
@@ -532,7 +547,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   },
                 ),
 
-              // Daftar Gerai Ritel & Kantor Pos
+              // Daftar Gerai Ritel
               ListView.builder(
                 shrinkWrap: true,
                 padding: EdgeInsets.zero,
@@ -545,44 +560,8 @@ class _TopUpScreenState extends State<TopUpScreen> {
                 },
               ),
 
-              // Tombol tersendiri untuk Isi Saldo langsung via Midtrans Payment Link
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: _showMidtransTopUpDialog,
-                      icon: const Icon(Icons.payment_rounded, size: 20),
-                      label: Text(
-                        'Isi Saldo via Midtrans',
-                        style: GoogleFonts.robotoSlab(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B29C2),
-                        foregroundColor: Colors.white,
-                        elevation: 2,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Pilih nominal cepat atau ketik sendiri (min. Rp 10.000)',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
-                        fontSize: 11.5,
-                        color: const Color(0xFF6B7280),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              // Baris menu Isi Saldo via Midtrans sejajar dengan Transfer Bank & Ritel
+              _buildMidtransMenuRow(),
             ],
           ),
         ),
@@ -599,11 +578,11 @@ class _TopUpScreenState extends State<TopUpScreen> {
                 width: double.infinity,
                 height: 58,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF8B29C2),
+                  color: const Color(0xFF9867C5),
                   borderRadius: BorderRadius.circular(29),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF8B29C2).withValues(alpha: 0.35),
+                      color: const Color(0xFF9867C5).withValues(alpha: 0.35),
                       blurRadius: 16,
                       spreadRadius: 1,
                       offset: const Offset(0, 4),
@@ -615,7 +594,9 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(29),
                     onTap: () {
-                      if (_selectedMethodName == 'Indomaret') {
+                      if (_selectedMethodName == 'Isi Saldo via Midtrans') {
+                        _showMidtransTopUpDialog();
+                      } else if (_selectedMethodName == 'Indomaret') {
                         setState(() {
                           _currentStep = TopUpStep.indomaretNominal;
                           _showKeypad = false;
@@ -652,6 +633,74 @@ class _TopUpScreenState extends State<TopUpScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildMidtransMenuRow() {
+    const methodName = 'Isi Saldo via Midtrans';
+    final isSelected = _selectedMethodName == methodName;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedMethodName = methodName;
+          _selectedMethodLogo = '';
+          _isRetail = false;
+        });
+      },
+      child: Container(
+        height: 61,
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFEBEBEB) : Colors.white,
+          border: const Border(
+            bottom: BorderSide(color: Colors.black, width: 1.0),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Icon(
+                  Icons.payment_rounded,
+                  size: 26,
+                  color: Color(0xFF9867C5),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                methodName,
+                style: GoogleFonts.robotoSlab(
+                  fontSize: 16,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: isSelected ? const Color(0xFF333333) : Colors.black,
+                ),
+              ),
+            ),
+            if (isSelected)
+              Image.asset(
+                AppIcons.icBankSelectedCheck,
+                width: 26,
+                height: 26,
+                fit: BoxFit.contain,
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -840,7 +889,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 24,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF8B29C2),
+                                  color: const Color(0xFF9867C5),
                                   letterSpacing: 1.0,
                                 ),
                               ),
@@ -854,7 +903,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text('Kode bank 013 berhasil disalin!'),
-                                    backgroundColor: Color(0xFF300742),
+                                    backgroundColor: Color(0xFF6B3FA0),
                                     duration: Duration(seconds: 2),
                                   ),
                                 );
@@ -913,7 +962,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                               style: GoogleFonts.poppins(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF8B29C2),
+                                color: const Color(0xFF9867C5),
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -927,7 +976,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text('Nomor VA $_selectedMethodName berhasil disalin!'),
-                                  backgroundColor: const Color(0xFF300742),
+                                  backgroundColor: const Color(0xFF6B3FA0),
                                   duration: const Duration(seconds: 2),
                                 ),
                               );
@@ -1003,7 +1052,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF8B29C2),
+                            backgroundColor: const Color(0xFF9867C5),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
@@ -1141,7 +1190,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                               style: GoogleFonts.poppins(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF8B29C2),
+                                color: const Color(0xFF9867C5),
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -1154,7 +1203,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text('Nomor Handphone $phone berhasil disalin!'),
-                                  backgroundColor: const Color(0xFF300742),
+                                  backgroundColor: const Color(0xFF6B3FA0),
                                   duration: const Duration(seconds: 2),
                                 ),
                               );
@@ -1230,7 +1279,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF8B29C2),
+                            backgroundColor: const Color(0xFF9867C5),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
@@ -1263,7 +1312,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Simulasi Top Up Rp 100.000 via $method berhasil ditambahkan!'),
-              backgroundColor: const Color(0xFF300742),
+              backgroundColor: const Color(0xFF6B3FA0),
             ),
           );
           _goToBeranda();
@@ -1655,12 +1704,12 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   width: double.infinity,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: isAmountValid ? const Color(0xFF8B29C2) : const Color(0xFF6E7179),
+                    color: isAmountValid ? const Color(0xFF9867C5) : const Color(0xFF6E7179),
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: isAmountValid
                         ? [
                             BoxShadow(
-                              color: const Color(0xFF8B29C2).withValues(alpha: 0.35),
+                              color: const Color(0xFF9867C5).withValues(alpha: 0.35),
                               blurRadius: 16,
                               spreadRadius: 1,
                               offset: const Offset(0, 4),
@@ -1753,120 +1802,13 @@ class _TopUpScreenState extends State<TopUpScreen> {
     );
   }
 
-  // Keypad Otentik Figma (Frame #860:5885)
-  // Kolom 4 Otentik:
-  // Row 1: - (Dash)
-  // Row 2: ␣ (Space tray |_|)
-  // Row 3: ⌫ (Backspace outline)
-  // Row 4: ✓ (Checkmark konfirmasi)
   Widget _buildNumericKeypad() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                _buildKey('1'),
-                const SizedBox(width: 8),
-                _buildKey('2'),
-                const SizedBox(width: 8),
-                _buildKey('3'),
-                const SizedBox(width: 8),
-                _buildKey('-'),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                _buildKey('4'),
-                const SizedBox(width: 8),
-                _buildKey('5'),
-                const SizedBox(width: 8),
-                _buildKey('6'),
-                const SizedBox(width: 8),
-                _buildKey(
-                  '␣',
-                  customChild: Container(
-                    width: 20,
-                    height: 9,
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: Color(0xFF212121), width: 2.2),
-                        left: BorderSide(color: Color(0xFF212121), width: 2.2),
-                        right: BorderSide(color: Color(0xFF212121), width: 2.2),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                _buildKey('7'),
-                const SizedBox(width: 8),
-                _buildKey('8'),
-                const SizedBox(width: 8),
-                _buildKey('9'),
-                const SizedBox(width: 8),
-                _buildKey('⌫', isIcon: true, icon: Icons.backspace_outlined),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                _buildKey(','),
-                const SizedBox(width: 8),
-                _buildKey('0'),
-                const SizedBox(width: 8),
-                _buildKey('.'),
-                const SizedBox(width: 8),
-                _buildKey('✓', isIcon: true, icon: Icons.check),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildKey(String label, {bool isIcon = false, IconData? icon, Widget? customChild}) {
-    return Expanded(
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: const Color(0xFFEBEBEB),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _onKeyTapped(label),
-            child: Center(
-              child: customChild ??
-                  (isIcon
-                      ? Icon(
-                          icon,
-                          size: 22,
-                          color: const Color(0xFF212121),
-                        )
-                      : Text(
-                          label,
-                          style: GoogleFonts.poppins(
-                            fontSize: label == '-' ? 24 : 18,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF212121),
-                          ),
-                        )),
-            ),
-          ),
-        ),
-      ),
+    return XemaNumericKeypad(
+      onDigit: _onKeyTapped,
+      onDelete: () => _onKeyTapped('⌫'),
+      onClearAll: () => setState(() => _indomaretAmount = 0),
+      onSubmit: () => _onKeyTapped('✓'),
+      isSubmitEnabled: _indomaretAmount >= 10000,
     );
   }
 
@@ -1977,7 +1919,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF8B29C2),
+                          color: const Color(0xFF9867C5),
                         ),
                       ),
                     ],
@@ -2018,7 +1960,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                         style: GoogleFonts.poppins(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF8B29C2),
+                          color: const Color(0xFF9867C5),
                           letterSpacing: 1.0,
                         ),
                       ),
@@ -2032,7 +1974,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('Kode pembayaran Indomaret berhasil disalin!'),
-                              backgroundColor: Color(0xFF300742),
+                              backgroundColor: Color(0xFF6B3FA0),
                               duration: Duration(seconds: 2),
                             ),
                           );
@@ -2091,7 +2033,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF8B29C2),
+                            backgroundColor: const Color(0xFF9867C5),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
@@ -2126,7 +2068,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
               content: Text(
                 'Top Up Indomaret Rp ${WalletService.formatRupiah(topUpAmt)} ditambahkan ke saldo!',
               ),
-              backgroundColor: const Color(0xFF300742),
+              backgroundColor: const Color(0xFF6B3FA0),
             ),
           );
           _goToBeranda();
@@ -2170,11 +2112,11 @@ class _TopUpScreenState extends State<TopUpScreen> {
           width: double.infinity,
           height: 58,
           decoration: BoxDecoration(
-            color: const Color(0xFF8B29C2),
+            color: const Color(0xFF9867C5),
             borderRadius: BorderRadius.circular(29),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF8B29C2).withValues(alpha: 0.35),
+                color: const Color(0xFF9867C5).withValues(alpha: 0.35),
                 blurRadius: 16,
                 spreadRadius: 1,
                 offset: const Offset(0, 4),
@@ -2253,7 +2195,7 @@ class _MidtransTopUpSheetState extends State<_MidtransTopUpSheet> {
             style: GoogleFonts.robotoSlab(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF1C0823),
+              color: const Color(0xFF2C1647),
             ),
           ),
           if (selectedBankName != null) ...[
@@ -2264,10 +2206,10 @@ class _MidtransTopUpSheetState extends State<_MidtransTopUpSheet> {
                 vertical: 8,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3ECF9),
+                color: const Color(0xFFF7F3FC),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: const Color(0xFF8B29C2).withValues(alpha: 0.4),
+                  color: const Color(0xFF9867C5).withValues(alpha: 0.4),
                 ),
               ),
               child: Text(
@@ -2290,7 +2232,7 @@ class _MidtransTopUpSheetState extends State<_MidtransTopUpSheet> {
               return ChoiceChip(
                 label: Text('Rp ${WalletService.formatRupiah(val)}'),
                 selected: active,
-                selectedColor: const Color(0xFFD5B3EE),
+                selectedColor: const Color(0xFFD8C7EB),
                 onSelected: (_) => setState(() {
                   _selectedAmount = val;
                   _customController.clear();
@@ -2389,7 +2331,7 @@ class _MidtransTopUpSheetState extends State<_MidtransTopUpSheet> {
                     });
                   },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8B29C2),
+              backgroundColor: const Color(0xFF9867C5),
               foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(

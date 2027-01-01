@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
+import 'core/xema_numeric_keypad.dart';
 import 'reset_password_screen.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
@@ -91,10 +92,10 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
   }
 
   // Warna Presisi Sesuai Figma
-  final Color primaryPurple = const Color(0xFFA655D9); // Warna solid tombol Verify (#B952DD)
-  final Color textDarkPurple = const Color(0xFF52086B); // Warna teks judul & deskripsi
+  final Color primaryPurple = const Color(0xFFAD84D4); // Warna solid tombol Verify (#B952DD)
+  final Color textDarkPurple = const Color(0xFF6B3FA0); // Warna teks judul & deskripsi
   final Color boxBorderColor = const Color(0xFFD9D9D9); // Warna garis border kotak OTP
-  final Color linkPurple = const Color(0xFF8B29C2); // Warna ungu link Resend
+  final Color linkPurple = const Color(0xFF9867C5); // Warna ungu link Resend
 
   // Style font Pochaevsk resmi dari Google Fonts
   TextStyle pochaevskFont({
@@ -284,6 +285,8 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                           child: TextField(
                             controller: _otpControllers[index],
                             focusNode: _otpFocusNodes[index],
+                            readOnly: true,
+                            showCursor: true,
                             keyboardType: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
@@ -349,7 +352,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                           _otpFocusNodes.first.requestFocus();
                           _startTimer();
                           String msg = 'Kode OTP baru dikirim!';
-                          Color bg = const Color(0xFF52086B);
+                          Color bg = const Color(0xFF6B3FA0);
                           if (widget.email != null) {
                             final res = await ApiService.sendPasswordOtp(
                               email: widget.email!,
@@ -479,7 +482,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                     right: 0,
                     child: Container(
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF3ECF9),
+                        color: Color(0xFFF7F3FC),
                         borderRadius:
                             BorderRadius.vertical(top: Radius.circular(24)),
                         boxShadow: [
@@ -494,47 +497,63 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                         horizontal: 24,
                         vertical: 10,
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Masukkan Kode OTP',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: textDarkPurple,
+                      child: SafeArea(
+                        top: false,
+                        bottom: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Masukkan Kode OTP',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: textDarkPurple,
+                                  ),
                                 ),
-                              ),
-                              GestureDetector(
-                                onTap: _onCloseKeyboard,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF8B29C2),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    'Selesai',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                                GestureDetector(
+                                  onTap: _onCloseKeyboard,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF9867C5),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      'Selesai',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          _buildKeyboardGrid(),
-                          const SizedBox(height: 6),
-                        ],
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            XemaNumericKeypad(
+                              backgroundColor: Colors.transparent,
+                              padding: EdgeInsets.zero,
+                              keyHeight: 44,
+                              onDigit: _onKeyPress,
+                              onDelete: _onDelete,
+                              onClearAll: () {
+                                for (final c in _otpControllers) {
+                                  c.clear();
+                                }
+                                setState(() => _activeOtpIndex = 0);
+                              },
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -543,73 +562,6 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildKeyboardGrid() {
-    final List<String> keys = [
-      '1', '2', '3',
-      '4', '5', '6',
-      '7', '8', '9',
-      '', '0', 'delete',
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 2.4,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 6,
-      ),
-      itemCount: keys.length,
-      itemBuilder: (context, index) {
-        final keyVal = keys[index];
-        if (keyVal.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        if (keyVal == 'delete') {
-          return Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            elevation: 2,
-            shadowColor: const Color(0x1A000000),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _onDelete,
-              child: const Center(
-                child: Icon(
-                  Icons.backspace_outlined,
-                  size: 20,
-                  color: Color(0xFF1E1E1E),
-                ),
-              ),
-            ),
-          );
-        }
-
-        return Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          elevation: 2,
-          shadowColor: const Color(0x1A000000),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _onKeyPress(keyVal),
-            child: Center(
-              child: Text(
-                keyVal,
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF1E1E1E),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

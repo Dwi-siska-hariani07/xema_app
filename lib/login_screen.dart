@@ -31,11 +31,11 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
 
   // Kode Warna Presisi Figma Xema
-  final Color inputBgColor = const Color(0xFFE8D9F6); // Fill kotak #F3D8FF
-  final Color strokeColor = const Color(0xFF8B29C2); // Border kotak #CA31FF
-  final Color textPurple = const Color(0xFF772096); // Judul Login #772096
-  final Color hintPurple = const Color(0xFF8B29C2); // Teks placeholder #CA31FF
-  final Color darkText = const Color(0xFF570374); // Remember Me & teks utama #570374
+  final Color inputBgColor = const Color(0xFFEFE8F8); // Fill kotak #F3D8FF
+  final Color strokeColor = const Color(0xFF9867C5); // Border kotak #CA31FF
+  final Color textPurple = const Color(0xFF7E51B3); // Judul Login #772096
+  final Color hintPurple = const Color(0xFF9867C5); // Teks placeholder #CA31FF
+  final Color darkText = const Color(0xFF6B3FA0); // Remember Me & teks utama #570374
 
   @override
   void initState() {
@@ -268,10 +268,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 width: 24,
                                 height: 24,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFD5B3EE),
+                                  color: const Color(0xFFD8C7EB),
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
-                                    color: const Color(0xFF68179A),
+                                    color: const Color(0xFF7E51B3),
                                     width: 1.2,
                                   ),
                                 ),
@@ -279,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ? const Icon(
                                         Icons.check,
                                         size: 18,
-                                        color: Color(0xFF570374),
+                                        color: Color(0xFF6B3FA0),
                                       )
                                     : null,
                               ),
@@ -346,7 +346,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF772096).withValues(alpha: 0.35),
+                            color: const Color(0xFF7E51B3).withValues(alpha: 0.35),
                             blurRadius: 8,
                             spreadRadius: 1,
                             offset: const Offset(0, 4),
@@ -396,7 +396,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF772096).withValues(alpha: 0.15),
+                            color: const Color(0xFF7E51B3).withValues(alpha: 0.15),
                             blurRadius: 6,
                             offset: const Offset(0, 3),
                           ),
@@ -503,7 +503,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF772096).withValues(alpha: 0.35),
+            color: const Color(0xFF7E51B3).withValues(alpha: 0.35),
             blurRadius: 8,
             spreadRadius: 1,
             offset: const Offset(0, 4),

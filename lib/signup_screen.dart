@@ -123,14 +123,20 @@ typedef SignupOtpCheckFn = Future<
       bool phoneRegistered,
     })> Function(String email, {String? phone});
 
+typedef GoogleSignInLookupFn = Future<({String email, String? phone})?> Function();
+
 class SignUpScreen extends StatefulWidget {
   final WidgetBuilder? nextScreenBuilder;
   final SignupOtpCheckFn? checkSignupOtp;
+  final GoogleSignInLookupFn? googleSignIn;
+  final Future<void> Function()? signOutGoogle;
 
   const SignUpScreen({
     super.key,
     this.nextScreenBuilder,
     this.checkSignupOtp,
+    this.googleSignIn,
+    this.signOutGoogle,
   });
 
   @override
@@ -161,12 +167,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool _rePasswordTouched = false;
 
   // Warna Presisi Sesuai Desain Figma Sign Up
-  static const Color _inputBgColor = Color(0xFFE8D9F6);
-  static const Color _strokeColor = Color(0xFF8B29C2);
-  static const Color _textPurple = Color(0xFF570374);
-  static const Color _hintPurple = Color(0xFF8B29C2);
+  static const Color _inputBgColor = Color(0xFFEFE8F8);
+  static const Color _strokeColor = Color(0xFF9867C5);
+  static const Color _textPurple = Color(0xFF6B3FA0);
+  static const Color _hintPurple = Color(0xFF9867C5);
   static const Color _iconColor = Color(0xFF1E1E1E);
-  static const Color _btnDaftarColor = Color(0xFF8B29C2);
+  static const Color _btnDaftarColor = Color(0xFF9867C5);
   static const Color _errorColor = Color(0xFFD32F2F);
   static const Color _validColor = Color(0xFF2E7D32);
 
@@ -372,14 +378,127 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Future<void> _onGoogleSignUp() async {
     if (_isSubmitting) return;
     setState(() => _isSubmitting = true);
+    final signOutFn = widget.signOutGoogle ?? FirebaseService.signOut;
     try {
-      final credential = await FirebaseService.signInWithGoogle();
-      if (credential == null || !mounted) return;
-      if (credential.user == null) return;
-      await openFirebasePinFlow(context, 'google');
-    } catch (e) {
+      final ({String email, String? phone})? googleAccount;
+      if (widget.googleSignIn != null) {
+        googleAccount = await widget.googleSignIn!();
+      } else {
+        final credential = await FirebaseService.signInWithGoogle();
+        final user = credential?.user;
+        googleAccount = user == null
+            ? null
+            : (email: (user.email ?? '').trim(), phone: user.phoneNumber?.trim());
+      }
+      if (googleAccount == null || !mounted) return;
+
+      final email = googleAccount.email.trim();
+      if (email.isEmpty) {
+        await signOutFn();
+        if (!mounted) return;
+        _showSnackBar('Email akun Google tidak ditemukan.', isError: true);
+        return;
+      }
+
+      String? candidatePhone;
+      final typedPhone = SignUpValidator.normalizePhone(_phoneController.text);
+      if (typedPhone.isNotEmpty &&
+          SignUpValidator.validatePhone(typedPhone) == null) {
+        candidatePhone = typedPhone;
+      } else {
+        final gPhone = googleAccount.phone?.trim() ?? '';
+        if (gPhone.isNotEmpty) {
+          final normalizedGPhone = SignUpValidator.normalizePhone(gPhone);
+          if (SignUpValidator.validatePhone(normalizedGPhone) == null) {
+            candidatePhone = normalizedGPhone;
+          }
+        }
+      }
+
+      final otpChecker = widget.checkSignupOtp ?? ApiService.sendSignupOtp;
+      final otpRes = await otpChecker(email, phone: candidatePhone);
       if (!mounted) return;
-      _showSnackBar(e is StateError ? e.message.toString() : FirebaseService.mapAuthError(e), isError: true);
+
+      if (!otpRes.ok) {
+        await signOutFn();
+        if (!mounted) return;
+        if (otpRes.alreadyRegistered) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => LoginScreen(
+                initialEmail: email,
+                initialNotice: 'Akun Anda telah terdaftar, silakan Log In.',
+              ),
+            ),
+          );
+          return;
+        }
+        _showSnackBar(otpRes.message, isError: true);
+        return;
+      }
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(otpRes.message),
+            backgroundColor: const Color(0xFF28A745),
+          ),
+        );
+
+      String? collectedPhone = candidatePhone;
+      if ((collectedPhone == null || collectedPhone.isEmpty) &&
+          widget.nextScreenBuilder == null) {
+        collectedPhone = await promptPhoneForGoogleUser(
+          context,
+          confirmLabel: 'Simpan & Verifikasi OTP',
+        );
+        if (!mounted) return;
+        if (collectedPhone == null || collectedPhone.trim().isEmpty) {
+          await signOutFn();
+          return;
+        }
+      }
+
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: widget.nextScreenBuilder ??
+              (_) => SignupVerifyOtpScreen(
+                email: email,
+                useEmailOtp: true,
+                onComplete: (pin, name, address) async {
+                  final user = FirebaseService.currentUser;
+                  if (user == null) {
+                    throw StateError(
+                      'Sesi Google belum aktif. Silakan ulangi daftar dengan Google.',
+                    );
+                  }
+                  ApiService.authToken = null;
+                  final status = await ApiService.syncFirebaseSession(
+                    pin: pin,
+                    name: name,
+                    address: address,
+                    phone: collectedPhone,
+                    authProvider: 'google',
+                  );
+                  if (status != 'success') {
+                    throw StateError(
+                      'Pendaftaran dengan Google belum bisa diselesaikan.',
+                    );
+                  }
+                },
+              ),
+        ),
+      );
+    } catch (e) {
+      await signOutFn();
+      if (!mounted) return;
+      _showSnackBar(
+        e is StateError ? e.message.toString() : FirebaseService.mapAuthError(e),
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -582,7 +701,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   helperColor: passwordStrength == 'Kuat'
                                       ? _validColor
                                       : (passwordStrength == 'Sedang'
-                                          ? const Color(0xFF772096)
+                                          ? const Color(0xFF7E51B3)
                                           : const Color(0xFFE65100)),
                                   onToggleObscure: () {
                                     setState(() {
@@ -639,7 +758,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                           borderRadius: BorderRadius.circular(26),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF772096)
+                                              color: const Color(0xFF7E51B3)
                                                   .withValues(alpha: 0.35),
                                               blurRadius: 10,
                                               offset: const Offset(0, 4),
@@ -816,7 +935,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF772096).withValues(alpha: 0.35),
+                  color: const Color(0xFF7E51B3).withValues(alpha: 0.35),
                   blurRadius: 8,
                   spreadRadius: 1,
                   offset: const Offset(0, 4),
@@ -943,7 +1062,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF772096).withValues(alpha: 0.35),
+                  color: const Color(0xFF7E51B3).withValues(alpha: 0.35),
                   blurRadius: 8,
                   spreadRadius: 1,
                   offset: const Offset(0, 4),

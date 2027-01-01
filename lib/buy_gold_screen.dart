@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'core/gold_service.dart';
 import 'core/app_icons.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_numeric_keypad.dart';
 import 'core/xema_pin_view.dart';
 
 class BuyGoldScreen extends StatefulWidget {
@@ -168,10 +169,10 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
         child: Container(
           height: 63,
           decoration: BoxDecoration(
-            color: const Color(0xFFE8D9F6),
+            color: const Color(0xFFEFE8F8),
             borderRadius: BorderRadius.circular(10),
             border: isSelected
-                ? Border.all(color: const Color(0xFF8B29C2), width: 2)
+                ? Border.all(color: const Color(0xFF9867C5), width: 2)
                 : null,
             boxShadow: const [
               BoxShadow(
@@ -204,101 +205,12 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
     required VoidCallback onDelete,
     required VoidCallback onSubmit,
   }) {
-    return Container(
-      color: Colors.white,
+    return XemaNumericKeypad(
+      backgroundColor: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey('1', () => onDigit('1')),
-              _buildFigmaKey('2', () => onDigit('2')),
-              _buildFigmaKey('3', () => onDigit('3')),
-              _buildFigmaKey('-', () => onDigit('-')),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey('4', () => onDigit('4')),
-              _buildFigmaKey('5', () => onDigit('5')),
-              _buildFigmaKey('6', () => onDigit('6')),
-              _buildFigmaKey(
-                'space',
-                () => onDigit(' '),
-                customChild: Container(
-                  width: 26,
-                  height: 9,
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: Colors.black, width: 2.6),
-                      left: BorderSide(color: Colors.black, width: 2.6),
-                      right: BorderSide(color: Colors.black, width: 2.6),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey('7', () => onDigit('7')),
-              _buildFigmaKey('8', () => onDigit('8')),
-              _buildFigmaKey('9', () => onDigit('9')),
-              _buildFigmaKey('del', onDelete, icon: Icons.backspace_outlined),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildFigmaKey(',', () => onDigit(',')),
-              _buildFigmaKey('0', () => onDigit('0')),
-              _buildFigmaKey('.', () => onDigit('.')),
-              _buildFigmaKey('ok', onSubmit, icon: Icons.check),
-            ],
-          ),
-          const SizedBox(height: 4),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFigmaKey(
-    String label,
-    VoidCallback onTap, {
-    IconData? icon,
-    Widget? customChild,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: 76,
-        height: 48,
-        decoration: BoxDecoration(
-          color: const Color(0xFFD9D9D9),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: customChild ??
-              (icon != null
-                  ? Icon(icon, color: Colors.black, size: 22)
-                  : Text(
-                      label,
-                      style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black,
-                      ),
-                    )),
-        ),
-      ),
+      onDigit: (digit) => onDigit(digit),
+      onDelete: onDelete,
+      onSubmit: onSubmit,
     );
   }
 
@@ -316,7 +228,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
             Container(
               width: double.infinity,
               height: 90,
-              color: const Color(0xFFA655D9),
+              color: const Color(0xFFAD84D4),
               padding: const EdgeInsets.only(top: 36, left: 16, right: 20),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -330,7 +242,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                     behavior: HitTestBehavior.opaque,
                     child: const Icon(
                       Icons.arrow_back,
-                      color: Color(0xFF52086B),
+                      color: Color(0xFF6B3FA0),
                       size: 28,
                     ),
                   ),
@@ -340,7 +252,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                     style: GoogleFonts.robotoSlab(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF52086B),
+                      color: const Color(0xFF6B3FA0),
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -363,7 +275,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8D9F6),
+                        color: const Color(0xFFEFE8F8),
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: const [
                           BoxShadow(
@@ -436,7 +348,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                       height: 96,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8D9F6),
+                        color: const Color(0xFFEFE8F8),
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: const [
                           BoxShadow(
@@ -455,7 +367,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                 width: 52,
                                 height: 46,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF8B29C2),
+                                  color: const Color(0xFF9867C5),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: const Icon(
@@ -523,7 +435,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8D9F6),
+                        color: const Color(0xFFEFE8F8),
                         borderRadius: BorderRadius.circular(14),
                         boxShadow: const [
                           BoxShadow(
@@ -559,7 +471,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                           ),
                           const SizedBox(height: 10),
                           const Divider(
-                            color: Color(0xFF52086B),
+                            color: Color(0xFF6B3FA0),
                             thickness: 0.8,
                             height: 16,
                           ),
@@ -588,7 +500,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                 height: 54,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(25),
                     ),
@@ -707,7 +619,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                 right: 0,
                 height: 280,
                 child: Container(
-                  color: const Color(0xFFA655D9),
+                  color: const Color(0xFFAD84D4),
                 ),
               ),
 
@@ -741,7 +653,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                       Container(
                                         width: double.infinity,
                                         height: 220,
-                                        color: const Color(0xFFA655D9),
+                                        color: const Color(0xFFAD84D4),
                                       ),
                                       // Tombol Share di pojok kanan atas (x=337-363, y=28-63)
                                       Positioned(
@@ -761,7 +673,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                             width: 30,
                                             height: 32,
                                             fallbackIcon: Icons.share_outlined,
-                                            fallbackColor: const Color(0xFFF3ECF9),
+                                            fallbackColor: const Color(0xFFF7F3FC),
                                           ),
                                         ),
                                       ),
@@ -792,18 +704,18 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                   height: 588,
                                   child: Container(
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF3ECF9),
+                                      color: const Color(0xFFF7F3FC),
                                       borderRadius: BorderRadius.circular(28),
                                       boxShadow: [
                                         // Bayangan Ungu Otentik Figma Frame #403:671 (glow lavender kaya pekat)
                                         BoxShadow(
-                                          color: const Color(0xFF8B29C2).withValues(alpha: 0.45),
+                                          color: const Color(0xFF9867C5).withValues(alpha: 0.45),
                                           blurRadius: 24,
                                           spreadRadius: 2,
                                           offset: const Offset(0, 8),
                                         ),
                                         BoxShadow(
-                                          color: const Color(0xFF8B29C2).withValues(alpha: 0.20),
+                                          color: const Color(0xFF9867C5).withValues(alpha: 0.20),
                                           blurRadius: 8,
                                           spreadRadius: 0,
                                           offset: const Offset(0, 2),
@@ -824,7 +736,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                           width: 67,
                                           height: 67,
                                           fallbackIcon: Icons.check_circle,
-                                          fallbackColor: const Color(0xFF8B29C2),
+                                          fallbackColor: const Color(0xFF9867C5),
                                         ),
                                         const SizedBox(height: 10),
 
@@ -871,10 +783,10 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                           style: GoogleFonts.robotoSlab(
                                             fontSize: 28,
                                             fontWeight: FontWeight.bold,
-                                            color: const Color(0xFF8B29C2),
+                                            color: const Color(0xFF9867C5),
                                             shadows: [
                                               Shadow(
-                                                color: const Color(0xFF8B29C2).withValues(alpha: 0.38),
+                                                color: const Color(0xFF9867C5).withValues(alpha: 0.38),
                                                 blurRadius: 12,
                                                 offset: const Offset(0, 2),
                                               ),
@@ -1119,7 +1031,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                   height: 49,
                                   child: Container(
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF8B29C2),
+                                      color: const Color(0xFF9867C5),
                                       borderRadius: BorderRadius.circular(15),
                                       border: Border.all(color: Colors.black, width: 1.0),
                                     ),
@@ -1281,7 +1193,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
               Container(
                 width: double.infinity,
                 height: 90,
-                color: const Color(0xFFA655D9),
+                color: const Color(0xFFAD84D4),
                 padding: const EdgeInsets.only(top: 36, left: 16, right: 20),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -1297,7 +1209,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                       behavior: HitTestBehavior.opaque,
                       child: const Icon(
                         Icons.arrow_back,
-                        color: Color(0xFF52086B),
+                        color: Color(0xFF6B3FA0),
                         size: 28,
                       ),
                     ),
@@ -1307,7 +1219,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                       style: GoogleFonts.robotoSlab(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF52086B),
+                        color: const Color(0xFF6B3FA0),
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -1359,7 +1271,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                 color: const Color(0xFFAEADAD),
                                 borderRadius: BorderRadius.circular(10),
                                 border: _isKeypadOpen
-                                    ? Border.all(color: const Color(0xFF52086B), width: 2)
+                                    ? Border.all(color: const Color(0xFF6B3FA0), width: 2)
                                     : null,
                               ),
                               child: Row(
@@ -1391,7 +1303,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                             width: 2.2,
                                             height: 28,
                                             margin: const EdgeInsets.only(left: 2),
-                                            color: const Color(0xFF52086B),
+                                            color: const Color(0xFF6B3FA0),
                                           ),
                                       ],
                                     ),
@@ -1435,7 +1347,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                               height: 98,
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE8D9F6),
+                                color: const Color(0xFFEFE8F8),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Stack(
@@ -1448,7 +1360,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                                         width: 57,
                                         height: 46,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF8B29C2),
+                                          color: const Color(0xFF9867C5),
                                           borderRadius: BorderRadius.circular(17),
                                         ),
                                         child: const Icon(
@@ -1616,7 +1528,7 @@ class _BuyGoldScreenState extends State<BuyGoldScreen> {
                     height: 54,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B29C2),
+                        backgroundColor: const Color(0xFF9867C5),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(25),
                         ),

@@ -28,7 +28,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool _isSubmitting = false;
 
   // Warna Presisi Sesuai Figma
-  final Color primaryPurple = const Color(0xFFA655D9); // #B952DD Tombol Reset
+  final Color primaryPurple = const Color(0xFFAD84D4); // #B952DD Tombol Reset
   final Color textDarkPurple = const Color(0xFF1E1E1E); // Warna icon back arrow hitam presisi Figma
   final Color inputBorderColor = const Color(0xFFD9D9D9); // #D9D9D9 Border input
 
@@ -369,7 +369,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                     color: primaryPurple,
                                     borderRadius: BorderRadius.circular(15),
                                     border: Border.all(
-                                      color: const Color(0xFF1C0823),
+                                      color: const Color(0xFF2C1647),
                                       width: 0.8,
                                     ),
                                     boxShadow: [
@@ -461,7 +461,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                 height: 76,
                                 decoration: const BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Color(0xFFA655D9),
+                                  color: Color(0xFFAD84D4),
                                 ),
                                 child: const Icon(
                                   Icons.check_rounded,
@@ -501,8 +501,8 @@ class _FigmaResetMonitorPainter extends CustomPainter {
     final h = size.height;
 
     final monitorRect = Rect.fromLTWH(0, 0, w, h * 0.78);
-    final screenPaint = Paint()..color = const Color(0xFFD5B3EE);
-    final purplePaint = Paint()..color = const Color(0xFF8B29C2);
+    final screenPaint = Paint()..color = const Color(0xFFD8C7EB);
+    final purplePaint = Paint()..color = const Color(0xFF9867C5);
 
     // 1. Layar monitor pastel lavender
     canvas.drawRRect(

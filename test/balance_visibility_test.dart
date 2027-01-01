@@ -57,4 +57,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
   });
+
+  testWidgets('BerandaScreen renders calm menu card with all 8 menu labels and no overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: BerandaScreen()));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Transfer'), findsOneWidget);
+    expect(find.text('Isi Saldo'), findsOneWidget);
+    expect(find.text('Pulsa &\nKuota'), findsOneWidget);
+    expect(find.text('PLN'), findsOneWidget);
+    expect(find.text('E-Wallet'), findsOneWidget);
+    expect(find.text('Investasi\nEmas'), findsOneWidget);
+    expect(find.text('Top Up\nGame'), findsOneWidget);
+    expect(find.text('Menu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

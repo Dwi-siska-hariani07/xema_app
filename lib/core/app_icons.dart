@@ -86,7 +86,7 @@ class AppIcons {
     double width = 36,
     double height = 36,
     IconData fallbackIcon = Icons.account_balance,
-    Color fallbackColor = const Color(0xFF772096),
+    Color fallbackColor = const Color(0xFF7E51B3),
     BoxFit fit = BoxFit.contain,
   }) {
     return Image.asset(

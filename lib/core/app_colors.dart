@@ -2,42 +2,42 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   // Brand Purples (Figma Xema)
-  static const Color primary = Color(0xFF772096);
-  static const Color primaryDark = Color(0xFF52086B);
-  static const Color primaryDeep = Color(0xFF5A007A);
-  static const Color primaryVibrant = Color(0xFF8B29C2);
-  static const Color primaryDome = Color(0xFFA655D9);
-  static const Color primaryLight = Color(0xFFA655D9);
-  static const Color primaryTint = Color(0xFFA655D9);
-  static const Color primarySoft = Color(0xFFE8D9F6);
-  static const Color primaryCard = Color(0xFFE8D9F6);
-  static const Color primaryCardLight = Color(0xFFF3ECF9);
+  static const Color primary = Color(0xFF7E51B3);
+  static const Color primaryDark = Color(0xFF6B3FA0);
+  static const Color primaryDeep = Color(0xFF6B3FA0);
+  static const Color primaryVibrant = Color(0xFF9867C5);
+  static const Color primaryDome = Color(0xFFAD84D4);
+  static const Color primaryLight = Color(0xFFAD84D4);
+  static const Color primaryTint = Color(0xFFAD84D4);
+  static const Color primarySoft = Color(0xFFEFE8F8);
+  static const Color primaryCard = Color(0xFFEFE8F8);
+  static const Color primaryCardLight = Color(0xFFF7F3FC);
 
   // Figma Beranda 2 Specific Palette
-  static const Color headerPurple = Color(0xFF8B29C2);
-  static const Color cardPurpleTop = Color(0xFFA655D9);
-  static const Color cardPurpleBottom = Color(0xFF68179A);
-  static const Color profileBadgeBg = Color(0xFF8F46AB);
-  static const Color bottomNavBg = Color(0xFFE8D9F6);
-  static const Color bottomNavIcon = Color(0xFF52006B);
+  static const Color headerPurple = Color(0xFF9867C5);
+  static const Color cardPurpleTop = Color(0xFFAD84D4);
+  static const Color cardPurpleBottom = Color(0xFF7E51B3);
+  static const Color profileBadgeBg = Color(0xFF7E51B3);
+  static const Color bottomNavBg = Color(0xFFEFE8F8);
+  static const Color bottomNavIcon = Color(0xFF6B3FA0);
   static const Color promoYellow = Color(0xFFFFD500);
   static const Color promoYellowShadow = Color(0xFFB28000);
   static const Color promoBlue = Color(0xFF29B6F6);
   static const Color promoBlueShadow = Color(0xFF0277BD);
   static const Color plnYellow = Color(0xFFFFEB3B);
   static const Color goldBarColor = Color(0xFFFFB300);
-  static const Color poinCardBorder = Color(0xFF68179A);
+  static const Color poinCardBorder = Color(0xFF7E51B3);
 
   // Backgrounds & Neutrals
   static const Color background = Color(0xFFFFFFFF);
-  static const Color darkBackground = Color(0xFF1C0823);
+  static const Color darkBackground = Color(0xFF2C1647);
   static const Color cardBg = Color(0xFFFFFFFF);
-  static const Color border = Color(0xFF8B29C2);
+  static const Color border = Color(0xFF9867C5);
   static const Color divider = Color(0x33000000);
 
   // Text Colors
-  static const Color textDark = Color(0xFF1C0823);
-  static const Color textPurple = Color(0xFF570374);
+  static const Color textDark = Color(0xFF2C1647);
+  static const Color textPurple = Color(0xFF6B3FA0);
   static const Color textBlack = Color(0xFF000000);
   static const Color textGrey = Color(0xFF939393);
   static const Color textLight = Color(0xFFFFFFFF);

@@ -512,6 +512,30 @@ class PulsaMidtransCheckoutTest extends TestCase
 
         $resolvedStatus = $gateway->checkOrderStatus($parentOrderId, $link['url']);
         $this->assertSame('settlement', $resolvedStatus);
+
+        $topupUser = $this->makeUser();
+        $topupUser->update(['name' => 'Annisa Liandes', 'phone' => '082273013438']);
+        $this->actingAs($topupUser, 'sanctum')
+            ->postJson('/api/transactions', [
+                'type' => 'topup',
+                'title' => 'Top Up Alfamart Rp 50.000',
+                'provider' => 'Alfamart / Alfamidi',
+                'payment_method' => 'Midtrans Sandbox Gateway',
+                'amount' => 50000,
+                'metadata' => [
+                    'payment_flow' => 'midtrans_payment_link',
+                    'channel' => 'alfamart',
+                ],
+            ])
+            ->assertStatus(201);
+
+        Http::assertSent(function (HttpClientRequest $req) {
+            return str_contains($req->url(), '/v1/payment-links')
+                && $req->method() === 'POST'
+                && ($req['customer_details']['first_name'] ?? null) === 'Annisa'
+                && ($req['customer_details']['last_name'] ?? null) === 'Liandes'
+                && ($req['customer_details']['phone'] ?? null) === '082273013438';
+        });
     }
 
     public function test_midtrans_webhook_acknowledges_dashboard_test_notification_and_child_order_id(): void
@@ -556,5 +580,92 @@ class PulsaMidtransCheckoutTest extends TestCase
 
         $this->assertSame('success', $tx->fresh()->status);
         $this->assertSame(150000, (int) $user->wallet()->firstOrFail()->balance);
+    }
+
+    public function test_check_midtrans_topup_resolves_payment_link_slug_when_v2_parent_is_pending_and_index_syncs(): void
+    {
+        putenv('MIDTRANS_SERVER_KEY=SB-Mid-server-TestKeyForPhpUnit');
+        $_ENV['MIDTRANS_SERVER_KEY'] = 'SB-Mid-server-TestKeyForPhpUnit';
+
+        $user = $this->makeUser();
+        $tx = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-TOPUP-SLUG-999',
+            'type' => 'topup',
+            'title' => 'Top Up BCA Rp 75.000',
+            'provider' => 'Bank BCA',
+            'payment_method' => 'Midtrans Sandbox Gateway',
+            'amount' => 75000,
+            'admin_fee' => 0,
+            'total_amount' => 75000,
+            'status' => 'pending',
+            'payment_gateway_url' => 'https://app.sandbox.midtrans.com/payment-links/custom-slug-999',
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/XM-TOPUP-SLUG-999/status' => Http::response([
+                'status_code' => '200',
+                'order_id' => 'XM-TOPUP-SLUG-999',
+                'gross_amount' => '75000.00',
+                'currency' => 'IDR',
+                'transaction_status' => 'pending',
+            ], 200),
+            'https://api.sandbox.midtrans.com/v1/payment-links/custom-slug-999' => Http::response([
+                'order_id' => 'XM-TOPUP-SLUG-999',
+                'purchases' => [
+                    [
+                        'order_id' => 'XM-TOPUP-SLUG-999-abc123',
+                        'payment_status' => 'PENDING',
+                    ],
+                ],
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/XM-TOPUP-SLUG-999-abc123/status' => Http::response([
+                'status_code' => '200',
+                'order_id' => 'XM-TOPUP-SLUG-999-abc123',
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/topups/midtrans/check', [
+                'reference' => $tx->reference_no,
+            ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('transaction.status', 'success')
+            ->assertJsonPath('wallet.balance', 175000);
+
+        $tx2 = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-TOPUP-IDX-888',
+            'type' => 'topup',
+            'title' => 'Top Up BRI Rp 25.000',
+            'provider' => 'Bank BRI',
+            'payment_method' => 'Midtrans Sandbox Gateway',
+            'amount' => 25000,
+            'admin_fee' => 0,
+            'total_amount' => 25000,
+            'status' => 'pending',
+            'payment_gateway_url' => 'https://app.sandbox.midtrans.com/payment-links/idx-slug-888',
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/XM-TOPUP-IDX-888/status' => Http::response([
+                'status_code' => '404',
+            ], 200),
+            'https://api.sandbox.midtrans.com/v1/payment-links/idx-slug-888' => Http::response([
+                'last_payment' => [
+                    'transaction_status' => 'settlement',
+                    'fraud_status' => 'accept',
+                ],
+            ], 200),
+        ]);
+
+        $indexResp = $this->actingAs($user, 'sanctum')->getJson('/api/transactions');
+        $indexResp->assertStatus(200);
+        $this->assertSame('success', $tx2->fresh()->status);
+        $this->assertSame(200000, (int) $user->wallet()->firstOrFail()->balance);
     }
 }

@@ -24,13 +24,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _showSuccessPopup = false;
 
-  final Color figmaPurple = const Color(0xFFD5B3EE);
-  final Color titlePurple = const Color(0xFF1C0823);
+  final Color figmaPurple = const Color(0xFFD8C7EB);
+  final Color titlePurple = const Color(0xFF2C1647);
   final Color descPurple = const Color(0xFF1E1E1E);
   final Color inputBorderColor = const Color(0xFFD9D9D9);
-  final Color iconPurple = const Color(0xFF772096);
-  final Color saveBtnActive = const Color(0xFF68179A);
-  final Color saveBtnDisabled = const Color(0xFFA655D9);
+  final Color iconPurple = const Color(0xFF7E51B3);
+  final Color saveBtnActive = const Color(0xFF7E51B3);
+  final Color saveBtnDisabled = const Color(0xFFAD84D4);
 
   @override
   void initState() {
@@ -154,38 +154,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       resizeToAvoidBottomInset: true,
-      body: Stack(
-        children: [
-          Positioned(
-            top: -85,
-            left: -85,
-            width: 330,
-            height: 240,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.all(
-                  Radius.elliptical(330 / 2, 240 / 2),
+      body: SizedBox.expand(
+        child: Stack(
+          children: [
+            Positioned(
+              top: -85,
+              left: -85,
+              width: 330,
+              height: 240,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.all(
+                    Radius.elliptical(330 / 2, 240 / 2),
+                  ),
+                  color: figmaPurple,
                 ),
-                color: figmaPurple,
               ),
             ),
-          ),
-          Positioned(
-            bottom: 0,
-            right: 0,
-            width: 336,
-            height: 157,
-            child: IgnorePointer(
-              child: Image.asset(
-                'assets/images/figma_personal_bot_curve_clean.png',
-                fit: BoxFit.fill,
+            Positioned(
+              bottom: 0,
+              right: 0,
+              width: 336,
+              height: 157,
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/images/figma_personal_bot_curve_clean.png',
+                  fit: BoxFit.fill,
+                ),
               ),
             ),
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
+            Positioned.fill(
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  child: Column(
                 children: [
                   Row(
                     children: [
@@ -278,7 +281,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(15),
                           side: const BorderSide(
-                            color: Color(0xFF1C0823),
+                            color: Color(0xFF2C1647),
                             width: 1.0,
                           ),
                         ),
@@ -293,7 +296,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -346,7 +350,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               height: 76,
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Color(0xFF8B29C2),
+                                color: Color(0xFF9867C5),
                               ),
                               child: const Icon(
                                 Icons.check_rounded,
@@ -373,6 +377,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ],
+        ),
       ),
     );
   }

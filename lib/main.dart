@@ -42,8 +42,8 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
         colorScheme: ColorScheme.fromSeed(
           brightness: Brightness.light,
-          seedColor: const Color(0xFF772096),
-          primary: const Color(0xFF772096),
+          seedColor: const Color(0xFF7E51B3),
+          primary: const Color(0xFF7E51B3),
         ),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {

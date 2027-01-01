@@ -39,7 +39,7 @@ Future<void> openFirebasePinFlow(BuildContext context, String provider) async {
   String? collectedPhone;
   final currentPhone = FirebaseService.currentUser?.phoneNumber?.trim() ?? '';
   if (currentPhone.isEmpty && WalletService.userPhone.trim().isEmpty) {
-    collectedPhone = await _promptPhoneForGoogleUser(context);
+    collectedPhone = await promptPhoneForGoogleUser(context);
     if (!context.mounted) return;
   }
 
@@ -63,7 +63,10 @@ Future<void> openFirebasePinFlow(BuildContext context, String provider) async {
   );
 }
 
-Future<String?> _promptPhoneForGoogleUser(BuildContext context) async {
+Future<String?> promptPhoneForGoogleUser(
+  BuildContext context, {
+  String confirmLabel = 'Simpan & Lanjut PIN',
+}) async {
   final phoneCtrl = TextEditingController();
   String? errorText;
   final result = await showDialog<String>(
@@ -100,7 +103,7 @@ Future<String?> _promptPhoneForGoogleUser(BuildContext context) async {
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8B29C2),
+              backgroundColor: const Color(0xFF9867C5),
             ),
             onPressed: () {
               final normalized =
@@ -113,7 +116,7 @@ Future<String?> _promptPhoneForGoogleUser(BuildContext context) async {
               Navigator.pop(ctx, normalized);
             },
             child: Text(
-              'Simpan & Lanjut PIN',
+              confirmLabel,
               style: GoogleFonts.poppins(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
@@ -242,7 +245,7 @@ class _PinScreenState extends State<PinScreen> {
                           height: 68,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Color(0xFF8B29C2),
+                            color: Color(0xFF9867C5),
                           ),
                           child: const Icon(
                             Icons.check_rounded,
@@ -278,7 +281,7 @@ class _PinScreenState extends State<PinScreen> {
                           child: ElevatedButton(
                             onPressed: widget.onFinished ?? _onGoToHome,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFA655D9),
+                              backgroundColor: const Color(0xFFAD84D4),
                               shape: RoundedRectangle100PercentBorder(),
                               elevation: 0,
                             ),

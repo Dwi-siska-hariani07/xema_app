@@ -126,7 +126,7 @@ void main() {
   });
 
   testWidgets(
-      'authenticated Alfamart and Kantor Pos selection open Midtrans Payment Link nominal sheet directly',
+      'authenticated Alfamart selection opens Midtrans Payment Link nominal sheet and Kantor Pos is removed',
       (tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
@@ -138,6 +138,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: TopUpScreen()));
     await tester.pumpAndSettle();
 
+    expect(find.text('Kantor Pos Indonesia'), findsNothing);
+
     await tester.tap(find.text('Alfamart / Alfamidi'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Konfirmasi'));
@@ -146,21 +148,6 @@ void main() {
     expect(find.text('Nominal Top Up Midtrans Sandbox'), findsOneWidget);
     expect(
       find.text('Kanal: Alfamart / Alfamidi (Midtrans Payment Link)'),
-      findsOneWidget,
-    );
-
-    Navigator.of(tester.element(find.text('Nominal Top Up Midtrans Sandbox')))
-        .pop();
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Kantor Pos Indonesia'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Konfirmasi'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Nominal Top Up Midtrans Sandbox'), findsOneWidget);
-    expect(
-      find.text('Kanal: Kantor Pos Indonesia (Midtrans Payment Link)'),
       findsOneWidget,
     );
 
@@ -181,6 +168,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Isi Saldo via Midtrans'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Konfirmasi'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '50000');
     await tester.pump();

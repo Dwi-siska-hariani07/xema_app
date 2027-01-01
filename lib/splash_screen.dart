@@ -1,10 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'beranda_screen.dart';
+import 'core/api_service.dart';
 import 'onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  final Future<bool> Function()? sessionRestorer;
+  final WidgetBuilder? berandaBuilder;
+
+  const SplashScreen({
+    super.key,
+    this.sessionRestorer,
+    this.berandaBuilder,
+  });
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -16,6 +25,9 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _fadeAnimation;
   Timer? _timer;
   bool _hasNavigated = false;
+  bool _sessionRestored = false;
+  bool _sessionCheckDone = false;
+  late Future<bool> _sessionFuture;
 
   @override
   void initState() {
@@ -32,20 +44,58 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    // Berpindah otomatis ke Onboarding Screen setelah 3 detik
-    _timer = Timer(const Duration(milliseconds: 3000), _goToOnboarding);
+    final restorer = widget.sessionRestorer ?? ApiService.restoreSession;
+    _sessionFuture = restorer().then((ok) {
+      _sessionRestored = ok;
+      _sessionCheckDone = true;
+      return ok;
+    }).catchError((_) {
+      _sessionRestored = false;
+      _sessionCheckDone = true;
+      return false;
+    });
+
+    // Berpindah otomatis ke Beranda (jika sesi tersimpan) atau Onboarding setelah 3 detik
+    _timer = Timer(const Duration(milliseconds: 3000), _goToNextScreen);
   }
 
-  void _goToOnboarding() {
+  void _goToNextScreen() {
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
     _timer?.cancel();
 
+    if (_sessionCheckDone) {
+      _pushNext(_sessionRestored);
+      return;
+    }
+
+    _awaitSessionAndPush();
+  }
+
+  Future<void> _awaitSessionAndPush() async {
+    var isLoggedIn = false;
+    try {
+      isLoggedIn = await _sessionFuture.timeout(
+        const Duration(milliseconds: 1500),
+        onTimeout: () => false,
+      );
+    } catch (_) {
+      isLoggedIn = false;
+    }
+    if (!mounted) return;
+    _pushNext(isLoggedIn);
+  }
+
+  void _pushNext(bool isLoggedIn) {
+    final Widget targetScreen = isLoggedIn
+        ? (widget.berandaBuilder?.call(context) ?? const BerandaScreen())
+        : const OnboardingScreen();
+
     Navigator.pushReplacement(
       context,
       PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 600),
-        pageBuilder: (_, __, ___) => const OnboardingScreen(),
+        transitionDuration: const Duration(milliseconds: 450),
+        pageBuilder: (_, __, ___) => targetScreen,
         transitionsBuilder: (_, animation, __, child) {
           return FadeTransition(opacity: animation, child: child);
         },
@@ -65,10 +115,10 @@ class _SplashScreenState extends State<SplashScreen>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF8B29C2), // Warna solid Figma Splash Screen
+      backgroundColor: const Color(0xFF9867C5), // Warna solid Figma Splash Screen
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _goToOnboarding, // Memungkinkan dosen atau mahasiswa mengetuk layar untuk langsung lanjut tanpa menunggu
+        onTap: _goToNextScreen, // Memungkinkan dosen atau mahasiswa mengetuk layar untuk langsung lanjut tanpa menunggu
         child: SizedBox(
           width: size.width,
           height: size.height,

@@ -34,7 +34,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget build(BuildContext context) {
     // Background warna ungu gelap resmi Figma #1C0823
     return Scaffold(
-      backgroundColor: const Color(0xFF1C0823),
+      backgroundColor: const Color(0xFF2C1647),
       body: Center(
         child: FittedBox(
           fit: BoxFit.contain,
@@ -174,7 +174,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF8B29C2),
+                          backgroundColor: const Color(0xFF9867C5),
                           foregroundColor: Colors.white,
                           elevation: 4,
                           padding: EdgeInsets.zero,

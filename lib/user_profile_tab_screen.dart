@@ -49,7 +49,7 @@ class UserProfileTabScreen extends StatelessWidget {
                 children: [
                   // Latar Header Ungu Bersih Tanpa Gelembung/Elips (#CA31FF)
                   Container(
-                    color: const Color(0xFF8B29C2),
+                    color: const Color(0xFF9867C5),
                   ),
 
                   // Logo Dompet & Teks "xema" (Node 834:3707)
@@ -101,7 +101,7 @@ class UserProfileTabScreen extends StatelessWidget {
                           height: 61,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: const Color(0xFF8F46A8).withValues(alpha: 0.50),
+                              color: const Color(0xFF7E51B3).withValues(alpha: 0.50),
                               borderRadius: BorderRadius.circular(25),
                             ),
                           ),
@@ -168,7 +168,7 @@ class UserProfileTabScreen extends StatelessWidget {
                                 style: GoogleFonts.robotoSlab(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFFE8D9F6),
+                                  color: const Color(0xFFEFE8F8),
                                   letterSpacing: 0.3,
                                 ),
                               );
@@ -200,15 +200,15 @@ class UserProfileTabScreen extends StatelessWidget {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(25),
                   border: Border.all(
-                    color: const Color(0xFF8B29C2),
+                    color: const Color(0xFF9867C5),
                     width: 1.0,
                   ),
                   boxShadow: const [
                     // Figma exact drop shadow: filter0_d_32_2
                     // stdDeviation: 2.5 (blurRadius: 5), dx: 0, dy: 4, spread: 3
-                    // Color: #D538F9 dengan opacity 0.52 (0x858B29C2)
+                    // Color: #D538F9 dengan opacity 0.52 (0x859867C5)
                     BoxShadow(
-                      color: Color(0x858B29C2),
+                      color: Color(0x859867C5),
                       blurRadius: 5,
                       offset: Offset(0, 4),
                       spreadRadius: 3,
@@ -366,12 +366,12 @@ class UserProfileTabScreen extends StatelessWidget {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(23),
                     border: Border.all(
-                      color: const Color(0xFF8B29C2),
+                      color: const Color(0xFF9867C5),
                       width: 1.0,
                     ),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x858B29C2),
+                        color: Color(0x859867C5),
                         blurRadius: 5,
                         offset: Offset(0, 4),
                         spreadRadius: 3,
@@ -428,7 +428,7 @@ class UserProfileTabScreen extends StatelessWidget {
                   width: iconWidth,
                   height: iconHeight,
                   fit: BoxFit.contain,
-                  color: const Color(0xFF52086B),
+                  color: const Color(0xFF6B3FA0),
                   filterQuality: FilterQuality.high,
                 ),
               ),
@@ -457,7 +457,7 @@ class UserProfileTabScreen extends StatelessWidget {
                   width: 22,
                   height: 20,
                   fit: BoxFit.contain,
-                  color: const Color(0xFF52086B),
+                  color: const Color(0xFF6B3FA0),
                   filterQuality: FilterQuality.high,
                 ),
               ),

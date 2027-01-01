@@ -27,24 +27,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final String _phoneNumber = WalletService.formattedUserPhone;
   late final String _email = WalletService.userEmail.isNotEmpty
       ? WalletService.userEmail
-      : 'Lisaarunia@gmail.com';
+      : (FirebaseService.currentUser?.email ?? 'Belum diisi');
 
-  // Komponen Identitas Baru
-  String _ktpNumber = '3201 2345 6789 0001';
+  // Komponen Identitas Baru (kosong jika belum diisi pengguna)
+  late String _ktpNumber = WalletService.userKtpNumberNotifier.value;
+  bool get _hasKtpNumber => _ktpNumber.trim().isNotEmpty;
   final String _passwordMasked = '••••••••';
   String _actualPassword = 'password123';
 
   // Unggahan Foto Kartu Identitas (KTP) & Foto Profil
   late final String? _ownerUid;
   Uint8List? _avatarPhoto = WalletService.userAvatarBytesNotifier.value;
-  Uint8List? _ktpPhoto;
-  String? _ktpFileName;
+  Uint8List? _ktpPhoto = WalletService.userKtpPhotoBytesNotifier.value;
+  String? _ktpFileName = WalletService.userKtpFileNameNotifier.value;
   bool get _hasKtpPhoto => _ktpPhoto != null;
+  bool _isSavingProfile = false;
 
   @override
   void initState() {
     super.initState();
-    _ownerUid = FirebaseService.currentUser?.uid;
+    final emailKey =
+        WalletService.userEmail.trim().isNotEmpty ? WalletService.userEmail.trim() : null;
+    _ownerUid = FirebaseService.currentUser?.uid ?? emailKey;
     unawaited(_restoreSavedPhotos());
   }
 
@@ -83,6 +87,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (ktp != null && !_hasKtpPhoto) {
         _ktpFileName = ktp.name;
         _ktpPhoto = ktp.bytes;
+        WalletService.setUserMedia(
+          ktpPhotoBytes: ktp.bytes,
+          ktpFileName: ktp.name,
+        );
       }
       if (avatar != null && _avatarPhoto == null) {
         _avatarPhoto = avatar.bytes;
@@ -113,7 +121,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final file = await ImagePicker().pickImage(
         source: source,
-        imageQuality: 90,
+        maxWidth: 640,
+        maxHeight: 640,
+        imageQuality: 78,
       );
       if (!mounted || file == null) return null;
 
@@ -257,7 +267,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide:
-                      const BorderSide(color: Color(0xFF8B29C2), width: 1.5),
+                      const BorderSide(color: Color(0xFF9867C5), width: 1.5),
                 ),
               ),
             ),
@@ -273,7 +283,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8B29C2),
+              backgroundColor: const Color(0xFF9867C5),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
             ),
@@ -283,15 +293,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _name = nameController.text.trim();
                 });
                 WalletService.setUserProfile(name: _name);
-                final firebaseUser = FirebaseService.currentUser;
-                if (firebaseUser != null) {
-                  unawaited(ApiService.syncFirebaseUser(
-                    firebaseUid: firebaseUser.uid,
-                    email: firebaseUser.email ?? _email,
-                    name: _name,
-                    phone: WalletService.userPhone,
-                  ));
-                }
+                unawaited(ApiService.updateUserProfile(name: _name));
                 Navigator.pop(ctx);
                 _showSuccessNotice('Nama berhasil diperbarui.');
               }
@@ -353,7 +355,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide:
-                        const BorderSide(color: Color(0xFF8B29C2), width: 1.5),
+                        const BorderSide(color: Color(0xFF9867C5), width: 1.5),
                   ),
                 ),
                 onChanged: (val) {
@@ -374,7 +376,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B29C2),
+                backgroundColor: const Color(0xFF9867C5),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
@@ -391,6 +393,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 setState(() {
                   _ktpNumber = formatted;
                 });
+                WalletService.setUserMedia(ktpNumber: formatted);
+                unawaited(ApiService.updateUserProfile(ktpNumber: formatted));
                 Navigator.pop(ctx);
                 _showSuccessNotice('Nomor KTP berhasil diperbarui.');
               },
@@ -536,7 +540,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B29C2),
+                backgroundColor: const Color(0xFF9867C5),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
@@ -635,8 +639,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 16),
             ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Color(0xFFF3ECF9),
-                child: Icon(Icons.camera_alt_rounded, color: Color(0xFF8B29C2)),
+                backgroundColor: Color(0xFFF7F3FC),
+                child: Icon(Icons.camera_alt_rounded, color: Color(0xFF9867C5)),
               ),
               title: Text(
                 'Ambil Foto dengan Kamera',
@@ -650,9 +654,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Color(0xFFF3ECF9),
+                backgroundColor: Color(0xFFF7F3FC),
                 child:
-                    Icon(Icons.photo_library_rounded, color: Color(0xFF8B29C2)),
+                    Icon(Icons.photo_library_rounded, color: Color(0xFF9867C5)),
               ),
               title: Text(
                 'Pilih dari Galeri Foto',
@@ -694,7 +698,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       setState(() {
         _avatarPhoto = null;
       });
-      WalletService.userAvatarBytesNotifier.value = null;
+      WalletService.setUserMedia(clearAvatar: true);
+      unawaited(ApiService.updateUserProfile(clearAvatar: true));
       _showSuccessNotice('Foto profil dikembalikan ke avatar default.');
       return;
     }
@@ -715,11 +720,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() {
       _avatarPhoto = picked.bytes;
     });
-    WalletService.userAvatarBytesNotifier.value = picked.bytes;
+    WalletService.setUserMedia(avatarBytes: picked.bytes);
+    final syncRes = await ApiService.updateUserProfile(avatarBytes: picked.bytes);
+    if (!mounted) return;
+    if (!syncRes.ok) {
+      _showPhotoError(syncRes.message);
+      return;
+    }
     _showSuccessNotice(
       source == ImageSource.camera
-          ? 'Foto profil berhasil diambil dari kamera.'
-          : 'Foto profil berhasil dipilih dari galeri.',
+          ? 'Foto profil berhasil diambil dan disimpan.'
+          : 'Foto profil berhasil dipilih dan disimpan.',
     );
   }
 
@@ -778,7 +789,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ListTile(
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFFEDE7F6),
-                child: Icon(Icons.image_outlined, color: Color(0xFF8B29C2)),
+                child: Icon(Icons.image_outlined, color: Color(0xFF9867C5)),
               ),
               title: Text(
                 'Pilih dari Galeri Foto',
@@ -811,10 +822,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _ktpPhoto = picked.bytes;
       _ktpFileName = picked.name;
     });
+    WalletService.setUserMedia(
+      ktpPhotoBytes: picked.bytes,
+      ktpFileName: picked.name,
+    );
+    final syncRes = await ApiService.updateUserProfile(
+      ktpPhotoBytes: picked.bytes,
+      ktpFileName: picked.name,
+    );
+    if (!mounted) return;
+    if (!syncRes.ok) {
+      _showPhotoError(syncRes.message);
+      return;
+    }
     _showSuccessNotice(
       source == ImageSource.camera
-          ? 'Foto KTP berhasil diambil dari kamera.'
-          : 'Foto KTP berhasil dipilih dari galeri.',
+          ? 'Foto KTP berhasil diambil dan disimpan.'
+          : 'Foto KTP berhasil dipilih dan disimpan.',
     );
   }
 
@@ -831,6 +855,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     required VoidCallback? onTap,
     bool isLocked = false,
     bool isPassword = false,
+    bool isPlaceholder = false,
   }) {
     return InkWell(
       onTap: isLocked ? () => _showLockedFieldNotice(label) : onTap,
@@ -862,8 +887,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.robotoSlab(
                         fontSize: isPassword ? 18 : 16,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black,
+                        fontWeight:
+                            isPlaceholder ? FontWeight.w400 : FontWeight.w500,
+                        color: isPlaceholder
+                            ? const Color(0xFF9CA3AF)
+                            : Colors.black,
+                        fontStyle: isPlaceholder
+                            ? FontStyle.italic
+                            : FontStyle.normal,
                         letterSpacing: isPassword ? 2.0 : 0.0,
                       ),
                     ),
@@ -887,6 +918,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   // Widget Tampilan Kartu Identitas (KTP)
   Widget _buildKtpCardPreview() {
+    final bool isKtpEmpty = !_hasKtpNumber && !_hasKtpPhoto;
+    final String badgeText = _hasKtpPhoto
+        ? 'Foto tersimpan'
+        : (_hasKtpNumber ? 'Belum ada foto' : 'Belum diisi');
+    final Color badgeBg = _hasKtpPhoto
+        ? const Color(0xFFE8F5E9)
+        : (_hasKtpNumber ? const Color(0xFFFFF3E0) : const Color(0xFFF3F4F6));
+    final Color badgeBorder = _hasKtpPhoto
+        ? const Color(0xFF81C784)
+        : (_hasKtpNumber ? const Color(0xFFFFB74D) : const Color(0xFFD1D5DB));
+    final Color badgeColor = _hasKtpPhoto
+        ? const Color(0xFF2E7D32)
+        : (_hasKtpNumber ? const Color(0xFFE65100) : const Color(0xFF6B7280));
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 21, vertical: 12),
       decoration: BoxDecoration(
@@ -911,34 +956,39 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.badge_rounded,
-                        color: Color(0xFF8B29C2), size: 22),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Simulasi KTP',
-                      style: GoogleFonts.robotoSlab(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.badge_rounded,
+                        color: isKtpEmpty
+                            ? const Color(0xFF6B7280)
+                            : const Color(0xFF9867C5),
+                        size: 22,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Simulasi KTP',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: _hasKtpPhoto
-                        ? const Color(0xFFE8F5E9)
-                        : const Color(0xFFFFF3E0),
+                    color: badgeBg,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: _hasKtpPhoto
-                          ? const Color(0xFF81C784)
-                          : const Color(0xFFFFB74D),
-                    ),
+                    border: Border.all(color: badgeBorder),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -948,19 +998,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ? Icons.check_circle_outline
                             : Icons.info_outline,
                         size: 14,
-                        color: _hasKtpPhoto
-                            ? const Color(0xFF2E7D32)
-                            : const Color(0xFFE65100),
+                        color: badgeColor,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        _hasKtpPhoto ? 'Foto contoh dipilih' : 'Belum ada foto',
+                        badgeText,
                         style: GoogleFonts.robotoSlab(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _hasKtpPhoto
-                              ? const Color(0xFF2E7D32)
-                              : const Color(0xFFE65100),
+                          color: badgeColor,
                         ),
                       ),
                     ],
@@ -970,18 +1016,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
 
-          // Tampilan Mockup e-KTP Indonesia
+          // Tampilan Mockup e-KTP Indonesia (abu-abu jika belum diisi, biru jika sudah ada data/foto)
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFE1F5FE), Color(0xFFB3E5FC)],
+              gradient: LinearGradient(
+                colors: isKtpEmpty
+                    ? const [Color(0xFFF3F4F6), Color(0xFFE5E7EB)]
+                    : const [Color(0xFFE1F5FE), Color(0xFFB3E5FC)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF81D4FA), width: 1.5),
+              border: Border.all(
+                color: isKtpEmpty
+                    ? const Color(0xFFD1D5DB)
+                    : const Color(0xFF81D4FA),
+                width: 1.5,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -991,7 +1044,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   style: GoogleFonts.robotoSlab(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF01579B),
+                    color: isKtpEmpty
+                        ? const Color(0xFF6B7280)
+                        : const Color(0xFF01579B),
                     letterSpacing: 1.1,
                   ),
                 ),
@@ -1000,7 +1055,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   style: GoogleFonts.robotoSlab(
                     fontSize: 9,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0277BD),
+                    color: isKtpEmpty
+                        ? const Color(0xFF9CA3AF)
+                        : const Color(0xFF0277BD),
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -1014,11 +1071,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'NIK : $_ktpNumber',
+                            _hasKtpNumber
+                                ? 'NIK : $_ktpNumber'
+                                : 'NIK : Belum diisi',
                             style: GoogleFonts.robotoSlab(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0D47A1),
+                              color: _hasKtpNumber
+                                  ? (isKtpEmpty
+                                      ? const Color(0xFF6B7280)
+                                      : const Color(0xFF0D47A1))
+                                  : const Color(0xFF6B7280),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1027,7 +1090,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             style: GoogleFonts.robotoSlab(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: Colors.black87,
+                              color: isKtpEmpty
+                                  ? const Color(0xFF6B7280)
+                                  : Colors.black87,
                             ),
                           ),
                           Text(
@@ -1035,7 +1100,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             style: GoogleFonts.robotoSlab(
                               fontSize: 9,
                               fontWeight: FontWeight.w500,
-                              color: Colors.black54,
+                              color: isKtpEmpty
+                                  ? const Color(0xFF9CA3AF)
+                                  : Colors.black54,
                             ),
                           ),
                           Text(
@@ -1043,27 +1110,39 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             style: GoogleFonts.robotoSlab(
                               fontSize: 9,
                               fontWeight: FontWeight.w500,
-                              color: Colors.black54,
+                              color: isKtpEmpty
+                                  ? const Color(0xFF9CA3AF)
+                                  : Colors.black54,
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Foto KTP Thumbnail
+                    // Frame Foto KTP Thumbnail (abu-abu bila foto belum diunggah)
                     Container(
                       width: 58,
                       height: 72,
                       decoration: BoxDecoration(
-                        color: Colors.blueGrey[100],
+                        color: _ktpPhoto == null
+                            ? const Color(0xFFE5E7EB)
+                            : Colors.blueGrey[100],
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                            color: const Color(0xFF0288D1), width: 1.2),
+                          color: _ktpPhoto == null
+                              ? const Color(0xFF9CA3AF)
+                              : const Color(0xFF0288D1),
+                          width: 1.2,
+                        ),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(5),
                         child: _ktpPhoto == null
-                            ? const Icon(Icons.image_outlined)
+                            ? const Icon(
+                                Icons.person_outline_rounded,
+                                size: 30,
+                                color: Color(0xFF9CA3AF),
+                              )
                             : Image.memory(
                                 _ktpPhoto!,
                                 fit: BoxFit.cover,
@@ -1116,7 +1195,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     shape: RoundedRectangleBorder(
@@ -1233,7 +1312,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(3),
                             decoration: const BoxDecoration(
-                              color: Color(0xFF8B29C2),
+                              color: Color(0xFF9867C5),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -1288,7 +1367,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             // =========================================================
             _buildProfileRow(
               label: 'Nomor KTP',
-              value: _ktpNumber,
+              value: _hasKtpNumber ? _ktpNumber : 'Belum diisi',
+              isPlaceholder: !_hasKtpNumber,
               onTap: _showEditKtpDialog,
             ),
             const Divider(height: 1, thickness: 1, color: Colors.black),
@@ -1323,24 +1403,51 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 height: 52,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     elevation: 3,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: () {
-                    _showSuccessNotice(
-                        'Seluruh perubahan data profil Anda berhasil disimpan!');
-                  },
-                  child: Text(
-                    'Simpan Perubahan',
-                    style: GoogleFonts.robotoSlab(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
+                  onPressed: _isSavingProfile
+                      ? null
+                      : () async {
+                          setState(() => _isSavingProfile = true);
+                          final res = await ApiService.updateUserProfile(
+                            name: _name,
+                            ktpNumber: _ktpNumber,
+                            avatarBytes: _avatarPhoto,
+                            clearAvatar: _avatarPhoto == null,
+                            ktpPhotoBytes: _ktpPhoto,
+                            ktpFileName: _ktpFileName,
+                            clearKtpPhoto: _ktpPhoto == null,
+                          );
+                          if (!mounted) return;
+                          setState(() => _isSavingProfile = false);
+                          if (!res.ok) {
+                            _showPhotoError(res.message);
+                            return;
+                          }
+                          _showSuccessNotice(
+                              'Seluruh perubahan data profil Anda berhasil disimpan!');
+                        },
+                  child: _isSavingProfile
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'Simpan Perubahan',
+                          style: GoogleFonts.robotoSlab(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ),
             ),

@@ -14,6 +14,7 @@ import 'history_screen.dart';
 import 'user_profile_tab_screen.dart';
 import 'notification_screen.dart';
 import 'daftar_menu_screen.dart';
+import 'core/app_icons.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_hover_scale.dart';
 import 'core/xema_motion.dart';
@@ -44,7 +45,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   void initState() {
     super.initState();
     _currentTabIndex = widget.initialTabIndex.clamp(0, 3);
-    _bannerPageController = PageController(viewportFraction: 0.78);
+    _bannerPageController = PageController(viewportFraction: 0.88);
     _bannerAutoTimer =
         Timer.periodic(const Duration(milliseconds: 3200), (_) {
       if (!mounted ||
@@ -103,276 +104,380 @@ class _BerandaScreenState extends State<BerandaScreen> {
       physics: const BouncingScrollPhysics(),
       child: Column(
         children: [
-          // ==================== 1. HEADER UNGU FIGMA ====================
+          // ==================== 1. HEADER UNGU ADMIN KALEM ====================
           Container(
             width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              0,
-              statusBarTop > 0 ? statusBarTop + (12 * scale) : 48 * scale,
-              cardPadding,
-              14 * scale,
-            ),
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/images/beranda_header_bubble_hd.png'),
-                fit: BoxFit.cover,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF7849B0),
+                  Color(0xFF8A59BD),
+                  Color(0xFF9867C5),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(24 * scale),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Baris 1: Logo Xema di Pojok Kanan Atas (diturunkan sedikit agar tidak mepet status bar)
-                Align(
-                  alignment: Alignment.topRight,
-                  child: Image.asset(
-                    'assets/images/xema_header_logo_flawless.png',
-                    height: 36 * scale,
-                    fit: BoxFit.contain,
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(24 * scale),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: -36 * scale,
+                    right: -24 * scale,
+                    child: Container(
+                      width: 150 * scale,
+                      height: 150 * scale,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.06),
+                      ),
+                    ),
                   ),
-                ),
-
-                SizedBox(height: 6 * scale),
-
-                // Baris 2: Pill Pengguna (Digeser ke kanan, sejajar dengan elemen Transfer)
-                Padding(
-                  padding: EdgeInsets.only(left: pillLeftMargin),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 10 * scale,
-                      vertical: 6 * scale,
+                  Positioned(
+                    bottom: -48 * scale,
+                    left: -30 * scale,
+                    child: Container(
+                      width: 170 * scale,
+                      height: 170 * scale,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.05),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(30 * scale),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      0,
+                      statusBarTop > 0 ? statusBarTop + (12 * scale) : 48 * scale,
+                      cardPadding,
+                      18 * scale,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ValueListenableBuilder<Uint8List?>(
-                          valueListenable:
-                              WalletService.userAvatarBytesNotifier,
-                          builder: (context, avatarBytes, _) {
-                            return Container(
-                              width: 38 * scale,
-                              height: 38 * scale,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                              ),
-                              child: avatarBytes != null
-                                  ? ClipOval(
-                                      child: Image.memory(
-                                        avatarBytes,
-                                        width: 38 * scale,
-                                        height: 38 * scale,
-                                        fit: BoxFit.cover,
+                        // Baris 1: Logo Xema di Pojok Kanan Atas (diturunkan sedikit agar tidak mepet status bar)
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: Image.asset(
+                            'assets/images/xema_header_logo_flawless.png',
+                            height: 36 * scale,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+
+                        SizedBox(height: 6 * scale),
+
+                        // Baris 2: Pill Pengguna (Digeser ke kanan, sejajar dengan elemen Transfer)
+                        Padding(
+                          padding: EdgeInsets.only(left: pillLeftMargin),
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10 * scale,
+                              vertical: 6 * scale,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(30 * scale),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ValueListenableBuilder<Uint8List?>(
+                                  valueListenable:
+                                      WalletService.userAvatarBytesNotifier,
+                                  builder: (context, avatarBytes, _) {
+                                    return Container(
+                                      width: 38 * scale,
+                                      height: 38 * scale,
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Colors.white,
                                       ),
-                                    )
-                                  : Icon(
-                                      Icons.person,
-                                      color: const Color(0xFF8B29C2),
-                                      size: 26 * scale,
+                                      child: avatarBytes != null
+                                          ? ClipOval(
+                                              child: Image.memory(
+                                                avatarBytes,
+                                                width: 38 * scale,
+                                                height: 38 * scale,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.person,
+                                              color: const Color(0xFF7E51B3),
+                                              size: 26 * scale,
+                                            ),
+                                    );
+                                  },
+                                ),
+                                SizedBox(width: 8 * scale),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ValueListenableBuilder<String>(
+                                      valueListenable:
+                                          WalletService.userNameNotifier,
+                                      builder: (context, userName, _) {
+                                        return Text(
+                                          userName.toUpperCase(),
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13.5 * scale,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                            letterSpacing: 0.3,
+                                          ),
+                                        );
+                                      },
                                     ),
-                            );
-                          },
-                        ),
-                        SizedBox(width: 8 * scale),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ValueListenableBuilder<String>(
-                              valueListenable: WalletService.userNameNotifier,
-                              builder: (context, userName, _) {
-                                return Text(
-                                  userName.toUpperCase(),
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13.5 * scale,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    letterSpacing: 0.3,
-                                  ),
-                                );
-                              },
+                                    ValueListenableBuilder<String>(
+                                      valueListenable:
+                                          WalletService.userPhoneNotifier,
+                                      builder: (context, _, __) {
+                                        return Text(
+                                          WalletService.formattedUserPhone,
+                                          style: GoogleFonts.robotoSlab(
+                                            fontSize: 11.5 * scale,
+                                            fontWeight: FontWeight.w500,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.92),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(width: 8 * scale),
+                              ],
                             ),
-                            ValueListenableBuilder<String>(
-                              valueListenable: WalletService.userPhoneNotifier,
-                              builder: (context, _, __) {
-                                return Text(
-                                  WalletService.formattedUserPhone,
-                                  style: GoogleFonts.robotoSlab(
-                                    fontSize: 11.5 * scale,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white.withValues(alpha: 0.95),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
+                          ),
                         ),
-                        SizedBox(width: 8 * scale),
+
+                        SizedBox(height: 16 * scale),
+
+                        // Baris 3: Label Total Saldo
+                        Padding(
+                          padding: EdgeInsets.only(left: saldoLeftMargin),
+                          child: Text(
+                            'Total Saldo',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5 * scale,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.92),
+                            ),
+                          ),
+                        ),
+
+                        SizedBox(height: 6 * scale),
+
+                        // Baris 4: Nominal Saldo + Ikon Mata Toggle Buka/Tutup di sebelah kanan
+                        Padding(
+                          padding: EdgeInsets.only(left: saldoLeftMargin),
+                          child: ValueListenableBuilder<double>(
+                            valueListenable: WalletService.saldoNotifier,
+                            builder: (context, saldoVal, _) {
+                              return XemaBalanceRevealRow(
+                                balanceText: WalletService.formatRupiah(
+                                    saldoVal.round()),
+                                isVisible: _isBalanceVisible,
+                                scale: scale,
+                                onToggle: () {
+                                  setState(() {
+                                    _isBalanceVisible = !_isBalanceVisible;
+                                  });
+                                },
+                              );
+                            },
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ),
-
-                SizedBox(height: 16 * scale),
-
-                // Baris 3: Label Total Saldo
-                Padding(
-                  padding: EdgeInsets.only(left: saldoLeftMargin),
-                  child: Text(
-                    'Total Saldo',
-                    style: GoogleFonts.poppins(
-                      fontSize: 12.5 * scale,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-
-                SizedBox(height: 6 * scale),
-
-                // Baris 4: Nominal Saldo + Ikon Mata Toggle Buka/Tutup di sebelah kanan
-                Padding(
-                  padding: EdgeInsets.only(left: saldoLeftMargin),
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: WalletService.saldoNotifier,
-                    builder: (context, saldoVal, _) {
-                      return XemaBalanceRevealRow(
-                        balanceText:
-                            WalletService.formatRupiah(saldoVal.round()),
-                        isVisible: _isBalanceVisible,
-                        scale: scale,
-                        onToggle: () {
-                          setState(() {
-                            _isBalanceVisible = !_isBalanceVisible;
-                          });
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 
-          // Jarak presisi dari Header ke Menu Card
-          SizedBox(height: 10 * scale),
+          // Jarak nyaman dari Header ke Menu Card
+          SizedBox(height: 16 * scale),
 
-          // ==================== 2. KARTU GRID MENU ASLI 1:1 FIGMA ====================
+          // ==================== 2. KARTU GRID MENU UNGU IRIS + IKON ASLI ====================
           XemaEntrance(
-            delay: const Duration(milliseconds: 160),
-            offsetY: 20,
+            delay: const Duration(milliseconds: 120),
+            offsetY: 16,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: cardPadding),
-              child: SizedBox(
+              child: Container(
                 width: double.infinity,
-                child: AspectRatio(
-                  aspectRatio: 324 / 200,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Image.asset(
-                          'assets/images/figma_artboard_menu.png',
-                          fit: BoxFit.fill,
-                        ),
-                      ),
-                      // Tap targets transparan untuk 8 tombol menu
-                      Column(
-                        children: [
-                          // Baris 1: TRANSFER, ISI SALDO, PULSA & KUOTA, PLN
-                          Expanded(
-                            child: Row(
-                              children: [
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const TransferScreen()),
-                                  ),
-                                ),
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const TopUpScreen()),
-                                  ),
-                                ),
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            const PpobScreen(initialTab: 0)),
-                                  ),
-                                ),
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            const PpobScreen(initialTab: 1)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Baris 2: E-WALLET, INVESTASI EMAS, TOP UP GAME, MENU
-                          Expanded(
-                            child: Row(
-                              children: [
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const EwalletScreen()),
-                                  ),
-                                ),
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const GoldScreen()),
-                                  ),
-                                ),
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const GameScreen()),
-                                  ),
-                                ),
-                                _buildMenuTapBox(
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            const DaftarMenuScreen()),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                padding: EdgeInsets.symmetric(
+                  horizontal: 10 * scale,
+                  vertical: 16 * scale,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF9867C5),
+                  borderRadius: BorderRadius.circular(22 * scale),
+                  border: Border.all(
+                    color: const Color(0xFF7E51B3),
+                    width: 1.2,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF6B3FA0).withValues(alpha: 0.25),
+                      blurRadius: 14 * scale,
+                      offset: Offset(0, 5 * scale),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildMenuTile(
+                          label: 'Transfer',
+                          scale: scale,
+                          icon: Icon(
+                            Icons.send_outlined,
+                            color: const Color(0xFF6B3FA0),
+                            size: 25 * scale,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const TransferScreen()),
+                          ),
+                        ),
+                        _buildMenuTile(
+                          label: 'Isi Saldo',
+                          scale: scale,
+                          icon: Image.asset(
+                            AppIcons.icTopupNavbar,
+                            width: 26 * scale,
+                            height: 26 * scale,
+                            fit: BoxFit.contain,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const TopUpScreen()),
+                          ),
+                        ),
+                        _buildMenuTile(
+                          label: 'Pulsa &\nKuota',
+                          scale: scale,
+                          icon: Image.asset(
+                            'assets/icons/phone_wifi_figma.png',
+                            width: 27 * scale,
+                            height: 27 * scale,
+                            fit: BoxFit.contain,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const PpobScreen(initialTab: 0)),
+                          ),
+                        ),
+                        _buildMenuTile(
+                          label: 'PLN',
+                          scale: scale,
+                          icon: Image.asset(
+                            'assets/images/pln_exact_logo.png',
+                            width: 28 * scale,
+                            height: 28 * scale,
+                            fit: BoxFit.contain,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const PpobScreen(initialTab: 1)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 14 * scale),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildMenuTile(
+                          label: 'E-Wallet',
+                          scale: scale,
+                          icon: Icon(
+                            Icons.account_balance_wallet_rounded,
+                            color: const Color(0xFF7E51B3),
+                            size: 25 * scale,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const EwalletScreen()),
+                          ),
+                        ),
+                        _buildMenuTile(
+                          label: 'Investasi\nEmas',
+                          scale: scale,
+                          icon: Icon(
+                            Icons.bar_chart_rounded,
+                            color: const Color(0xFFF59E0B),
+                            size: 28 * scale,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const GoldScreen()),
+                          ),
+                        ),
+                        _buildMenuTile(
+                          label: 'Top Up\nGame',
+                          scale: scale,
+                          icon: Icon(
+                            Icons.sports_esports_outlined,
+                            color: const Color(0xFF6B3FA0),
+                            size: 26 * scale,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const GameScreen()),
+                          ),
+                        ),
+                        _buildMenuTile(
+                          label: 'Menu',
+                          scale: scale,
+                          icon: Icon(
+                            Icons.grid_view_rounded,
+                            color: const Color(0xFF9867C5),
+                            size: 25 * scale,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const DaftarMenuScreen()),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
 
-          // Jarak presisi dari Menu Card ke Promo Banner
-          SizedBox(height: 12 * scale),
+          // Jarak nyaman dari Menu Card ke Promo Banner
+          SizedBox(height: 16 * scale),
 
-          // ==================== 3. BANNER PROMO AUTO-CAROUSEL + INDIKATOR ====================
+          // ==================== 3. BANNER PROMO AUTO-CAROUSEL (LEGA & NYAMAN DIBACA) ====================
           XemaEntrance(
             delay: const Duration(milliseconds: 260),
             offsetY: 20,
             child: Column(
               children: [
                 SizedBox(
-                  height: 96 * scale,
+                  height: 112 * scale,
                   child: RepaintBoundary(
                     child: PageView.builder(
                       controller: _bannerPageController,
@@ -404,14 +509,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                                   );
                                 }
                               },
-                              child: ClipRRect(
-                                borderRadius:
-                                    BorderRadius.circular(16 * scale),
-                                child: Image.asset(
-                                  _bannerAssets[index],
-                                  fit: BoxFit.fill,
-                                ),
-                              ),
+                              child: _buildCalmBannerCard(index, scale),
                             ),
                           ),
                         );
@@ -432,8 +530,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       width: active ? 20 * scale : 6 * scale,
                       decoration: BoxDecoration(
                         color: active
-                            ? const Color(0xFF8B29C2)
-                            : const Color(0xFFE8D9F6),
+                            ? const Color(0xFF9867C5)
+                            : const Color(0xFFEFE8F8),
                         borderRadius: BorderRadius.circular(999),
                       ),
                     );
@@ -542,21 +640,214 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  Widget _buildMenuTapBox(VoidCallback onTap) {
+  Widget _buildMenuTile({
+    required String label,
+    required double scale,
+    required Widget icon,
+    required VoidCallback onTap,
+  }) {
     return Expanded(
       child: XemaHoverScale(
-        hoverScale: 1.06,
-        pressScale: 0.90,
+        hoverScale: 1.04,
+        pressScale: 0.94,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            hoverColor: const Color(0x288B29C2),
-            splashColor: const Color(0x488B29C2),
-            highlightColor: const Color(0x288B29C2),
+            borderRadius: BorderRadius.circular(14 * scale),
+            hoverColor: const Color(0x167E51B3),
+            splashColor: const Color(0x287E51B3),
+            highlightColor: const Color(0x167E51B3),
             onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 4 * scale,
+                vertical: 4 * scale,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 50 * scale,
+                    height: 50 * scale,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(15 * scale),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 6 * scale,
+                          offset: Offset(0, 2 * scale),
+                        ),
+                      ],
+                    ),
+                    child: Center(child: icon),
+                  ),
+                  SizedBox(height: 7 * scale),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.robotoSlab(
+                      fontSize: 10.5 * scale,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCalmBannerCard(int index, double scale) {
+    final ({
+      String badge,
+      String title,
+      String subtitle,
+      Color bg,
+      Color border,
+      Color badgeBg,
+      Color badgeText,
+      Color titleColor,
+      Color subtitleColor,
+      Color iconBg,
+      Color iconColor,
+      IconData icon,
+    }) spec = switch (index) {
+      0 => (
+          badge: 'PROMO',
+          title: 'Diskon Pulsa s/d 30%',
+          subtitle: 'Isi pulsa & kuota lebih hemat setiap hari',
+          bg: const Color(0xFFFFFBEB),
+          border: const Color(0xFFFDE68A),
+          badgeBg: const Color(0xFFFEF3C7),
+          badgeText: const Color(0xFFB45309),
+          titleColor: const Color(0xFF78350F),
+          subtitleColor: const Color(0xFF92400E),
+          iconBg: const Color(0xFFFEF3C7),
+          iconColor: const Color(0xFFD97706),
+          icon: Icons.local_offer_rounded,
+        ),
+      1 => (
+          badge: 'PRAKTIS',
+          title: 'Bayar & Belanja Pakai Xema',
+          subtitle: 'Transaksi cepat dan aman di mana saja',
+          bg: const Color(0xFFF0F7FF),
+          border: const Color(0xFFBFDBFE),
+          badgeBg: const Color(0xFFDBEAFE),
+          badgeText: const Color(0xFF1D4ED8),
+          titleColor: const Color(0xFF1E3A8A),
+          subtitleColor: const Color(0xFF3B5998),
+          iconBg: const Color(0xFFDBEAFE),
+          iconColor: const Color(0xFF2563EB),
+          icon: Icons.qr_code_scanner_rounded,
+        ),
+      _ => (
+          badge: 'WASPADA PENIPUAN',
+          title: 'Jaga Kerahasiaan Kode OTP',
+          subtitle: 'Jangan berikan ke siapa pun, termasuk pihak Xema',
+          bg: const Color(0xFFFFF5F5),
+          border: const Color(0xFFFECACA),
+          badgeBg: const Color(0xFFFEE2E2),
+          badgeText: const Color(0xFFB91C1C),
+          titleColor: const Color(0xFF7F1D1D),
+          subtitleColor: const Color(0xFF991B1B),
+          iconBg: const Color(0xFFFEE2E2),
+          iconColor: const Color(0xFFDC2626),
+          icon: Icons.verified_user_rounded,
+        ),
+    };
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: 16 * scale,
+        vertical: 12 * scale,
+      ),
+      decoration: BoxDecoration(
+        color: spec.bg,
+        borderRadius: BorderRadius.circular(18 * scale),
+        border: Border.all(color: spec.border, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10 * scale,
+            offset: Offset(0, 3 * scale),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8 * scale,
+                    vertical: 2.5 * scale,
+                  ),
+                  decoration: BoxDecoration(
+                    color: spec.badgeBg,
+                    borderRadius: BorderRadius.circular(6 * scale),
+                  ),
+                  child: Text(
+                    spec.badge,
+                    style: GoogleFonts.poppins(
+                      fontSize: 9.5 * scale,
+                      fontWeight: FontWeight.w700,
+                      color: spec.badgeText,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 6 * scale),
+                Text(
+                  spec.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13.5 * scale,
+                    fontWeight: FontWeight.w700,
+                    color: spec.titleColor,
+                    height: 1.2,
+                  ),
+                ),
+                SizedBox(height: 3 * scale),
+                Text(
+                  spec.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 10.5 * scale,
+                    fontWeight: FontWeight.w500,
+                    color: spec.subtitleColor,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: 12 * scale),
+          Container(
+            width: 48 * scale,
+            height: 48 * scale,
+            decoration: BoxDecoration(
+              color: spec.iconBg,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              spec.icon,
+              color: spec.iconColor,
+              size: 25 * scale,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -585,7 +876,7 @@ class XemaBottomNavBar extends StatelessWidget {
           borderRadius: BorderRadius.vertical(top: Radius.circular(22 * scale)),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x20772096),
+              color: Color(0x207E51B3),
               blurRadius: 18,
               offset: Offset(0, -4),
             ),
@@ -597,10 +888,10 @@ class XemaBottomNavBar extends StatelessWidget {
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
             child: Container(
               decoration: const BoxDecoration(
-                color: Color(0xFFE8D9F6),
+                color: Color(0xFFEFE8F8),
                 border: Border(
                   top: BorderSide(
-                    color: Color(0xCCD5B3EE),
+                    color: Color(0xCCD8C7EB),
                     width: 1.2,
                   ),
                 ),
@@ -693,7 +984,7 @@ class XemaBottomNavBar extends StatelessWidget {
                         fontSize: 11 * scale,
                         fontWeight:
                             isSelected ? FontWeight.w800 : FontWeight.w700,
-                        color: const Color(0xFF54086D),
+                        color: const Color(0xFF6B3FA0),
                         letterSpacing: 0.4,
                         height: 1.0,
                       ),
@@ -735,48 +1026,54 @@ class XemaBalanceRevealRow extends StatelessWidget {
             color: Colors.white,
           ),
         ),
-        GestureDetector(
-          key: const Key('balance-pill-toggle'),
-          behavior: HitTestBehavior.opaque,
-          onTap: onToggle,
-          child: XemaShimmerSweep(
-            borderRadius: BorderRadius.circular(16 * scale),
-            period: const Duration(milliseconds: 4200),
-            highlightOpacity: 0.24,
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: 14 * scale,
-                vertical: 5 * scale,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(16 * scale),
-              ),
-              child: AnimatedCrossFade(
-                duration: const Duration(milliseconds: 200),
-                firstCurve: Curves.easeOut,
-                secondCurve: Curves.easeOut,
-                sizeCurve: Curves.easeOutCubic,
-                alignment: Alignment.centerLeft,
-                crossFadeState: isVisible
-                    ? CrossFadeState.showSecond
-                    : CrossFadeState.showFirst,
-                firstChild: Text(
-                  '••••••••',
-                  style: GoogleFonts.poppins(
-                    fontSize: 19 * scale,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 2.5,
-                  ),
+        Flexible(
+          child: GestureDetector(
+            key: const Key('balance-pill-toggle'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onToggle,
+            child: XemaShimmerSweep(
+              borderRadius: BorderRadius.circular(16 * scale),
+              period: const Duration(milliseconds: 4200),
+              highlightOpacity: 0.24,
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 14 * scale,
+                  vertical: 5 * scale,
                 ),
-                secondChild: Text(
-                  balanceText,
-                  style: GoogleFonts.poppins(
-                    fontSize: 19 * scale,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(16 * scale),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: AnimatedCrossFade(
+                    duration: const Duration(milliseconds: 200),
+                    firstCurve: Curves.easeOut,
+                    secondCurve: Curves.easeOut,
+                    sizeCurve: Curves.easeOutCubic,
+                    alignment: Alignment.centerLeft,
+                    crossFadeState: isVisible
+                        ? CrossFadeState.showSecond
+                        : CrossFadeState.showFirst,
+                    firstChild: Text(
+                      '••••••••',
+                      style: GoogleFonts.poppins(
+                        fontSize: 19 * scale,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: 2.5,
+                      ),
+                    ),
+                    secondChild: Text(
+                      balanceText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 19 * scale,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
                   ),
                 ),
               ),

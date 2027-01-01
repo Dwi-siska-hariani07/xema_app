@@ -57,13 +57,14 @@ class MidtransGatewayService
         ?string $phone = null,
         string $finishUrl = 'https://xema.local/payment/finish',
         bool $strict = false,
-        ?string $channel = null
+        ?string $channel = null,
+        ?string $customerName = null
     ): array {
         $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
         $safeEmail = $email !== '' ? $email : 'pelanggan@xema.id';
 
         if ($serverKey !== '') {
-            $paymentLink = $this->tryCreatePaymentLink($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $finishUrl, $channel);
+            $paymentLink = $this->tryCreatePaymentLink($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $finishUrl, $channel, $customerName);
             if ($paymentLink !== null) {
                 return [
                     'url' => $paymentLink,
@@ -72,7 +73,7 @@ class MidtransGatewayService
                 ];
             }
 
-            $snap = $this->tryCreateSnap($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $finishUrl);
+            $snap = $this->tryCreateSnap($serverKey, $orderId, $grossAmount, $safeEmail, $itemName, $phone, $finishUrl, $customerName);
             if ($snap !== null) {
                 return [
                     'url' => $snap['redirect_url'],
@@ -105,13 +106,15 @@ class MidtransGatewayService
 
         try {
             $v2 = $this->fetchV2Status($serverKey, $orderId);
-            if ($v2['status'] !== null) {
+            if (in_array($v2['status'], ['settlement', 'capture', 'expire', 'cancel', 'deny', 'failure'], true)) {
                 return $v2['status'];
             }
 
-            // Jika transaksi dibuat lewat Payment Link dan status /v2 belum terbentuk (mis. 404), cek detail Payment Link
-            if ($v2['http_status'] === 404 || ($gatewayUrl !== null && str_contains($gatewayUrl, 'payment-links'))) {
-                $plStatus = $this->checkPaymentLinkOrderStatus($serverKey, $orderId);
+            // Jika transaksi dibuat lewat Payment Link dan status /v2 belum final (mis. 404 atau masih pending di parent order),
+            // periksa detail Payment Link dan child order di dalam array purchases.
+            $isPaymentLink = is_string($gatewayUrl) && str_contains($gatewayUrl, 'payment-links');
+            if ($v2['http_status'] === 404 || $isPaymentLink) {
+                $plStatus = $this->checkPaymentLinkOrderStatus($serverKey, $orderId, $gatewayUrl);
                 if ($plStatus !== null) {
                     return $plStatus;
                 }
@@ -119,6 +122,10 @@ class MidtransGatewayService
 
             if ($v2['http_status'] === 403) {
                 return $this->resolveSnapStatusFromGatewayUrl($serverKey, $gatewayUrl);
+            }
+
+            if ($v2['status'] !== null) {
+                return $v2['status'];
             }
         } catch (\Throwable) {
             return null;
@@ -204,19 +211,17 @@ class MidtransGatewayService
         string $itemName,
         ?string $phone,
         string $finishUrl,
-        ?string $channel = null
+        ?string $channel = null,
+        ?string $customerName = null
     ): ?string {
         try {
-            $customerDetails = ['email' => $email];
-            if (! empty($phone)) {
-                $customerDetails['phone'] = $phone;
-            }
+            $customerDetails = $this->buildCustomerDetails($email, $phone, $customerName);
 
             $payload = [
                 'transaction_details' => [
                     'order_id' => $orderId,
                     'gross_amount' => $grossAmount,
-                    'payment_link_id' => $orderId,
+                    'payment_link_id' => Str::lower($orderId),
                 ],
                 'customer_required' => false,
                 'customer_details' => $customerDetails,
@@ -279,13 +284,11 @@ class MidtransGatewayService
         string $email,
         string $itemName,
         ?string $phone,
-        string $finishUrl
+        string $finishUrl,
+        ?string $customerName = null
     ): ?array {
         try {
-            $customerDetails = ['email' => $email];
-            if (! empty($phone)) {
-                $customerDetails['phone'] = $phone;
-            }
+            $customerDetails = $this->buildCustomerDetails($email, $phone, $customerName);
 
             $response = Http::withBasicAuth($serverKey, '')
                 ->acceptJson()
@@ -324,15 +327,34 @@ class MidtransGatewayService
         return null;
     }
 
-    private function checkPaymentLinkOrderStatus(string $serverKey, string $orderId): ?string
+    private function checkPaymentLinkOrderStatus(string $serverKey, string $orderId, ?string $gatewayUrl = null): ?string
     {
         try {
-            $response = Http::withBasicAuth($serverKey, '')
-                ->acceptJson()
-                ->timeout(7)
-                ->get(self::PAYMENT_LINK_ENDPOINT . '/' . rawurlencode($orderId));
+            $candidates = [];
+            if (is_string($gatewayUrl) && $gatewayUrl !== '') {
+                $urlPath = (string) parse_url($gatewayUrl, PHP_URL_PATH);
+                $slug = trim(basename($urlPath));
+                if ($slug !== '' && $slug !== 'payment-links') {
+                    $candidates[] = $slug;
+                }
+            }
+            $candidates[] = Str::lower($orderId);
+            $candidates[] = $orderId;
+            $candidates = array_values(array_unique(array_filter($candidates, static fn ($v) => is_string($v) && $v !== '')));
 
-            if (! $response->successful()) {
+            $response = null;
+            foreach ($candidates as $candidate) {
+                $attempt = Http::withBasicAuth($serverKey, '')
+                    ->acceptJson()
+                    ->timeout(7)
+                    ->get(self::PAYMENT_LINK_ENDPOINT . '/' . rawurlencode($candidate));
+                if ($attempt->successful()) {
+                    $response = $attempt;
+                    break;
+                }
+            }
+
+            if ($response === null) {
                 return null;
             }
 
@@ -347,6 +369,16 @@ class MidtransGatewayService
             }
 
             $fallbackStatus = $directStatus;
+            $lastPaymentOrderId = trim((string) ($response->json('last_payment.order_id') ?? ''));
+            if ($lastPaymentOrderId !== '' && $lastPaymentOrderId !== $orderId) {
+                $lastV2 = $this->fetchV2Status($serverKey, $lastPaymentOrderId);
+                if (in_array($lastV2['status'], ['settlement', 'capture'], true)) {
+                    return $lastV2['status'];
+                }
+                if ($lastV2['status'] !== null && ($fallbackStatus === null || $fallbackStatus === 'pending')) {
+                    $fallbackStatus = $lastV2['status'];
+                }
+            }
             $purchases = $response->json('purchases');
             if (is_array($purchases)) {
                 foreach (array_reverse($purchases) as $purchase) {
@@ -399,5 +431,32 @@ class MidtransGatewayService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Menyusun objek `customer_details` Midtrans agar Full name, Phone, dan Email terisi otomatis.
+     *
+     * @return array<string, string>
+     */
+    private function buildCustomerDetails(string $email, ?string $phone = null, ?string $customerName = null): array
+    {
+        $details = ['email' => $email];
+        $cleanPhone = trim((string) $phone);
+        if ($cleanPhone !== '') {
+            $details['phone'] = $cleanPhone;
+        }
+
+        $cleanName = trim((string) $customerName);
+        if ($cleanName !== '') {
+            $parts = preg_split('/\s+/', $cleanName, 2);
+            if (! empty($parts[0])) {
+                $details['first_name'] = Str::limit($parts[0], 255, '');
+            }
+            if (! empty($parts[1])) {
+                $details['last_name'] = Str::limit(trim($parts[1]), 255, '');
+            }
+        }
+
+        return $details;
     }
 }

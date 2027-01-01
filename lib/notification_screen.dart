@@ -113,16 +113,16 @@ class _NotificationScreenState extends State<NotificationScreen>
         children: [
           TabBar(
             controller: _tabController,
-            labelColor: const Color(0xFF570374), // Ungu tua aktif Figma
+            labelColor: const Color(0xFF6B3FA0), // Ungu tua aktif Figma
             unselectedLabelColor: const Color(0xFF000000), // Hitam pekat Figma
-            indicatorColor: const Color(0xFF570374),
+            indicatorColor: const Color(0xFF6B3FA0),
             indicatorWeight: 2.5,
             indicatorSize: TabBarIndicatorSize.label,
             labelPadding: const EdgeInsets.symmetric(horizontal: 24),
             labelStyle: GoogleFonts.cormorantGaramond(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF570374),
+              color: const Color(0xFF6B3FA0),
               letterSpacing: 0.2,
             ),
             unselectedLabelStyle: GoogleFonts.cormorantGaramond(
@@ -306,13 +306,13 @@ class _FigmaNotifItemCard extends StatelessWidget {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8D9F6),
+                  color: const Color(0xFFEFE8F8),
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Icon(
                   icon,
                   size: 15,
-                  color: const Color(0xFF570374),
+                  color: const Color(0xFF6B3FA0),
                 ),
               ),
               const SizedBox(width: 8),

@@ -124,19 +124,19 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
 
   Widget _buildHeader(VoidCallback onBack) => Container(
         height: 68 + MediaQuery.paddingOf(context).top,
-        color: const Color(0xFFA655D9),
+        color: const Color(0xFFAD84D4),
         padding: EdgeInsets.only(
             top: MediaQuery.paddingOf(context).top, left: 8, right: 16),
         child: Row(children: [
           IconButton(
               icon: const Icon(Icons.arrow_back,
-                  color: Color(0xFF52086B), size: 26),
+                  color: Color(0xFF6B3FA0), size: 26),
               onPressed: onBack),
           Text('JUAL',
               style: GoogleFonts.robotoSlab(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF52086B))),
+                  color: const Color(0xFF6B3FA0))),
           const Spacer(),
           _buildStaircaseChartIcon(),
         ]),
@@ -162,7 +162,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 27),
         decoration: BoxDecoration(
-            color: const Color(0xFFE8D9F6),
+            color: const Color(0xFFEFE8F8),
             borderRadius: BorderRadius.circular(10)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Tabungan Emas Anda',
@@ -186,7 +186,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
   Widget _buildQuickChoiceCard(int value) => Material(
         elevation: 3,
         shadowColor: Colors.black26,
-        color: const Color(0xFFE8D9F6),
+        color: const Color(0xFFEFE8F8),
         borderRadius: BorderRadius.circular(9),
         child: InkWell(
           borderRadius: BorderRadius.circular(9),
@@ -197,7 +197,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(9),
                 border: _nominal == value
-                    ? Border.all(color: const Color(0xFF8B29C2), width: 2)
+                    ? Border.all(color: const Color(0xFF9867C5), width: 2)
                     : null),
             alignment: Alignment.center,
             child: Text('Rp ${_formatNumber(value)}',
@@ -234,7 +234,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                       const SizedBox(height: 12),
                       Text(_confirmationNotice!,
                           style: const TextStyle(
-                              color: Color(0xFF52086B),
+                              color: Color(0xFF6B3FA0),
                               fontWeight: FontWeight.w600)),
                     ],
                     const SizedBox(height: 10),
@@ -255,7 +255,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8D9F6),
+                        color: const Color(0xFFEFE8F8),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Column(
@@ -268,7 +268,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                 width: 54,
                                 height: 46,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF8B29C2),
+                                  color: const Color(0xFF9867C5),
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: const Icon(
@@ -328,7 +328,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8D9F6),
+                        color: const Color(0xFFEFE8F8),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Column(
@@ -445,7 +445,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                 height: 54,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(25),
                     ),
@@ -545,7 +545,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                           Container(
                             width: double.infinity,
                             height: 228,
-                            color: const Color(0xFFA655D9),
+                            color: const Color(0xFFAD84D4),
                           ),
                           // Tombol Share di pojok kanan atas
                           Positioned(
@@ -567,7 +567,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                 width: 30,
                                 height: 32,
                                 fallbackIcon: Icons.share_outlined,
-                                fallbackColor: const Color(0xFFF3ECF9),
+                                fallbackColor: const Color(0xFFF7F3FC),
                               ),
                             ),
                           ),
@@ -598,14 +598,14 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                       height: 589,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3ECF9),
+                          color: const Color(0xFFF7F3FC),
                           borderRadius: const BorderRadius.only(
                             topLeft: Radius.circular(50),
                             topRight: Radius.circular(50),
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFA655D9)
+                              color: const Color(0xFFAD84D4)
                                   .withValues(alpha: 0.60),
                               blurRadius: 20,
                               offset: const Offset(0, 4),
@@ -631,7 +631,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                     width: 67,
                                     height: 67,
                                     fallbackIcon: Icons.check_circle,
-                                    fallbackColor: const Color(0xFF8B29C2),
+                                    fallbackColor: const Color(0xFF9867C5),
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -691,7 +691,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 28,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF8B29C2),
+                                      color: const Color(0xFF9867C5),
                                       shadows: const [
                                         Shadow(
                                           color: Color(0x40000000),
@@ -840,7 +840,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                       height: 49,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B29C2),
+                          color: const Color(0xFF9867C5),
                           borderRadius: BorderRadius.circular(15),
                           border: Border.all(color: Colors.black, width: 1.0),
                         ),
@@ -1111,7 +1111,7 @@ class _SellGoldScreenState extends State<SellGoldScreen> {
                   height: 54,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B29C2),
+                        backgroundColor: const Color(0xFF9867C5),
                         disabledBackgroundColor: const Color(0xFFE0E0E0),
                         shape: const StadiumBorder(),
                         elevation: 0),

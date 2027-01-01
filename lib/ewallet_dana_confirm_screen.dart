@@ -200,7 +200,7 @@ class EwalletConfirmSheet extends StatelessWidget {
                 );
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B29C2),
+                backgroundColor: const Color(0xFF9867C5),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -305,7 +305,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
           Container(
             width: double.infinity,
             height: 110,
-            color: const Color(0xFF8B29C2),
+            color: const Color(0xFF9867C5),
             padding: const EdgeInsets.only(top: 45, left: 16, right: 18),
             child: Row(
               children: [
@@ -314,7 +314,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                   child: const Icon(
                     Icons.arrow_back,
                     size: 26,
-                    color: Color(0xFF52086B),
+                    color: Color(0xFF6B3FA0),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -323,7 +323,7 @@ class EwalletDanaConfirmScreen extends StatelessWidget {
                   style: GoogleFonts.poppins(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF52086B),
+                    color: const Color(0xFF6B3FA0),
                   ),
                 ),
               ],

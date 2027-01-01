@@ -34,6 +34,7 @@ Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth
 
 Route::middleware(['auth:sanctum', RequireCompletedFirebaseProfile::class])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::match(['post', 'patch'], '/auth/profile', [AuthController::class, 'updateProfile']);
     Route::post('/auth/pin/verify', [AuthController::class, 'verifyPin']);
     Route::patch('/auth/pin', [AuthController::class, 'updatePin'])->middleware('throttle:6,1');
 

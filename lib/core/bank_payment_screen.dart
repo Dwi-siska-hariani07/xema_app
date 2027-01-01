@@ -458,7 +458,7 @@ class _BankPaymentInstructionScreenState
             'Pembayaran berhasil terverifikasi! Cek detailnya di Inbox.',
             style: GoogleFonts.poppins(fontSize: 13),
           ),
-          backgroundColor: const Color(0xFF300742),
+          backgroundColor: const Color(0xFF6B3FA0),
         ),
       );
       Navigator.of(context).pushAndRemoveUntil(
@@ -497,7 +497,7 @@ class _BankPaymentInstructionScreenState
           '$label berhasil disalin: $value',
           style: GoogleFonts.poppins(fontSize: 13),
         ),
-        backgroundColor: const Color(0xFF772096),
+        backgroundColor: const Color(0xFF7E51B3),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -529,12 +529,12 @@ class _BankPaymentInstructionScreenState
                 '4. Selesaikan pembayaran. Status transaksi akan otomatis diperbarui setelah terverifikasi.');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3ECF9),
+      backgroundColor: const Color(0xFFF7F3FC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFA655D9),
+        backgroundColor: const Color(0xFFAD84D4),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF52086B)),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF6B3FA0)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -542,7 +542,7 @@ class _BankPaymentInstructionScreenState
           style: GoogleFonts.robotoSlab(
             fontSize: 19,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF52086B),
+            color: const Color(0xFF6B3FA0),
           ),
         ),
       ),
@@ -555,7 +555,7 @@ class _BankPaymentInstructionScreenState
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF52086B), Color(0xFF8B29C2)],
+                  colors: [Color(0xFF6B3FA0), Color(0xFF9867C5)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -632,7 +632,7 @@ class _BankPaymentInstructionScreenState
                     style: GoogleFonts.robotoSlab(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1C0823),
+                      color: const Color(0xFF2C1647),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -650,7 +650,7 @@ class _BankPaymentInstructionScreenState
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF772096),
+                        color: const Color(0xFF7E51B3),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -660,10 +660,10 @@ class _BankPaymentInstructionScreenState
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3ECF9),
+                        color: const Color(0xFFF7F3FC),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFF8B29C2),
+                          color: const Color(0xFF9867C5),
                           width: 1.4,
                         ),
                       ),
@@ -675,7 +675,7 @@ class _BankPaymentInstructionScreenState
                               style: GoogleFonts.robotoSlab(
                                 fontSize: _isEwallet ? 16 : 20,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                                 letterSpacing: _isEwallet ? 0.4 : 1.1,
                               ),
                             ),
@@ -690,7 +690,7 @@ class _BankPaymentInstructionScreenState
                             icon: const Icon(Icons.copy_rounded, size: 16),
                             label: const Text('Salin'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF8B29C2),
+                              backgroundColor: const Color(0xFF9867C5),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -710,10 +710,10 @@ class _BankPaymentInstructionScreenState
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3ECF9),
+                        color: const Color(0xFFF7F3FC),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFFD5B3EE),
+                          color: const Color(0xFFD8C7EB),
                           width: 1.1,
                         ),
                       ),
@@ -722,7 +722,7 @@ class _BankPaymentInstructionScreenState
                           const Icon(
                             Icons.lock_outline_rounded,
                             size: 18,
-                            color: Color(0xFF772096),
+                            color: Color(0xFF7E51B3),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -754,14 +754,14 @@ class _BankPaymentInstructionScreenState
                         style: GoogleFonts.robotoSlab(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF52086B),
+                          color: const Color(0xFF6B3FA0),
                         ),
                       ),
                     ],
                   ),
                   if (_isLoadingGateway) ...[
                     const SizedBox(height: 14),
-                    const LinearProgressIndicator(color: Color(0xFF8B29C2)),
+                    const LinearProgressIndicator(color: Color(0xFF9867C5)),
                   ],
                 ],
               ),
@@ -781,7 +781,7 @@ class _BankPaymentInstructionScreenState
                     style: GoogleFonts.robotoSlab(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1C0823),
+                      color: const Color(0xFF2C1647),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -813,7 +813,7 @@ class _BankPaymentInstructionScreenState
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(26),
@@ -830,18 +830,18 @@ class _BankPaymentInstructionScreenState
                   icon: const Icon(
                     Icons.science_outlined,
                     size: 18,
-                    color: Color(0xFF772096),
+                    color: Color(0xFF7E51B3),
                   ),
                   label: Text(
                     'Buka Simulator Midtrans (Uji Coba)',
                     style: GoogleFonts.poppins(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF772096),
+                      color: const Color(0xFF7E51B3),
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFA655D9)),
+                    side: const BorderSide(color: Color(0xFFAD84D4)),
                     backgroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
@@ -859,7 +859,7 @@ class _BankPaymentInstructionScreenState
                         ? Icons.sync_rounded
                         : Icons.refresh_rounded,
                     size: 18,
-                    color: const Color(0xFF772096),
+                    color: const Color(0xFF7E51B3),
                   ),
                   label: Text(
                     _isPolling
@@ -868,11 +868,11 @@ class _BankPaymentInstructionScreenState
                     style: GoogleFonts.poppins(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF772096),
+                      color: const Color(0xFF7E51B3),
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFA655D9)),
+                    side: const BorderSide(color: Color(0xFFAD84D4)),
                     backgroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
@@ -884,11 +884,11 @@ class _BankPaymentInstructionScreenState
               Container(
                 height: 52,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF8B29C2),
+                  color: const Color(0xFF9867C5),
                   borderRadius: BorderRadius.circular(26),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x408B29C2),
+                      color: Color(0x409867C5),
                       blurRadius: 8,
                       offset: Offset(0, 3),
                     ),

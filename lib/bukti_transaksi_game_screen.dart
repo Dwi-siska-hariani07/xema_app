@@ -68,7 +68,7 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
                       // ========================================================
                       Container(
                         width: double.infinity,
-                        color: const Color(0xFFA655D9),
+                        color: const Color(0xFFAD84D4),
                         child: SafeArea(
                           bottom: false,
                           child: Stack(
@@ -110,7 +110,7 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
                                           style: GoogleFonts.robotoSlab(),
                                         ),
                                         backgroundColor:
-                                            const Color(0xFF772096),
+                                            const Color(0xFF7E51B3),
                                       ),
                                     );
                                   },
@@ -135,7 +135,7 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
                                   child: Container(
                                     width: double.infinity,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF3ECF9),
+                                      color: const Color(0xFFF7F3FC),
                                       borderRadius: BorderRadius.circular(26),
                                       boxShadow: const [
                                         BoxShadow(
@@ -158,7 +158,7 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
                                               width: 58,
                                               height: 58,
                                               decoration: const BoxDecoration(
-                                                color: Color(0xFF8B29C2),
+                                                color: Color(0xFF9867C5),
                                                 shape: BoxShape.circle,
                                               ),
                                               child: const Icon(
@@ -210,7 +210,7 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
                                           style: GoogleFonts.robotoSlab(
                                             fontSize: 28,
                                             fontWeight: FontWeight.bold,
-                                            color: const Color(0xFF8B29C2),
+                                            color: const Color(0xFF9867C5),
                                             letterSpacing: 0.5,
                                           ),
                                         ),
@@ -332,7 +332,7 @@ class BuktiTransaksiGameScreen extends StatelessWidget {
                                           context, (route) => route.isFirst);
                                     },
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF8B29C2),
+                                      backgroundColor: const Color(0xFF9867C5),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(14),
                                         side: const BorderSide(

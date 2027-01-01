@@ -65,7 +65,7 @@ class _KoinScreenState extends State<KoinScreen> {
             'Klaim Berhasil!',
             style: GoogleFonts.robotoSlab(
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF52086B),
+              color: const Color(0xFF6B3FA0),
             ),
           ),
           content: Text(
@@ -82,7 +82,7 @@ class _KoinScreenState extends State<KoinScreen> {
                 'OK',
                 style: GoogleFonts.robotoSlab(
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF8B29C2),
+                  color: const Color(0xFF9867C5),
                 ),
               ),
             ),
@@ -116,14 +116,14 @@ class _KoinScreenState extends State<KoinScreen> {
                       fit: BoxFit.fitWidth,
                       errorBuilder: (_, __, ___) => Container(
                         padding: const EdgeInsets.only(top: 45, bottom: 15),
-                        color: const Color(0xFFF3ECF9),
+                        color: const Color(0xFFF7F3FC),
                         child: Center(
                           child: Text(
                             'XEMA POIN',
                             style: GoogleFonts.poltawskiNowy(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF52086B),
+                              color: const Color(0xFF6B3FA0),
                             ),
                           ),
                         ),
@@ -168,15 +168,15 @@ class _KoinScreenState extends State<KoinScreen> {
                             vertical: 14,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8D9F6),
+                            color: const Color(0xFFEFE8F8),
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
-                              color: const Color(0xFF8B29C2),
+                              color: const Color(0xFF9867C5),
                               width: 1.4,
                             ),
                             boxShadow: const [
                               BoxShadow(
-                                color: Color(0x40772096),
+                                color: Color(0x407E51B3),
                                 blurRadius: 10,
                                 offset: Offset(0, 4),
                               ),
@@ -271,17 +271,17 @@ class _KoinScreenState extends State<KoinScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8D9F6),
+                            color: const Color(0xFFEFE8F8),
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(
-                              color: const Color(0xFF8B29C2),
+                              color: const Color(0xFF9867C5),
                               width: isSelected ? 2.0 : 1.2,
                             ),
                             boxShadow: [
                               BoxShadow(
                                 color: isSelected
-                                    ? const Color(0x4D8B29C2)
-                                    : const Color(0x24772096),
+                                    ? const Color(0x4D9867C5)
+                                    : const Color(0x247E51B3),
                                 blurRadius: isSelected ? 10 : 6,
                                 offset: const Offset(0, 3),
                               ),
@@ -323,7 +323,7 @@ class _KoinScreenState extends State<KoinScreen> {
                                       style: GoogleFonts.poppins(
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF52086B),
+                                        color: const Color(0xFF6B3FA0),
                                       ),
                                     ),
                                   ],
@@ -373,7 +373,7 @@ class _KoinScreenState extends State<KoinScreen> {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF52086B),
+                                    color: const Color(0xFF6B3FA0),
                                   ),
                                 ),
                               ],
@@ -388,11 +388,11 @@ class _KoinScreenState extends State<KoinScreen> {
                               width: 115,
                               height: 38,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF8B29C2),
+                                color: const Color(0xFF9867C5),
                                 borderRadius: BorderRadius.circular(20),
                                 boxShadow: const [
                                   BoxShadow(
-                                    color: Color(0x408B29C2),
+                                    color: Color(0x409867C5),
                                     blurRadius: 6,
                                     offset: Offset(0, 3),
                                   ),

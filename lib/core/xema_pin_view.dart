@@ -220,13 +220,13 @@ class _XemaPinViewState extends State<XemaPinView> {
               'Verifikasi OTP / Reset',
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF772096),
+                color: const Color(0xFF7E51B3),
               ),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8B29C2),
+              backgroundColor: const Color(0xFF9867C5),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -335,7 +335,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                                   height: 44,
                                   fallbackIcon:
                                       Icons.arrow_circle_left_outlined,
-                                  fallbackColor: const Color(0xFF1C0823),
+                                  fallbackColor: const Color(0xFF2C1647),
                                 ),
                               ),
                             ),
@@ -344,7 +344,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                               width: 78,
                               height: 78,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                                 borderRadius: BorderRadius.circular(20),
                                 boxShadow: const [
                                   BoxShadow(
@@ -357,7 +357,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                               child: const Center(
                                 child: Icon(
                                   Icons.vpn_key_rounded,
-                                  color: Color(0xFF8B29C2),
+                                  color: Color(0xFF9867C5),
                                   size: 40,
                                 ),
                               ),
@@ -369,7 +369,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                               style: GoogleFonts.rasa(
                                 fontSize: 32,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -400,7 +400,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                                               style: GoogleFonts.poppins(
                                                 fontSize: 28,
                                                 fontWeight: FontWeight.bold,
-                                                color: const Color(0xFF1C0823),
+                                                color: const Color(0xFF2C1647),
                                               ),
                                             )
                                           : Container(
@@ -408,7 +408,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                                               height: 18,
                                               decoration: const BoxDecoration(
                                                 shape: BoxShape.circle,
-                                                color: Color(0xFF8B29C2),
+                                                color: Color(0xFF9867C5),
                                               ),
                                             ))
                                       : Container(
@@ -461,7 +461,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                                 style: GoogleFonts.robotoSlab(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF772096),
+                                  color: const Color(0xFF7E51B3),
                                 ),
                               ),
                             ),
@@ -497,21 +497,23 @@ class _XemaPinViewState extends State<XemaPinView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              SizedBox(
-                width: 68,
-                height: 58,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(29),
-                  onTap: _deleteDigit,
-                  child: const Center(
-                    child: Icon(
-                      Icons.backspace_outlined,
-                      size: 24,
-                      color: Color(0xFF555555),
-                    ),
-                  ),
-                ),
-              ),
+              _pin.length == 6
+                  ? SizedBox(
+                      width: 68,
+                      height: 58,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(29),
+                        onTap: _deleteDigit,
+                        child: const Center(
+                          child: Icon(
+                            Icons.backspace_outlined,
+                            size: 24,
+                            color: Color(0xFF555555),
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox(width: 68, height: 58),
               _buildDigitKey('0'),
               _buildActionKey(),
             ],
@@ -543,7 +545,7 @@ class _XemaPinViewState extends State<XemaPinView> {
               style: GoogleFonts.robotoSlab(
                 fontSize: 28,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF1C0823),
+                color: const Color(0xFF2C1647),
               ),
             ),
           ),
@@ -569,11 +571,11 @@ class _XemaPinViewState extends State<XemaPinView> {
                     width: 44,
                     height: 44,
                     decoration: const BoxDecoration(
-                      color: Color(0xFF8B29C2),
+                      color: Color(0xFF9867C5),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0x508B29C2),
+                          color: Color(0x509867C5),
                           blurRadius: 8,
                           offset: Offset(0, 3),
                         ),
@@ -588,7 +590,7 @@ class _XemaPinViewState extends State<XemaPinView> {
                 : const Icon(
                     Icons.backspace_outlined,
                     size: 26,
-                    color: Color(0xFF1C0823),
+                    color: Color(0xFF2C1647),
                   ),
           ),
         ),

@@ -279,7 +279,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
       height: headerHeight,
       padding: EdgeInsets.fromLTRB(16 * scale, statusBarHeight + 6 * scale, 20 * scale, 12 * scale),
       decoration: const BoxDecoration(
-        color: Color(0xFF8B29C2), // Warna ungu solid Figma Tarik Tunai
+        color: Color(0xFF9867C5), // Warna ungu solid Figma Tarik Tunai
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -427,8 +427,8 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
       hoverScale: 1.015,
       pressScale: 0.98,
       child: InkWell(
-        hoverColor: const Color(0x148B29C2),
-        splashColor: const Color(0x268B29C2),
+        hoverColor: const Color(0x149867C5),
+        splashColor: const Color(0x269867C5),
         onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 20 * scale, vertical: 12 * scale),
@@ -519,9 +519,9 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
             width: double.infinity,
             padding: EdgeInsets.symmetric(horizontal: 14 * scale, vertical: 9 * scale),
             decoration: BoxDecoration(
-              color: const Color(0xFFF3ECF9),
+              color: const Color(0xFFF7F3FC),
               borderRadius: BorderRadius.circular(12 * scale),
-              border: Border.all(color: const Color(0xFFE8D9F6)),
+              border: Border.all(color: const Color(0xFFEFE8F8)),
             ),
             child: Text(
               _remainingFreeQuota > 0
@@ -530,7 +530,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
               style: GoogleFonts.poppins(
                 fontSize: 11.5 * scale,
                 fontWeight: FontWeight.w500,
-                color: const Color(0xFF52086B),
+                color: const Color(0xFF6B3FA0),
               ),
             ),
           ),
@@ -604,7 +604,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 16 * scale, vertical: 12 * scale),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8D9F6), // Background lavender pill
+        color: const Color(0xFFEFE8F8), // Background lavender pill
         borderRadius: BorderRadius.circular(16 * scale),
       ),
       child: Row(
@@ -618,7 +618,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
               width: 37 * scale,
               height: 35 * scale,
               decoration: const BoxDecoration(
-                color: Color(0xFF68179A),
+                color: Color(0xFF7E51B3),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -711,16 +711,16 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                 duration: const Duration(milliseconds: 120),
                 padding: EdgeInsets.fromLTRB(14 * scale, 10 * scale, 8 * scale, 10 * scale),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8D9F6), // Lavender card Figma
+                  color: const Color(0xFFEFE8F8), // Lavender card Figma
                   borderRadius: BorderRadius.circular(15 * scale),
                   border: Border.all(
-                    color: const Color(0xFF8B29C2),
+                    color: const Color(0xFF9867C5),
                     width: isHighlighted ? 4.0 * scale : 1.0 * scale,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: isHighlighted
-                          ? const Color(0xFF8B29C2).withValues(alpha: 0.35)
+                          ? const Color(0xFF9867C5).withValues(alpha: 0.35)
                           : Colors.black.withValues(alpha: 0.10),
                       blurRadius: isHighlighted ? 10 * scale : 6 * scale,
                       offset: Offset(0, 4 * scale),
@@ -943,14 +943,14 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             });
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF8B29C2),
+                            backgroundColor: const Color(0xFF9867C5),
                             foregroundColor: Colors.white,
                             elevation: 4,
                             padding: EdgeInsets.zero,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(15 * scale),
                               side: const BorderSide(
-                                color: Color(0xFF772096),
+                                color: Color(0xFF7E51B3),
                                 width: 1,
                               ),
                             ),
@@ -1053,7 +1053,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
           Container(
             color: Colors.black.withValues(alpha: 0.28),
             child: const Center(
-              child: CircularProgressIndicator(color: Color(0xFF8B29C2)),
+              child: CircularProgressIndicator(color: Color(0xFF9867C5)),
             ),
           ),
       ],
@@ -1085,12 +1085,12 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                     decoration: BoxDecoration(
                       color: _isTokenExpired
                           ? const Color(0xFFFEF2F2)
-                          : const Color(0xFFF3ECF9),
+                          : const Color(0xFFF7F3FC),
                       borderRadius: BorderRadius.circular(18 * scale),
                       border: Border.all(
                         color: _isTokenExpired
                             ? const Color(0xFFFCA5A5)
-                            : const Color(0xFFA655D9),
+                            : const Color(0xFFAD84D4),
                         width: 1.4,
                       ),
                     ),
@@ -1133,7 +1133,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             fontWeight: FontWeight.w600,
                             color: _isTokenExpired
                                 ? const Color(0xFF6B7280)
-                                : const Color(0xFF52086B),
+                                : const Color(0xFF6B3FA0),
                           ),
                         ),
                         SizedBox(height: 8 * scale),
@@ -1151,7 +1151,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             border: Border.all(
                               color: _isTokenExpired
                                   ? const Color(0xFFD1D5DB)
-                                  : const Color(0xFF8B29C2),
+                                  : const Color(0xFF9867C5),
                             ),
                           ),
                           child: Row(
@@ -1168,7 +1168,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                       : null,
                                   color: _isTokenExpired
                                       ? const Color(0xFF9CA3AF)
-                                      : const Color(0xFF52086B),
+                                      : const Color(0xFF6B3FA0),
                                 ),
                               ),
                               SizedBox(width: 8 * scale),
@@ -1177,7 +1177,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                                   Icons.copy_rounded,
                                   color: _isTokenExpired
                                       ? const Color(0xFF9CA3AF)
-                                      : const Color(0xFF8B29C2),
+                                      : const Color(0xFF9867C5),
                                 ),
                                 onPressed: _isTokenExpired
                                     ? null
@@ -1231,12 +1231,12 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                     decoration: BoxDecoration(
                       color: _isTokenExpired
                           ? const Color(0xFFFEF2F2)
-                          : const Color(0xFFF3ECF9),
+                          : const Color(0xFFF7F3FC),
                       borderRadius: BorderRadius.circular(12 * scale),
                       border: Border.all(
                         color: _isTokenExpired
                             ? const Color(0xFFFECACA)
-                            : const Color(0xFFE8D9F6),
+                            : const Color(0xFFEFE8F8),
                       ),
                     ),
                     child: Text(
@@ -1266,7 +1266,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                           height: 14 * scale,
                           child: const CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Color(0xFF8B29C2),
+                            color: Color(0xFF9867C5),
                           ),
                         ),
                         SizedBox(width: 8 * scale),
@@ -1298,8 +1298,8 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                         });
                       },
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF8B29C2),
-                        side: const BorderSide(color: Color(0xFF8B29C2)),
+                        foregroundColor: const Color(0xFF9867C5),
+                        side: const BorderSide(color: Color(0xFF9867C5)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14 * scale),
                         ),
@@ -1325,7 +1325,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF8B29C2),
+                      backgroundColor: const Color(0xFF9867C5),
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14 * scale),
@@ -1374,7 +1374,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                       width: double.infinity,
                       height: 240 * scale,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF8B29C2),
+                        color: Color(0xFF9867C5),
                       ),
                     ),
 
@@ -1421,13 +1421,13 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                       ),
                       padding: EdgeInsets.fromLTRB(0, 22 * scale, 0, 22 * scale),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3ECF9),
+                        color: const Color(0xFFF7F3FC),
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(50 * scale),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF8B29C2).withValues(alpha: 0.25),
+                            color: const Color(0xFF9867C5).withValues(alpha: 0.25),
                             blurRadius: 18 * scale,
                             offset: Offset(0, 8 * scale),
                           ),
@@ -1441,7 +1441,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                             height: 64 * scale,
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Color(0xFF8B29C2),
+                              color: Color(0xFF9867C5),
                             ),
                             child: const Icon(Icons.check, color: Colors.white, size: 38),
                           ),
@@ -1567,7 +1567,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                               style: GoogleFonts.robotoSlab(
                                 fontSize: 32 * scale,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF8B29C2),
+                                color: const Color(0xFF9867C5),
                               ),
                             ),
                           ),
@@ -1660,7 +1660,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B29C2),
+                        backgroundColor: const Color(0xFF9867C5),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16 * scale),

@@ -5,6 +5,7 @@ import 'bukti_transaksi_game_screen.dart';
 import 'core/bank_payment_screen.dart';
 import 'core/game_catalog.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_numeric_keypad.dart';
 import 'core/xema_pin_view.dart';
 
 class TopUpGameUserScreen extends StatefulWidget {
@@ -266,7 +267,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF772096),
+                                    color: const Color(0xFF7E51B3),
                                   ),
                                 ),
                               ],
@@ -343,7 +344,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                       ),
                                     ),
                                     selected: selectedBank == bank,
-                                    selectedColor: const Color(0xFF8B29C2),
+                                    selectedColor: const Color(0xFF9867C5),
                                     onSelected: (_) => setSheetState(
                                         () => selectedBank = bank),
                                   ))
@@ -377,7 +378,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                       ),
                                     ),
                                     selected: selectedEwallet == ew,
-                                    selectedColor: const Color(0xFF8B29C2),
+                                    selectedColor: const Color(0xFF9867C5),
                                     onSelected: (_) => setSheetState(
                                         () => selectedEwallet = ew),
                                   ))
@@ -418,7 +419,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                               style: GoogleFonts.robotoSlab(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF772096),
+                                color: const Color(0xFF7E51B3),
                               ),
                             ),
                           ),
@@ -599,7 +600,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF8B29C2),
+                              backgroundColor: const Color(0xFF9867C5),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(22),
                               ),
@@ -639,11 +640,11 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFF3ECF9) : Colors.grey[50],
+          color: isSelected ? const Color(0xFFF7F3FC) : Colors.grey[50],
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF8B29C2)
+                ? const Color(0xFF9867C5)
                 : const Color(0xFFE0E0E0),
             width: isSelected ? 1.5 : 1,
           ),
@@ -654,7 +655,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
               icon,
               size: 22,
               color:
-                  isSelected ? const Color(0xFF8B29C2) : Colors.grey[700],
+                  isSelected ? const Color(0xFF9867C5) : Colors.grey[700],
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -684,7 +685,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                   ? Icons.radio_button_checked
                   : Icons.radio_button_off,
               size: 20,
-              color: isSelected ? const Color(0xFF8B29C2) : Colors.grey[400],
+              color: isSelected ? const Color(0xFF9867C5) : Colors.grey[400],
             ),
           ],
         ),
@@ -735,7 +736,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
             // ========================================================
             Container(
               width: double.infinity,
-              color: const Color(0xFFA655D9),
+              color: const Color(0xFFAD84D4),
               child: SafeArea(
                 bottom: false,
                 child: Stack(
@@ -811,7 +812,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                                 borderRadius: BorderRadius.circular(12),
                                 boxShadow: const [
                                   BoxShadow(
@@ -842,7 +843,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFFD5B3EE),
+                                      color: const Color(0xFFD8C7EB),
                                     ),
                                   ),
                                 ],
@@ -863,7 +864,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                       margin: const EdgeInsets.symmetric(horizontal: 18),
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3ECF9),
+                        color: const Color(0xFFF7F3FC),
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: const [
                           BoxShadow(
@@ -966,7 +967,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                                 onPressed: _onLanjutkan,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: _isAccountReady
-                                      ? const Color(0xFF8B29C2)
+                                      ? const Color(0xFF9867C5)
                                       : const Color(0xFFD4D4D4),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(20),
@@ -991,21 +992,24 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
                       ),
                     ),
 
-                    // Tampilkan keypad numerik Figma khusus game berbasis angka ID
+                    // Keypad numerik standar khusus game berbasis angka ID
                     if (!game.isAlphanumericAccount) ...[
-                      const SizedBox(height: 22),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Column(
-                          children: [
-                            _buildKeypadRow(['1', '2', '3', '-']),
-                            const SizedBox(height: 10),
-                            _buildKeypadRow(['4', '5', '6', '_']),
-                            const SizedBox(height: 10),
-                            _buildKeypadRow(['7', '8', '9', 'backspace']),
-                            const SizedBox(height: 10),
-                            _buildKeypadRow([',', '0', '.', 'check']),
-                          ],
+                      const SizedBox(height: 18),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: XemaNumericKeypad(
+                          padding: const EdgeInsets.all(12),
+                          keyHeight: 44,
+                          onDigit: _onKeyPress,
+                          onDelete: _onBackspace,
+                          onClearAll: () {
+                            final ctrl =
+                                _activeField == 0 ? _primaryCtrl : _secondaryCtrl;
+                            ctrl.clear();
+                            setState(() => _errorMessage = null);
+                          },
+                          onSubmit: _onLanjutkan,
+                          isSubmitEnabled: _isAccountReady,
                         ),
                       ),
                     ],
@@ -1038,7 +1042,7 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isActive ? const Color(0xFF8B29C2) : const Color(0xFFE0E0E0),
+          color: isActive ? const Color(0xFF9867C5) : const Color(0xFFE0E0E0),
           width: 1.5,
         ),
         boxShadow: const [
@@ -1087,70 +1091,5 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
         ),
       ),
     );
-  }
-
-  Widget _buildKeypadRow(List<String> keys) {
-    return Row(
-      children: keys.map((key) {
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: _buildKeyBtn(key),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildKeyBtn(String key) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          if (key == 'backspace') {
-            _onBackspace();
-          } else if (key == 'check') {
-            _onLanjutkan();
-          } else {
-            _onKeyPress(key);
-          }
-        },
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          height: 40,
-          decoration: BoxDecoration(
-            color: const Color(0xFFD9D9D9),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          alignment: Alignment.center,
-          child: _buildKeyContent(key),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildKeyContent(String key) {
-    if (key == 'backspace') {
-      return const Icon(
-        Icons.backspace_outlined,
-        size: 18,
-        color: Colors.black,
-      );
-    } else if (key == 'check') {
-      return const Icon(
-        Icons.check,
-        size: 20,
-        color: Colors.black,
-      );
-    } else {
-      return Text(
-        key,
-        style: GoogleFonts.robotoSlab(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Colors.black,
-        ),
-      );
-    }
   }
 }

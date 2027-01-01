@@ -23,6 +23,12 @@ class WalletService {
   static final ValueNotifier<String> userAddressNotifier = ValueNotifier<String>('');
   static final ValueNotifier<Uint8List?> userAvatarBytesNotifier =
       ValueNotifier<Uint8List?>(null);
+  static final ValueNotifier<String> userKtpNumberNotifier =
+      ValueNotifier<String>('');
+  static final ValueNotifier<String?> userKtpFileNameNotifier =
+      ValueNotifier<String?>(null);
+  static final ValueNotifier<Uint8List?> userKtpPhotoBytesNotifier =
+      ValueNotifier<Uint8List?>(null);
   static String _userPin = '123456';
   static const int maxPinAttempts = 3;
   static const int freeAdminQuotaLimit = 10;
@@ -99,6 +105,40 @@ class WalletService {
     }
     if (address != null && address.trim().isNotEmpty) {
       userAddressNotifier.value = address.trim();
+    }
+  }
+
+  static void setUserMedia({
+    String? ktpNumber,
+    bool clearKtpNumber = false,
+    String? ktpFileName,
+    Uint8List? avatarBytes,
+    bool clearAvatar = false,
+    Uint8List? ktpPhotoBytes,
+    bool clearKtpPhoto = false,
+  }) {
+    if (clearKtpNumber) {
+      userKtpNumberNotifier.value = '';
+    } else if (ktpNumber != null) {
+      userKtpNumberNotifier.value = ktpNumber.trim();
+    }
+
+    if (clearAvatar) {
+      userAvatarBytesNotifier.value = null;
+    } else if (avatarBytes != null) {
+      userAvatarBytesNotifier.value = avatarBytes;
+    }
+
+    if (clearKtpPhoto) {
+      userKtpPhotoBytesNotifier.value = null;
+      userKtpFileNameNotifier.value = null;
+    } else {
+      if (ktpPhotoBytes != null) {
+        userKtpPhotoBytesNotifier.value = ktpPhotoBytes;
+      }
+      if (ktpFileName != null && ktpFileName.trim().isNotEmpty) {
+        userKtpFileNameNotifier.value = ktpFileName.trim();
+      }
     }
   }
 
@@ -322,6 +362,9 @@ class WalletService {
     userPhoneNotifier.value = '0851 2343 5656';
     userAddressNotifier.value = '';
     userAvatarBytesNotifier.value = null;
+    userKtpNumberNotifier.value = '';
+    userKtpFileNameNotifier.value = null;
+    userKtpPhotoBytesNotifier.value = null;
     _userPin = '123456';
     failedPinAttemptsNotifier.value = 0;
     isPinBlockedNotifier.value = false;
@@ -707,7 +750,7 @@ class WalletService {
 
   /// Membersihkan seluruh sesi pengguna lokal & Firebase saat Log Out.
   static Future<void> signOutSession() async {
-    ApiService.authToken = null;
+    await ApiService.clearPersistedSession();
     reset();
     await FirebaseService.signOut();
   }

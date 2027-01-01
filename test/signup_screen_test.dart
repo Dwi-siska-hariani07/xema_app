@@ -298,5 +298,149 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('dw***@gmail.com'), findsOneWidget);
     });
+
+    testWidgets(
+        'Google Sign-Up rejects already-registered email and redirects to LoginScreen',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var signedOut = false;
+      String? checkedEmail;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SignUpScreen(
+            googleSignIn: () async => (
+              email: 'annisaliandes@gmail.com',
+              phone: null,
+            ),
+            signOutGoogle: () async {
+              signedOut = true;
+            },
+            checkSignupOtp: (email, {phone}) async {
+              checkedEmail = email;
+              return (
+                ok: false,
+                message: 'Akun sudah terdaftar',
+                alreadyRegistered: true,
+                emailRegistered: true,
+                phoneRegistered: false,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Daftar dengan Google'));
+      await tester.pumpAndSettle();
+
+      expect(checkedEmail, 'annisaliandes@gmail.com');
+      expect(signedOut, isTrue);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        find.text('Akun Anda telah terdaftar, silakan Log In.'),
+        findsOneWidget,
+      );
+      expect(find.text('annisaliandes@gmail.com'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Google Sign-Up requires email OTP verification for unregistered account',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SignUpScreen(
+            googleSignIn: () async => (
+              email: 'baru.google@gmail.com',
+              phone: '085178026366',
+            ),
+            signOutGoogle: () async {},
+            checkSignupOtp: (email, {phone}) async => (
+              ok: true,
+              message: 'Kode OTP 6 digit telah dikirim ke baru.google@gmail.com.',
+              alreadyRegistered: false,
+              emailRegistered: false,
+              phoneRegistered: false,
+            ),
+            nextScreenBuilder: (_) => const Scaffold(
+              key: Key('google-otp-next'),
+              body: Center(child: Text('Verifikasi OTP Google')),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Daftar dengan Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('google-otp-next')), findsOneWidget);
+      expect(find.text('Verifikasi OTP Google'), findsOneWidget);
+    });
+
+    testWidgets(
+        'ProfileScreen anchors bottom decorative curve flush to the bottom edge',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfileScreen(
+            email: 'anisaliandes@gmail.com',
+            onComplete: (_, __, ___) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final botCurveFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/images/figma_personal_bot_curve_clean.png',
+      );
+      expect(botCurveFinder, findsOneWidget);
+      final bottomRight = tester.getBottomRight(botCurveFinder);
+      expect(bottomRight.dy, 852.0);
+      expect(bottomRight.dx, 393.0);
+    });
+
+    testWidgets(
+        'SignupVerifyOtpScreen keeps bottom keypad row above system navigation bar',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SignupVerifyOtpScreen(
+            email: 'anisaliandes@gmail.com',
+            useEmailOtp: true,
+            onComplete: (_, __, ___) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final zeroBottom = tester.getBottomLeft(find.text('0')).dy;
+      expect(zeroBottom, lessThanOrEqualTo(804.0));
+    });
   });
 }

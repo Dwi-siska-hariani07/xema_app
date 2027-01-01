@@ -219,7 +219,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
           message,
           style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.white),
         ),
-        backgroundColor: const Color(0xFF52086B),
+        backgroundColor: const Color(0xFF6B3FA0),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
@@ -238,7 +238,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFFE8D9F6)),
+          side: const BorderSide(color: Color(0xFFEFE8F8)),
         ),
         title: Text(
           'Transaksi Masih Pending',
@@ -250,7 +250,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
         ),
         content: Text(
           'Pembayaran untuk IDPEL ${widget.idpel} (Order ${widget.orderId}) belum selesai. Ingin keluar dari halaman pembayaran?',
-          style: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF1C0823)),
+          style: GoogleFonts.poppins(fontSize: 13, color: const Color(0xFF2C1647)),
         ),
         actions: [
           TextButton(
@@ -259,14 +259,14 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
               'Lanjutkan Bayar',
               style: GoogleFonts.robotoSlab(
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF8B29C2),
+                color: const Color(0xFF9867C5),
               ),
             ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF52086B),
+              backgroundColor: const Color(0xFF6B3FA0),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -294,10 +294,10 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFA655D9),
+        backgroundColor: const Color(0xFFAD84D4),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF52086B), size: 26),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF6B3FA0), size: 26),
           onPressed: _confirmExitPending,
         ),
         title: Text(
@@ -305,7 +305,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
           style: GoogleFonts.robotoSlab(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF52086B),
+            color: const Color(0xFF6B3FA0),
           ),
         ),
         actions: [
@@ -313,7 +313,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
             IconButton(
               tooltip: 'Muat Ulang',
               onPressed: () => _webViewController?.reload(),
-              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF52086B)),
+              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF6B3FA0)),
             ),
         ],
         bottom: (_webViewController != null && _loadProgress < 1.0)
@@ -321,7 +321,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                 preferredSize: const Size.fromHeight(3),
                 child: LinearProgressIndicator(
                   value: _loadProgress,
-                  color: const Color(0xFF52086B),
+                  color: const Color(0xFF6B3FA0),
                   backgroundColor: Colors.white30,
                 ),
               )
@@ -335,9 +335,9 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF3ECF9),
+              color: const Color(0xFFF7F3FC),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE8D9F6)),
+              border: Border.all(color: const Color(0xFFEFE8F8)),
             ),
             child: Row(
               children: [
@@ -350,7 +350,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                         style: GoogleFonts.robotoSlab(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1C0823),
+                          color: const Color(0xFF2C1647),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -358,7 +358,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                         'Order: ${widget.orderId}',
                         style: GoogleFonts.poppins(
                           fontSize: 11,
-                          color: const Color(0xFF52086B),
+                          color: const Color(0xFF6B3FA0),
                         ),
                       ),
                     ],
@@ -372,7 +372,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                       style: GoogleFonts.robotoSlab(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823),
+                        color: const Color(0xFF2C1647),
                       ),
                     ),
                     Container(
@@ -384,7 +384,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                       decoration: BoxDecoration(
                         color: isFailedOrExpired
                             ? const Color(0xFFC62828)
-                            : const Color(0xFF8B29C2),
+                            : const Color(0xFF9867C5),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -434,7 +434,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                       ? () => Navigator.pop(context)
                       : () => _checkStatus(silent: false)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B29C2),
+                backgroundColor: const Color(0xFF9867C5),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(26),
@@ -466,9 +466,9 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: const Color(0xFFF3ECF9),
+            color: const Color(0xFFF7F3FC),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE8D9F6)),
+            border: Border.all(color: const Color(0xFFEFE8F8)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -480,7 +480,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                 size: 52,
                 color: isFailed
                     ? const Color(0xFFC62828)
-                    : const Color(0xFF8B29C2),
+                    : const Color(0xFF9867C5),
               ),
               const SizedBox(height: 12),
               Text(
@@ -493,7 +493,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                 style: GoogleFonts.robotoSlab(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF1C0823),
+                  color: const Color(0xFF2C1647),
                 ),
               ),
               const SizedBox(height: 8),
@@ -504,7 +504,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(
                   fontSize: 12.5,
-                  color: const Color(0xFF52086B),
+                  color: const Color(0xFF6B3FA0),
                 ),
               ),
             ],

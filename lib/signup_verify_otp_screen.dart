@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/api_service.dart';
+import 'core/xema_numeric_keypad.dart';
 import 'profile_screen.dart';
 
 class SignupVerifyOtpScreen extends StatefulWidget {
@@ -30,10 +31,10 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
   Timer? _countdownTimer;
   final FocusNode _keyboardFocusNode = FocusNode();
 
-  final Color textDarkPurple = const Color(0xFF52086B);
-  final Color textDescription = const Color(0xFF570374);
+  final Color textDarkPurple = const Color(0xFF6B3FA0);
+  final Color textDescription = const Color(0xFF6B3FA0);
   final Color boxBorderColor = const Color(0xFFD9D9D9);
-  final Color linkPurple = const Color(0xFF8B29C2);
+  final Color linkPurple = const Color(0xFF9867C5);
   final Color keyBgColor = const Color(0xFFD9D9D9);
   final Color keyTextColor = const Color(0xFF000000);
 
@@ -212,7 +213,6 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
     final bool isExpired = _remainingSeconds <= 0;
 
     return Scaffold(
@@ -224,16 +224,17 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => _keyboardFocusNode.requestFocus(),
-          child: SizedBox(
-            width: size.width,
-            height: size.height,
-            child: FittedBox(
-              fit: BoxFit.fill,
-              alignment: Alignment.center,
-              child: SizedBox(
-                width: 393,
-                height: 852,
-                child: Stack(
+          child: SafeArea(
+            top: false,
+            bottom: true,
+            child: SizedBox.expand(
+              child: FittedBox(
+                fit: BoxFit.fill,
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: 393,
+                  height: 852,
+                  child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     Positioned(
@@ -319,7 +320,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                             decoration: BoxDecoration(
                               color: isExpired
                                   ? const Color(0xFFFFEBEE)
-                                  : const Color(0xFFF3ECF9),
+                                  : const Color(0xFFF7F3FC),
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Text(
@@ -359,7 +360,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: hasChar || isCurrent
-                                      ? const Color(0xFF8B29C2)
+                                      ? const Color(0xFF9867C5)
                                       : boxBorderColor,
                                   width: hasChar || isCurrent ? 1.8 : 1.2,
                                 ),
@@ -419,51 +420,25 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
                       ),
                     ),
                     Positioned(
-                      bottom: 24,
-                      left: 18,
-                      right: 18,
-                      child: Column(
-                        children: [
-                          _buildKeyboardRow([
-                            _KeyData(label: '1', onTap: () => _onKeyPress('1')),
-                            _KeyData(label: '2', onTap: () => _onKeyPress('2')),
-                            _KeyData(label: '3', onTap: () => _onKeyPress('3')),
-                            _KeyData(label: '—', onTap: () {}),
-                          ]),
-                          const SizedBox(height: 12),
-                          _buildKeyboardRow([
-                            _KeyData(label: '4', onTap: () => _onKeyPress('4')),
-                            _KeyData(label: '5', onTap: () => _onKeyPress('5')),
-                            _KeyData(label: '6', onTap: () => _onKeyPress('6')),
-                            _KeyData(
-                                icon: Icons.space_bar_rounded, onTap: () {}),
-                          ]),
-                          const SizedBox(height: 12),
-                          _buildKeyboardRow([
-                            _KeyData(label: '7', onTap: () => _onKeyPress('7')),
-                            _KeyData(label: '8', onTap: () => _onKeyPress('8')),
-                            _KeyData(label: '9', onTap: () => _onKeyPress('9')),
-                            _KeyData(
-                              icon: Icons.backspace_outlined,
-                              onTap: _onDelete,
-                            ),
-                          ]),
-                          const SizedBox(height: 12),
-                          _buildKeyboardRow([
-                            _KeyData(label: ',', onTap: () {}),
-                            _KeyData(label: '0', onTap: () => _onKeyPress('0')),
-                            _KeyData(label: '.', onTap: () {}),
-                            _KeyData(
-                              icon: Icons.check_rounded,
-                              onTap: _onSubmit,
-                              isAction: true,
-                              isHighlighted: _otpCode.length == 6 && !isExpired,
-                            ),
-                          ]),
-                        ],
+                      bottom: 12,
+                      left: 6,
+                      right: 6,
+                      child: XemaNumericKeypad(
+                        backgroundColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        keyHeight: 48,
+                        onDigit: _onKeyPress,
+                        onDelete: _onDelete,
+                        onClearAll: () => setState(() => _otpCode = ''),
+                        onSubmit: _onSubmit,
+                        isSubmitEnabled: _otpCode.length == 6 && !isExpired,
                       ),
                     ),
                   ],
+                  ),
                 ),
               ),
             ),
@@ -472,63 +447,4 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
       ),
     );
   }
-
-  Widget _buildKeyboardRow(List<_KeyData> keys) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: keys.map((k) {
-        return GestureDetector(
-          onTap: k.onTap,
-          child: Container(
-            width: 78,
-            height: 48,
-            decoration: BoxDecoration(
-              color: k.isHighlighted
-                  ? const Color(0xFF8B29C2)
-                  : (k.isAction ? const Color(0xFFD0D0D0) : keyBgColor),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: k.icon != null
-                ? Icon(
-                    k.icon,
-                    size: 22,
-                    color: k.isHighlighted ? Colors.white : keyTextColor,
-                  )
-                : Text(
-                    k.label ?? '',
-                    style: GoogleFonts.poppins(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      color: keyTextColor,
-                    ),
-                  ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _KeyData {
-  final String? label;
-  final IconData? icon;
-  final VoidCallback onTap;
-  final bool isAction;
-  final bool isHighlighted;
-
-  _KeyData({
-    this.label,
-    this.icon,
-    required this.onTap,
-    this.isAction = false,
-    this.isHighlighted = false,
-  });
 }

@@ -79,4 +79,48 @@ class FirebaseMobileAuthTest extends TestCase
             'password' => 'Xema2027',
         ])->assertStatus(422);
     }
+
+    public function test_profile_avatar_and_ktp_persist_across_relogin(): void
+    {
+        config(['services.firebase.auth_api_key' => 'firebase-test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:lookup*' => Http::response([
+                'users' => [['localId' => 'profile-uid-1', 'email' => 'annisa@example.test', 'emailVerified' => true]],
+            ]),
+        ]);
+
+        $login1 = $this->postJson('/api/auth/firebase-sync', [
+            'firebase_id_token' => 'tok-1',
+            'name' => 'Liandess',
+            'pin' => '123456',
+            'auth_provider' => 'email',
+        ])->assertOk();
+
+        $headers1 = ['Authorization' => 'Bearer '.$login1->json('token')];
+        $avatarSample = base64_encode('fake-avatar-bytes');
+        $ktpSample = base64_encode('fake-ktp-bytes');
+
+        $this->postJson('/api/auth/profile', [
+            'ktp_number' => '1117021234560001',
+            'avatar_base64' => $avatarSample,
+            'ktp_photo_base64' => $ktpSample,
+            'ktp_file_name' => 'ktp_annisa.jpg',
+        ], $headers1)
+            ->assertOk()
+            ->assertJsonPath('user.ktp_number', '1117 0212 3456 0001')
+            ->assertJsonPath('user.avatar_base64', $avatarSample)
+            ->assertJsonPath('user.ktp_photo_base64', $ktpSample);
+
+        // Login ulang menerbitkan token baru dan tetap memuat foto profil & data KTP
+        $login2 = $this->postJson('/api/auth/firebase-sync', [
+            'firebase_id_token' => 'tok-2',
+            'auth_provider' => 'email',
+        ])->assertOk();
+
+        $login2->assertJsonPath('user.ktp_number', '1117 0212 3456 0001')
+            ->assertJsonPath('user.avatar_base64', $avatarSample)
+            ->assertJsonPath('user.ktp_photo_base64', $ktpSample)
+            ->assertJsonPath('user.ktp_file_name', 'ktp_annisa.jpg');
+    }
 }

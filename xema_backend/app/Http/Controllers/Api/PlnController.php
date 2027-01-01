@@ -234,7 +234,9 @@ class PlnController extends Controller
             $tipeLayanan === PlnCustomer::SERVICE_PRABAYAR
                 ? "Token Listrik PLN {$customer->idpel}"
                 : "Tagihan Listrik PLN {$customer->idpel}",
-            $channel !== '' ? $channel : null
+            $channel !== '' ? $channel : null,
+            $user?->phone,
+            $user?->name
         );
 
         $plnTransaction = PlnTransaction::create([
@@ -446,6 +448,41 @@ class PlnController extends Controller
             }
         }
 
+        // Fallback untuk child order_id Payment Link dengan format akhiran apa pun (mis. XM-TOPUP-ABC-1a2b)
+        $matchedPln = PlnTransaction::where('status', 'pending')
+            ->where('created_at', '>=', now()->subDays(2))
+            ->latest('id')
+            ->limit(25)
+            ->get()
+            ->first(static fn (PlnTransaction $row) => str_starts_with($orderId, $row->order_id . '-'));
+
+        if ($matchedPln) {
+            $updated = $this->applyMidtransStatus($matchedPln, $transactionStatus, $fcmService);
+            return response()->json([
+                'status' => 'success',
+                'transaction' => $updated,
+            ]);
+        }
+
+        $matchedRegular = Transaction::where('status', 'pending')
+            ->where('created_at', '>=', now()->subDays(2))
+            ->latest('id')
+            ->limit(25)
+            ->get()
+            ->first(static fn (Transaction $row) => str_starts_with($orderId, $row->reference_no . '-'));
+
+        if ($matchedRegular) {
+            if (in_array($transactionStatus, ['settlement', 'capture'], true)) {
+                $matchedRegular = TransactionController::settlePending($matchedRegular, $fcmService);
+            } elseif (in_array($transactionStatus, ['expire', 'cancel', 'deny', 'failure'], true)) {
+                $matchedRegular->update(['status' => 'failed']);
+            }
+            return response()->json([
+                'status' => 'success',
+                'transaction' => $matchedRegular,
+            ]);
+        }
+
         return response()->json([
             'status' => 'error',
             'message' => 'Order ID tidak ditemukan.',
@@ -623,15 +660,19 @@ class PlnController extends Controller
         int $grossAmount,
         string $email,
         string $itemName,
-        ?string $channel = null
+        ?string $channel = null,
+        ?string $phone = null,
+        ?string $customerName = null
     ): array {
         $session = app(MidtransGatewayService::class)->createCheckoutLink(
             $orderId,
             $grossAmount,
             $email,
             $itemName,
+            phone: $phone,
             finishUrl: 'https://xema.local/pln/finish',
-            channel: $channel
+            channel: $channel,
+            customerName: $customerName
         );
 
         return [

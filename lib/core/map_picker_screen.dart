@@ -127,7 +127,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF52086B),
+        backgroundColor: const Color(0xFF6B3FA0),
         foregroundColor: Colors.white,
         title: Text(
           widget.title,
@@ -149,7 +149,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
         children: [
           if (!widget.viewOnly)
             Container(
-              color: const Color(0xFFF3ECF9),
+              color: const Color(0xFFF7F3FC),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: SizedBox(
                 height: 36,
@@ -164,12 +164,12 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                         item['label'] as String,
                         style: GoogleFonts.poppins(
                           fontSize: 12,
-                          color: const Color(0xFF52086B),
+                          color: const Color(0xFF6B3FA0),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       backgroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0xFFA655D9)),
+                      side: const BorderSide(color: Color(0xFFAD84D4)),
                       onPressed: () => _jumpToPreset(item),
                     );
                   },
@@ -191,7 +191,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                 children: [
                   const Icon(
                     Icons.location_on_rounded,
-                    color: Color(0xFF8B29C2),
+                    color: Color(0xFF9867C5),
                     size: 20,
                   ),
                   const SizedBox(width: 6),
@@ -201,7 +201,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF1C0823),
+                        color: const Color(0xFF2C1647),
                       ),
                     ),
                   ),
@@ -221,7 +221,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(

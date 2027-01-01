@@ -205,7 +205,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(Icons.local_shipping_rounded, color: Color(0xFF8B29C2)),
+            const Icon(Icons.local_shipping_rounded, color: Color(0xFF9867C5)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -228,7 +228,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF8B29C2),
+              backgroundColor: const Color(0xFF9867C5),
               foregroundColor: Colors.white,
             ),
             onPressed: () {
@@ -248,7 +248,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
       SnackBar(
         content: Text(message, style: GoogleFonts.poppins(fontSize: 13)),
         backgroundColor:
-            isError ? const Color(0xFFC62828) : const Color(0xFF52086B),
+            isError ? const Color(0xFFC62828) : const Color(0xFF6B3FA0),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -257,10 +257,10 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3ECF9),
+      backgroundColor: const Color(0xFFF7F3FC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFA655D9),
-        foregroundColor: const Color(0xFF52086B),
+        backgroundColor: const Color(0xFFAD84D4),
+        foregroundColor: const Color(0xFF6B3FA0),
         elevation: 0,
         title: Text(
           'Ekspedisi & Peta Lokasi',
@@ -271,9 +271,9 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
         ),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: const Color(0xFF52086B),
-          unselectedLabelColor: const Color(0xFF52086B).withValues(alpha: 0.65),
-          indicatorColor: const Color(0xFF52086B),
+          labelColor: const Color(0xFF6B3FA0),
+          unselectedLabelColor: const Color(0xFF6B3FA0).withValues(alpha: 0.65),
+          indicatorColor: const Color(0xFF6B3FA0),
           tabs: const [
             Tab(icon: Icon(Icons.local_shipping_outlined), text: 'Kirim & Ongkir'),
             Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Daftar Resi'),
@@ -317,7 +317,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                   style: GoogleFonts.robotoSlab(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF1C0823),
+                    color: const Color(0xFF2C1647),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -385,7 +385,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                       icon: const Icon(Icons.search_rounded, size: 18),
                       label: const Text('Cek Ongkir'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF52086B),
+                        backgroundColor: const Color(0xFF6B3FA0),
                         foregroundColor: Colors.white,
                         minimumSize: const Size(125, 44),
                       ),
@@ -396,13 +396,13 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF3ECF9),
+                    color: const Color(0xFFF7F3FC),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFA655D9)),
+                    border: Border.all(color: const Color(0xFFAD84D4)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.location_on, color: Color(0xFF8B29C2)),
+                      const Icon(Icons.location_on, color: Color(0xFF9867C5)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -410,7 +410,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                           style: GoogleFonts.poppins(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF1C0823),
+                            color: const Color(0xFF2C1647),
                           ),
                         ),
                       ),
@@ -421,7 +421,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                           style: GoogleFonts.poppins(
                             fontSize: 12.5,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF772096),
+                            color: const Color(0xFF7E51B3),
                           ),
                         ),
                       ),
@@ -437,7 +437,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
             style: GoogleFonts.robotoSlab(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF1C0823),
+              color: const Color(0xFF2C1647),
             ),
           ),
           const SizedBox(height: 8),
@@ -445,7 +445,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
             const Center(
               child: Padding(
                 padding: EdgeInsets.all(20),
-                child: CircularProgressIndicator(color: Color(0xFF8B29C2)),
+                child: CircularProgressIndicator(color: Color(0xFF9867C5)),
               ),
             )
           else
@@ -459,11 +459,11 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFF3ECF9) : Colors.white,
+                    color: isSelected ? const Color(0xFFF7F3FC) : Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: isSelected
-                          ? const Color(0xFF8B29C2)
+                          ? const Color(0xFF9867C5)
                           : const Color(0xFFE0E0E0),
                       width: isSelected ? 1.8 : 1.0,
                     ),
@@ -471,7 +471,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                   child: Row(
                     children: [
                       CircleAvatar(
-                        backgroundColor: const Color(0xFF52086B),
+                        backgroundColor: const Color(0xFF6B3FA0),
                         radius: 20,
                         child: Text(
                           (rate['courier'] ?? 'EXP').toString().toUpperCase(),
@@ -509,7 +509,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                         style: GoogleFonts.robotoSlab(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF772096),
+                          color: const Color(0xFF7E51B3),
                         ),
                       ),
                     ],
@@ -523,7 +523,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
             child: ElevatedButton(
               onPressed: _isSubmittingShipment ? null : _submitShipment,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF8B29C2),
+                backgroundColor: const Color(0xFF9867C5),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(26),
@@ -548,7 +548,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
   Widget _buildShipmentsListTab() {
     if (_isLoadingShipments) {
       return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF8B29C2)),
+        child: CircularProgressIndicator(color: Color(0xFF9867C5)),
       );
     }
     if (_myShipments.isEmpty) {
@@ -609,7 +609,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                       style: GoogleFonts.robotoSlab(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF52086B),
+                        color: const Color(0xFF6B3FA0),
                       ),
                     ),
                     Container(
@@ -618,7 +618,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3ECF9),
+                        color: const Color(0xFFF7F3FC),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -626,7 +626,7 @@ class _EkspedisiScreenState extends State<EkspedisiScreen>
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF772096),
+                          color: const Color(0xFF7E51B3),
                         ),
                       ),
                     ),

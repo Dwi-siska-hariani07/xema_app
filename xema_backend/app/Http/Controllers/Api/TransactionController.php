@@ -22,13 +22,24 @@ class TransactionController extends Controller
 {
     public function index(Request $request, FcmService $fcmService): JsonResponse
     {
+        $syncedGatewayCount = 0;
         $transactions = Transaction::where('user_id', $request->user()->id)
             ->latest()
             ->limit(50)
             ->get()
-            ->map(function (Transaction $tx) use ($fcmService) {
+            ->map(function (Transaction $tx) use ($fcmService, &$syncedGatewayCount) {
                 if ($tx->status === 'pending' && $tx->type === 'tarik_tunai') {
                     return self::expireCashWithdrawalIfNeeded($tx, $fcmService);
+                }
+
+                if ($tx->status === 'pending'
+                    && ! empty($tx->payment_gateway_url)
+                    && $syncedGatewayCount < 3
+                    && ($tx->created_at === null || $tx->created_at->gt(now()->subDay()))) {
+                    $syncedGatewayCount++;
+                    self::syncPendingFromMidtrans($tx, $fcmService);
+
+                    return $tx->fresh() ?? $tx;
                 }
 
                 return $tx;
@@ -126,7 +137,8 @@ class TransactionController extends Controller
                 $validated['title'],
                 phone: $user->phone,
                 strict: $useSnapOnly,
-                channel: $channel !== '' ? $channel : null
+                channel: $channel !== '' ? $channel : null,
+                customerName: $user->name
             );
             $gatewayUrl = $gatewaySession['url'];
             if ($useSnapOnly || $gatewaySession['mode'] === 'midtrans_payment_link') {
@@ -656,7 +668,8 @@ class TransactionController extends Controller
             $linkTitle,
             phone: $user->phone,
             strict: true,
-            channel: $channel
+            channel: $channel,
+            customerName: $user->name
         );
         $transaction = Transaction::create([
             'user_id' => $user->id,
@@ -731,7 +744,10 @@ class TransactionController extends Controller
                     $paid = in_array($status, ['settlement', 'capture'], true)
                         && (string) ($remote['status_code'] ?? '') === '200' && $fraud === 'accept';
                     $failed = in_array($status, ['expire', 'cancel', 'deny', 'failure'], true);
-                } elseif ($notStarted && is_string($transaction->payment_gateway_url) && str_contains($transaction->payment_gateway_url, 'payment-links')) {
+                }
+
+                // Fallback wajib untuk Payment Link / Snap jika parent order /v2 masih 404 atau masih pending
+                if (! $paid && ! $failed && ! empty($transaction->payment_gateway_url)) {
                     $plStatus = app(MidtransGatewayService::class)->checkOrderStatus(
                         $transaction->reference_no,
                         $transaction->payment_gateway_url

@@ -8,6 +8,7 @@ import 'core/api_service.dart';
 import 'core/bank_payment_screen.dart';
 import 'core/pln_midtrans_screen.dart';
 import 'core/wallet_service.dart';
+import 'core/xema_numeric_keypad.dart';
 import 'core/xema_pin_view.dart';
 
 // ==========================================
@@ -605,7 +606,7 @@ class _PaperPlanePainter extends CustomPainter {
     canvas.drawPath(path, paint);
 
     final foldPaint = Paint()
-      ..color = const Color(0xFF8B29C2)
+      ..color = const Color(0xFF9867C5)
       ..strokeWidth = 1.3
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
@@ -627,7 +628,7 @@ class _XemaWalletExactPainter extends CustomPainter {
   final Color fillColor;
 
   const _XemaWalletExactPainter({
-    this.strokeColor = const Color(0xFF1C0823),
+    this.strokeColor = const Color(0xFF2C1647),
     this.fillColor = Colors.white,
   });
 
@@ -749,7 +750,7 @@ class _EWalletFigmaPainter extends CustomPainter {
 
     // Garis lipatan / celah flap dompet di bagian atas
     final slitPaint = Paint()
-      ..color = const Color(0xFFF3ECF9)
+      ..color = const Color(0xFFF7F3FC)
       ..style = PaintingStyle.fill;
     final slitRRect = RRect.fromRectAndRadius(
       const Rect.fromLTWH(2.5, 3.2, 16.0, 1.8),
@@ -783,7 +784,7 @@ class _CopyTokenButton extends StatefulWidget {
 }
 
 class _CopyTokenButtonState extends State<_CopyTokenButton> {
-  static const Color _iconColor = Color(0xFF570374);
+  static const Color _iconColor = Color(0xFF6B3FA0);
   static const double _iconSize = 22;
 
   bool _isCopied = false;
@@ -856,8 +857,8 @@ class _CopyTokenButtonState extends State<_CopyTokenButton> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: _isCopied
-                  ? const Color(0x26570374)
-                  : (_isHovered ? const Color(0x1F570374) : Colors.transparent),
+                  ? const Color(0x266B3FA0)
+                  : (_isHovered ? const Color(0x1F6B3FA0) : Colors.transparent),
             ),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
@@ -927,13 +928,13 @@ class _AnimatedOkButtonState extends State<_AnimatedOkButton> {
           height: widget.height,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.borderRadius),
-            color: const Color(0xFF8B29C2),
+            color: const Color(0xFF9867C5),
             boxShadow: [
               BoxShadow(
                 color: _isHovered
                     ? const Color(
-                        0x808B29C2) // Glow lebih terang saat disentuh kursor
-                    : const Color(0x4D8B29C2),
+                        0x809867C5) // Glow lebih terang saat disentuh kursor
+                    : const Color(0x4D9867C5),
                 blurRadius: _isHovered ? 20 : 14,
                 offset: _isHovered ? const Offset(0, 6) : const Offset(0, 5),
                 spreadRadius: _isHovered ? 2 : 0,
@@ -985,7 +986,7 @@ class _PhoneWifiIconPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width / 43.0;
     final fillPaint = Paint()
-      ..color = const Color(0xFF52086B)
+      ..color = const Color(0xFF6B3FA0)
       ..style = PaintingStyle.fill;
 
     final path = Path()..fillType = PathFillType.nonZero;
@@ -1232,7 +1233,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
             ),
             backgroundColor: phoneError == 'Nomor tidak valid'
                 ? const Color(0xFFC62828)
-                : const Color(0xFF52086B),
+                : const Color(0xFF6B3FA0),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape:
@@ -1253,44 +1254,6 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
     );
   }
 
-  Widget _buildKeypadButton(String label,
-      {VoidCallback? onTap, Widget? customChild}) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: InkWell(
-          onTap: onTap ?? () => _onKeyPress(label),
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x18000000),
-                  blurRadius: 3,
-                  offset: Offset(0, 1.5),
-                ),
-              ],
-            ),
-            child: Center(
-              child: customChild ??
-                  Text(
-                    label,
-                    style: GoogleFonts.poppins(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1C0823),
-                    ),
-                  ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -1305,11 +1268,11 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFA655D9),
+          backgroundColor: const Color(0xFFAD84D4),
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back,
-                color: Color(0xFF52086B), size: 28),
+                color: Color(0xFF6B3FA0), size: 28),
             onPressed: () {
               if (_isKeypadOpen) {
                 setState(() => _isKeypadOpen = false);
@@ -1324,7 +1287,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
             style: GoogleFonts.robotoSlab(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF52086B),
+              color: const Color(0xFF6B3FA0),
             ),
           ),
           centerTitle: false,
@@ -1360,7 +1323,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                       style: GoogleFonts.robotoSlab(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823),
+                        color: const Color(0xFF2C1647),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1380,7 +1343,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: _isKeypadOpen
-                                ? const Color(0xFF52086B)
+                                ? const Color(0xFF6B3FA0)
                                 : const Color(0xFFD0D0D0),
                             width: _isKeypadOpen ? 1.8 : 1.0,
                           ),
@@ -1397,7 +1360,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                             _phone.isEmpty
                                 ? const Icon(
                                     Icons.phone_android_rounded,
-                                    color: Color(0xFF1C0823),
+                                    color: Color(0xFF2C1647),
                                     size: 22,
                                   )
                                 : _buildOperatorLogo(_phone, size: 28),
@@ -1408,7 +1371,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                               Container(
                                 width: 1.5,
                                 height: 22,
-                                color: const Color(0xFF52086B),
+                                color: const Color(0xFF6B3FA0),
                               ),
                               const SizedBox(width: 8),
                             ],
@@ -1427,7 +1390,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                                         fontWeight: FontWeight.w600,
                                         color: _phone.isEmpty
                                             ? const Color(0xFF757575)
-                                            : const Color(0xFF1C0823),
+                                            : const Color(0xFF2C1647),
                                         letterSpacing: 0.5,
                                       ),
                                       overflow: TextOverflow.ellipsis,
@@ -1439,7 +1402,7 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                                       width: 2,
                                       height: 20,
                                       margin: const EdgeInsets.only(left: 3),
-                                      color: const Color(0xFF52086B),
+                                      color: const Color(0xFF6B3FA0),
                                     ),
                                 ],
                               ),
@@ -1495,11 +1458,11 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                       width: 52,
                       height: 52,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF8B29C2),
+                        color: Color(0xFF9867C5),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Color(0x608B29C2),
+                            color: Color(0x609867C5),
                             blurRadius: 10,
                             offset: Offset(0, 4),
                           ),
@@ -1513,71 +1476,12 @@ class _PulsaInputScreenState extends State<PulsaInputScreen> {
                 ),
               ),
 
-              // Custom Numeric Keypad 4x4 (Muncul saat kotak abu-abu diklik)
+              // Keypad numerik standar (muncul saat kotak nomor diklik)
               if (_isKeypadOpen)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFD9D9D9),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            _buildKeypadButton('1'),
-                            _buildKeypadButton('2'),
-                            _buildKeypadButton('3'),
-                            _buildKeypadButton('-',
-                                onTap: () => _onKeyPress('-')),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            _buildKeypadButton('4'),
-                            _buildKeypadButton('5'),
-                            _buildKeypadButton('6'),
-                            _buildKeypadButton(
-                              '_',
-                              onTap: _onBackspace,
-                              customChild: const Icon(Icons.remove,
-                                  color: Color(0xFF1C0823), size: 22),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            _buildKeypadButton('7'),
-                            _buildKeypadButton('8'),
-                            _buildKeypadButton('9'),
-                            _buildKeypadButton(
-                              '⌫',
-                              onTap: _onBackspace,
-                              customChild: const Icon(Icons.backspace_outlined,
-                                  color: Color(0xFF1C0823), size: 20),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            _buildKeypadButton(',',
-                                onTap: () => _onKeyPress(',')),
-                            _buildKeypadButton('0'),
-                            _buildKeypadButton('.',
-                                onTap: () => _onKeyPress('.')),
-                            _buildKeypadButton(
-                              '✓',
-                              onTap: _goToCatalog,
-                              customChild: const Icon(Icons.check,
-                                  color: Color(0xFF1C0823), size: 24),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                XemaNumericKeypad(
+                  onDigit: _onKeyPress,
+                  onDelete: _onBackspace,
+                  onClearAll: () => setState(() => _phone = ''),
                 ),
               if (!_isKeypadOpen)
                 const SafeArea(
@@ -1802,44 +1706,6 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
     }
   }
 
-  Widget _buildKeypadButton(String label,
-      {VoidCallback? onTap, Widget? customChild}) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: InkWell(
-          onTap: onTap ?? () => _onKeypadDigit(label),
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x18000000),
-                  blurRadius: 3,
-                  offset: Offset(0, 1.5),
-                ),
-              ],
-            ),
-            child: Center(
-              child: customChild ??
-                  Text(
-                    label,
-                    style: GoogleFonts.poppins(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1C0823),
-                    ),
-                  ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _onSelectItem(Map<String, dynamic> item) {
     final phoneError = WalletService.validateProviderPhone(_currentPhone);
     if (phoneError != null) {
@@ -1853,7 +1719,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
             ),
             backgroundColor: phoneError == 'Nomor tidak valid'
                 ? const Color(0xFFC62828)
-                : const Color(0xFF52086B),
+                : const Color(0xFF6B3FA0),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape:
@@ -1897,11 +1763,11 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFA655D9),
+          backgroundColor: const Color(0xFFAD84D4),
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back,
-                color: Color(0xFF52086B), size: 28),
+                color: Color(0xFF6B3FA0), size: 28),
             onPressed: () {
               if (_isKeypadOpen) {
                 setState(() => _isKeypadOpen = false);
@@ -1916,7 +1782,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
             style: GoogleFonts.robotoSlab(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF52086B),
+              color: const Color(0xFF6B3FA0),
             ),
           ),
           centerTitle: false,
@@ -1933,76 +1799,11 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
           ],
         ),
         bottomNavigationBar: _isKeypadOpen
-            ? Container(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFD9D9D9),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x18000000),
-                      blurRadius: 6,
-                      offset: Offset(0, -2),
-                    ),
-                  ],
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          _buildKeypadButton('1'),
-                          _buildKeypadButton('2'),
-                          _buildKeypadButton('3'),
-                          _buildKeypadButton('-',
-                              onTap: () => _onKeypadDigit('-')),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          _buildKeypadButton('4'),
-                          _buildKeypadButton('5'),
-                          _buildKeypadButton('6'),
-                          _buildKeypadButton(
-                            '_',
-                            onTap: _onKeypadDelete,
-                            customChild: const Icon(Icons.remove,
-                                color: Color(0xFF1C0823), size: 22),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          _buildKeypadButton('7'),
-                          _buildKeypadButton('8'),
-                          _buildKeypadButton('9'),
-                          _buildKeypadButton(
-                            '⌫',
-                            onTap: _onKeypadDelete,
-                            customChild: const Icon(Icons.backspace_outlined,
-                                color: Color(0xFF1C0823), size: 20),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          _buildKeypadButton(',',
-                              onTap: () => _onKeypadDigit(',')),
-                          _buildKeypadButton('0'),
-                          _buildKeypadButton('.',
-                              onTap: () => _onKeypadDigit('.')),
-                          _buildKeypadButton(
-                            '✓',
-                            onTap: () => setState(() => _isKeypadOpen = false),
-                            customChild: const Icon(Icons.check,
-                                color: Color(0xFF1C0823), size: 24),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+            ? XemaNumericKeypad(
+                onDigit: _onKeypadDigit,
+                onDelete: _onKeypadDelete,
+                onClearAll: () => setState(() => _currentPhone = ''),
+                onSubmit: () => setState(() => _isKeypadOpen = false),
               )
             : null,
         body: GestureDetector(
@@ -2023,7 +1824,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                   style: GoogleFonts.robotoSlab(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF1C0823),
+                    color: const Color(0xFF2C1647),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -2044,7 +1845,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: _isKeypadOpen
-                            ? const Color(0xFF52086B)
+                            ? const Color(0xFF6B3FA0)
                             : const Color(0xFFD0D0D0),
                         width: _isKeypadOpen ? 1.8 : 1.0,
                       ),
@@ -2065,7 +1866,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                           Container(
                             width: 1.5,
                             height: 22,
-                            color: const Color(0xFF52086B),
+                            color: const Color(0xFF6B3FA0),
                           ),
                           const SizedBox(width: 8),
                         ],
@@ -2096,7 +1897,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                                   width: 2,
                                   height: 20,
                                   margin: const EdgeInsets.only(left: 3),
-                                  color: const Color(0xFF52086B),
+                                  color: const Color(0xFF6B3FA0),
                                 ),
                             ],
                           ),
@@ -2176,7 +1977,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                                   height: 3,
                                   decoration: BoxDecoration(
                                     color: _selectedTab == 0
-                                        ? const Color(0xFF8B29C2)
+                                        ? const Color(0xFF9867C5)
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
@@ -2208,7 +2009,7 @@ class _PulsaCatalogScreenState extends State<PulsaCatalogScreen> {
                                   height: 3,
                                   decoration: BoxDecoration(
                                     color: _selectedTab == 1
-                                        ? const Color(0xFF8B29C2)
+                                        ? const Color(0xFF9867C5)
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
@@ -2317,18 +2118,18 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
             decoration: BoxDecoration(
               color:
-                  const Color(0xFFF3ECF9), // Warna card persis Figma (#FBF2FF)
+                  const Color(0xFFF7F3FC), // Warna card persis Figma (#FBF2FF)
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: (_isPressed || _isHovered)
-                    ? const Color(0xFF8B29C2)
+                    ? const Color(0xFF9867C5)
                     : const Color(0xFFC5C3C8),
                 width: (_isPressed || _isHovered) ? 1.8 : 1.0,
               ),
               boxShadow: [
                 BoxShadow(
                   color: (_isPressed || _isHovered)
-                      ? const Color(0x288B29C2)
+                      ? const Color(0x289867C5)
                       : const Color(0x06000000),
                   blurRadius: (_isPressed || _isHovered) ? 8 : 3,
                   offset: const Offset(0, 2),
@@ -2394,7 +2195,7 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
                     style: GoogleFonts.robotoSlab(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF52086B),
+                      color: const Color(0xFF6B3FA0),
                       height: 1.1,
                     ),
                   ),
@@ -2416,7 +2217,7 @@ class _PulsaInteractiveCardState extends State<_PulsaInteractiveCard> {
                   style: GoogleFonts.robotoSlab(
                     fontSize: 15, // Ukuran font label harga
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF1C0823),
+                    color: const Color(0xFF2C1647),
                   ),
                 ),
               ],
@@ -2602,11 +2403,11 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0x80E8D9F6) : const Color(0xFFFAFAFA),
+          color: isSelected ? const Color(0x80EFE8F8) : const Color(0xFFFAFAFA),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color:
-                isSelected ? const Color(0xFF8B29C2) : const Color(0xFFE6E6E6),
+                isSelected ? const Color(0xFF9867C5) : const Color(0xFFE6E6E6),
             width: 1.2,
           ),
         ),
@@ -2620,14 +2421,14 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                 style: GoogleFonts.robotoSlab(
                   fontSize: 14.5,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                  color: const Color(0xFF1C0823),
+                  color: const Color(0xFF2C1647),
                 ),
               ),
             ),
             if (isSelected)
               const Icon(
                 Icons.check_circle_rounded,
-                color: Color(0xFF8B29C2),
+                color: Color(0xFF9867C5),
                 size: 20,
               ),
           ],
@@ -2664,7 +2465,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 9,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF52086B),
+                color: Color(0xFF6B3FA0),
               ),
             ),
           ),
@@ -2727,7 +2528,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: active ? const Color(0xFF8B29C2) : const Color(0xFFBDBDBD),
+          color: active ? const Color(0xFF9867C5) : const Color(0xFFBDBDBD),
           width: 2.0,
         ),
       ),
@@ -2737,7 +2538,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                 width: 12,
                 height: 12,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF8B29C2),
+                  color: Color(0xFF9867C5),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -2771,12 +2572,12 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: selectedPaymentMethod == 'wallet'
-                  ? const Color(0xFFF3ECF9)
+                  ? const Color(0xFFF7F3FC)
                   : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selectedPaymentMethod == 'wallet'
-                    ? const Color(0xFF8B29C2)
+                    ? const Color(0xFF9867C5)
                     : const Color(0xFFE0E0E0),
                 width: selectedPaymentMethod == 'wallet' ? 1.6 : 1.0,
               ),
@@ -2795,14 +2596,14 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                   height: 40,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF8B29C2), Color(0xFF6E0ECC)],
+                      colors: [Color(0xFF9867C5), Color(0xFF6E0ECC)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x338B29C2),
+                        color: Color(0x339867C5),
                         blurRadius: 4,
                         offset: Offset(0, 2),
                       ),
@@ -2827,7 +2628,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                         style: GoogleFonts.robotoSlab(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1C0823),
+                          color: const Color(0xFF2C1647),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -2862,12 +2663,12 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: selectedPaymentMethod == 'bank'
-                  ? const Color(0xFFF3ECF9)
+                  ? const Color(0xFFF7F3FC)
                   : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selectedPaymentMethod == 'bank'
-                    ? const Color(0xFF8B29C2)
+                    ? const Color(0xFF9867C5)
                     : const Color(0xFFE0E0E0),
                 width: selectedPaymentMethod == 'bank' ? 1.6 : 1.0,
               ),
@@ -2887,7 +2688,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0x148B29C2),
+                        color: const Color(0x149867C5),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -2907,7 +2708,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                             style: GoogleFonts.robotoSlab(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1C0823),
+                              color: const Color(0xFF2C1647),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -2927,7 +2728,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                 ),
                 if (selectedPaymentMethod == 'bank') ...[
                   const SizedBox(height: 14),
-                  const Divider(height: 1, color: Color(0xFFE8D9F6)),
+                  const Divider(height: 1, color: Color(0xFFEFE8F8)),
                   const SizedBox(height: 12),
                   _buildBankOption(
                       'bca', 'Bank BCA', 'assets/icons/btn_grid_bca.png'),
@@ -2969,12 +2770,12 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: selectedPaymentMethod == 'ewallet'
-                  ? const Color(0xFFF3ECF9)
+                  ? const Color(0xFFF7F3FC)
                   : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selectedPaymentMethod == 'ewallet'
-                    ? const Color(0xFF8B29C2)
+                    ? const Color(0xFF9867C5)
                     : const Color(0xFFE0E0E0),
                 width: selectedPaymentMethod == 'ewallet' ? 1.6 : 1.0,
               ),
@@ -2994,7 +2795,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0x148B29C2),
+                        color: const Color(0x149867C5),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -3013,7 +2814,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                             style: GoogleFonts.robotoSlab(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1C0823),
+                              color: const Color(0xFF2C1647),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -3033,7 +2834,7 @@ class _XemaPaymentMethodSelector extends StatelessWidget {
                 ),
                 if (selectedPaymentMethod == 'ewallet') ...[
                   const SizedBox(height: 14),
-                  const Divider(height: 1, color: Color(0xFFE8D9F6)),
+                  const Divider(height: 1, color: Color(0xFFEFE8F8)),
                   const SizedBox(height: 12),
                   _buildEwalletOption('gopay', 'GoPay',
                       'assets/images/ewallet_gopay_icon.png',
@@ -3189,11 +2990,11 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFA655D9),
+        backgroundColor: const Color(0xFFAD84D4),
         elevation: 0,
         leading: IconButton(
           icon:
-              const Icon(Icons.arrow_back, color: Color(0xFF52086B), size: 28),
+              const Icon(Icons.arrow_back, color: Color(0xFF6B3FA0), size: 28),
           onPressed: () => Navigator.pop(context),
         ),
         titleSpacing: 0,
@@ -3202,7 +3003,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
           style: GoogleFonts.robotoSlab(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF52086B),
+            color: const Color(0xFF6B3FA0),
           ),
         ),
         centerTitle: false,
@@ -3319,7 +3120,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                         height: 3,
                                         decoration: BoxDecoration(
                                           color: !isKuota
-                                              ? const Color(0xFF8B29C2)
+                                              ? const Color(0xFF9867C5)
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(2),
@@ -3349,7 +3150,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                         height: 3,
                                         decoration: BoxDecoration(
                                           color: isKuota
-                                              ? const Color(0xFF8B29C2)
+                                              ? const Color(0xFF9867C5)
                                               : Colors.transparent,
                                           borderRadius:
                                               BorderRadius.circular(2),
@@ -3490,11 +3291,11 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFF3ECF9),
+                                          color: const Color(0xFFF7F3FC),
                                           borderRadius:
                                               BorderRadius.circular(12),
                                           border: Border.all(
-                                            color: const Color(0xFFD5B3EE),
+                                            color: const Color(0xFFD8C7EB),
                                           ),
                                         ),
                                         child: Row(
@@ -3503,7 +3304,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                             const Icon(
                                               Icons.stars_rounded,
                                               size: 15,
-                                              color: Color(0xFF68179A),
+                                              color: Color(0xFF7E51B3),
                                             ),
                                             const SizedBox(width: 5),
                                             Text(
@@ -3511,7 +3312,7 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                               style: GoogleFonts.robotoSlab(
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.bold,
-                                                color: const Color(0xFF772096),
+                                                color: const Color(0xFF7E51B3),
                                               ),
                                             ),
                                           ],
@@ -3650,11 +3451,11 @@ class _PulsaKonfirmasiScreenState extends State<PulsaKonfirmasiScreen> {
                                       width: 188,
                                       height: 46,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF8B29C2),
+                                        color: const Color(0xFF9867C5),
                                         borderRadius: BorderRadius.circular(23),
                                         boxShadow: const [
                                           BoxShadow(
-                                            color: Color(0x508B29C2),
+                                            color: Color(0x509867C5),
                                             blurRadius: 8,
                                             offset: Offset(0, 3),
                                           ),
@@ -3850,7 +3651,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
           Container(
             height: 220,
             width: double.infinity,
-            color: const Color(0xFFA655D9),
+            color: const Color(0xFFAD84D4),
           ),
 
           SafeArea(
@@ -3901,13 +3702,13 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3ECF9),
+                      color: const Color(0xFFF7F3FC),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                          color: const Color(0xFFD5B3EE), width: 1.0),
+                          color: const Color(0xFFD8C7EB), width: 1.0),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x4D8B29C2),
+                          color: Color(0x4D9867C5),
                           blurRadius: 20,
                           spreadRadius: 2,
                           offset: Offset(0, 8),
@@ -3932,7 +3733,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
                                 width: 67,
                                 height: 67,
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFF8B29C2),
+                                  color: Color(0xFF9867C5),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Center(
@@ -3970,7 +3771,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
 
                         // GARIS PEMISAH FULL-WIDTH EDGE TO EDGE (Stroke persis Figma)
                         const Divider(
-                            color: Color(0xFFE8D9F6),
+                            color: Color(0xFFEFE8F8),
                             thickness: 1.2,
                             height: 1.2),
 
@@ -3985,11 +3786,11 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 26,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF8B29C2),
+                                    color: const Color(0xFF9867C5),
                                     letterSpacing: 0.8,
                                     shadows: const [
                                       Shadow(
-                                        color: Color(0x608B29C2),
+                                        color: Color(0x609867C5),
                                         blurRadius: 10,
                                         offset: Offset(0, 3),
                                       ),
@@ -4018,7 +3819,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
 
                         // GARIS PEMISAH FULL-WIDTH EDGE TO EDGE
                         const Divider(
-                            color: Color(0xFFE8D9F6),
+                            color: Color(0xFFEFE8F8),
                             thickness: 1.2,
                             height: 1.2),
 
@@ -4039,7 +3840,7 @@ class BuktiTransaksiPulsaScreen extends StatelessWidget {
 
                         // GARIS PEMISAH FULL-WIDTH EDGE TO EDGE
                         const Divider(
-                            color: Color(0xFFE8D9F6),
+                            color: Color(0xFFEFE8F8),
                             thickness: 1.2,
                             height: 1.2),
 
@@ -4179,18 +3980,18 @@ class _AnimatedNominalCardState extends State<_AnimatedNominalCard> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: isActive
-                    ? const Color(0xFFD5B3EE)
-                    : const Color(0xFFE8D9F6),
+                    ? const Color(0xFFD8C7EB)
+                    : const Color(0xFFEFE8F8),
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
-                  color: const Color(0xFF8B29C2),
+                  color: const Color(0xFF9867C5),
                   width: isActive ? 2.5 : 1.0,
                 ),
                 boxShadow: isActive
                     ? const [
                         BoxShadow(
                           color: Color(
-                              0x668B29C2), // Glowing vibrant purple shadow
+                              0x669867C5), // Glowing vibrant purple shadow
                           blurRadius: 12,
                           spreadRadius: 1,
                           offset: Offset(0, 4),
@@ -4408,7 +4209,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF52086B),
+        backgroundColor: const Color(0xFF6B3FA0),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -4463,7 +4264,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE8D9F6)),
+              border: Border.all(color: const Color(0xFFEFE8F8)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -4473,7 +4274,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                   height: 30,
                   child: CircularProgressIndicator(
                     strokeWidth: 3,
-                    color: Color(0xFF8B29C2),
+                    color: Color(0xFF9867C5),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -4575,7 +4376,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8D9F6),
+                    color: const Color(0xFFEFE8F8),
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: const [
                       BoxShadow(
@@ -4626,187 +4427,15 @@ class _ListrikScreenState extends State<ListrikScreen> {
     );
   }
 
-  Widget _buildKeypadButton({
-    required Widget child,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: Container(
-        height: 46,
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x15000000),
-              blurRadius: 2,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: onTap,
-            child: Center(child: child),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildCustomKeypad() {
-    return Container(
-      color: const Color(0xFFD9D9D9),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              _buildKeypadButton(
-                child: Text('1',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('1'),
-              ),
-              _buildKeypadButton(
-                child: Text('2',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('2'),
-              ),
-              _buildKeypadButton(
-                child: Text('3',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('3'),
-              ),
-              _buildKeypadButton(
-                child: Text('-',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('-'),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              _buildKeypadButton(
-                child: Text('4',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('4'),
-              ),
-              _buildKeypadButton(
-                child: Text('5',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('5'),
-              ),
-              _buildKeypadButton(
-                child: Text('6',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('6'),
-              ),
-              _buildKeypadButton(
-                child: Container(
-                  width: 14,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1C0823),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                onTap: () => _onKeypadTap('—'),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              _buildKeypadButton(
-                child: Text('7',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('7'),
-              ),
-              _buildKeypadButton(
-                child: Text('8',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('8'),
-              ),
-              _buildKeypadButton(
-                child: Text('9',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('9'),
-              ),
-              _buildKeypadButton(
-                child: const Icon(Icons.backspace_outlined,
-                    size: 20, color: Color(0xFF1C0823)),
-                onTap: _onKeypadBackspace,
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              _buildKeypadButton(
-                child: Text(',',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap(','),
-              ),
-              _buildKeypadButton(
-                child: Text('0',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('0'),
-              ),
-              _buildKeypadButton(
-                child: Text('.',
-                    style: GoogleFonts.robotoSlab(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1C0823))),
-                onTap: () => _onKeypadTap('.'),
-              ),
-              _buildKeypadButton(
-                child:
-                    const Icon(Icons.check, size: 22, color: Color(0xFF1C0823)),
-                onTap: _proceedToTagihanConfirmation,
-              ),
-            ],
-          ),
-        ],
-      ),
+    return XemaNumericKeypad(
+      onDigit: _onKeypadTap,
+      onDelete: _onKeypadBackspace,
+      onClearAll: () {
+        _meterController.clear();
+        setState(() {});
+      },
+      onSubmit: _proceedToTagihanConfirmation,
     );
   }
 
@@ -4815,11 +4444,11 @@ class _ListrikScreenState extends State<ListrikScreen> {
       width: double.infinity,
       height: 50,
       decoration: BoxDecoration(
-        color: const Color(0xFF8B29C2),
+        color: const Color(0xFF9867C5),
         borderRadius: BorderRadius.circular(26),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x608B29C2),
+            color: Color(0x609867C5),
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -4852,7 +4481,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
       appBar: widget.isEmbedded
           ? null
           : AppBar(
-              backgroundColor: const Color(0xFFA655D9),
+              backgroundColor: const Color(0xFFAD84D4),
               elevation: 0,
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back,
@@ -4893,11 +4522,11 @@ class _ListrikScreenState extends State<ListrikScreen> {
                       child: Container(
                         decoration: BoxDecoration(
                           color: _selectedType == 1
-                              ? const Color(0xFFE8D9F6)
-                              : const Color(0xFFE8D9F6),
+                              ? const Color(0xFFEFE8F8)
+                              : const Color(0xFFEFE8F8),
                           borderRadius: BorderRadius.circular(15),
                           border: Border.all(
-                              color: const Color(0xFF8B29C2), width: 1.0),
+                              color: const Color(0xFF9867C5), width: 1.0),
                           boxShadow: const [
                             BoxShadow(
                               color: Color(0x26000000),
@@ -4935,7 +4564,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                       style: GoogleFonts.robotoSlab(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF1C0823),
+                                        color: const Color(0xFF2C1647),
                                       ),
                                     ),
                                     TextField(
@@ -4946,6 +4575,8 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                           : true,
                                       readOnly: _selectedType == 1,
                                       onTap: () {
+                                        ScaffoldMessenger.of(context)
+                                            .hideCurrentSnackBar();
                                         if (_selectedType == 1) {
                                           setState(() {
                                             _showCustomKeypad = true;
@@ -4960,7 +4591,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                       style: GoogleFonts.robotoSlab(
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF1C0823),
+                                        color: const Color(0xFF2C1647),
                                       ),
                                       decoration: InputDecoration(
                                         hintText: _selectedType == 0
@@ -4997,10 +4628,14 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                 children: [
                                   // Token Option
                                   InkWell(
-                                    onTap: () => setState(() {
-                                      _selectedType = 0;
-                                      _showCustomKeypad = false;
-                                    }),
+                                    onTap: () {
+                                      ScaffoldMessenger.of(context)
+                                          .hideCurrentSnackBar();
+                                      setState(() {
+                                        _selectedType = 0;
+                                        _showCustomKeypad = false;
+                                      });
+                                    },
                                     child: Row(
                                       children: [
                                         Container(
@@ -5011,7 +4646,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                             border: Border.all(
                                               color: _selectedType == 0
                                                   ? const Color(0xFF00E676)
-                                                  : const Color(0xFF1C0823),
+                                                  : const Color(0xFF2C1647),
                                               width: 2,
                                             ),
                                           ),
@@ -5035,7 +4670,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                           style: GoogleFonts.robotoSlab(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF1C0823),
+                                            color: const Color(0xFF2C1647),
                                           ),
                                         ),
                                       ],
@@ -5044,10 +4679,14 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                   const Spacer(),
                                   // Tagihan Option
                                   InkWell(
-                                    onTap: () => setState(() {
-                                      _selectedType = 1;
-                                      _showCustomKeypad = false;
-                                    }),
+                                    onTap: () {
+                                      ScaffoldMessenger.of(context)
+                                          .hideCurrentSnackBar();
+                                      setState(() {
+                                        _selectedType = 1;
+                                        _showCustomKeypad = false;
+                                      });
+                                    },
                                     child: Row(
                                       children: [
                                         Container(
@@ -5058,7 +4697,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                             border: Border.all(
                                               color: _selectedType == 1
                                                   ? const Color(0xFF00E676)
-                                                  : const Color(0xFF1C0823),
+                                                  : const Color(0xFF2C1647),
                                               width: 2,
                                             ),
                                           ),
@@ -5082,7 +4721,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                                           style: GoogleFonts.robotoSlab(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF1C0823),
+                                            color: const Color(0xFF2C1647),
                                           ),
                                         ),
                                       ],
@@ -5107,7 +4746,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                           style: GoogleFonts.robotoSlab(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1C0823),
+                            color: const Color(0xFF2C1647),
                           ),
                         ),
                       ),
@@ -5188,7 +4827,7 @@ class _ListrikScreenState extends State<ListrikScreen> {
                           style: GoogleFonts.robotoSlab(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1C0823),
+                            color: const Color(0xFF2C1647),
                           ),
                         ),
                       ),
@@ -5318,7 +4957,7 @@ Future<void> _launchPlnPaymentFlow(
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE8D9F6)),
+            border: Border.all(color: const Color(0xFFEFE8F8)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -5328,7 +4967,7 @@ Future<void> _launchPlnPaymentFlow(
                 height: 30,
                 child: CircularProgressIndicator(
                   strokeWidth: 3,
-                  color: Color(0xFF8B29C2),
+                  color: Color(0xFF9867C5),
                 ),
               ),
               const SizedBox(height: 14),
@@ -5379,7 +5018,7 @@ Future<void> _launchPlnPaymentFlow(
           checkout.errorMessage ?? 'Gagal menyiapkan pembayaran PLN.',
           style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.white),
         ),
-        backgroundColor: const Color(0xFF52086B),
+        backgroundColor: const Color(0xFF6B3FA0),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
@@ -5491,7 +5130,7 @@ class _KonfirmasiPembayaranTagihanScreenState
           style: GoogleFonts.robotoSlab(
             fontSize: fontSize,
             fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-            color: const Color(0xFF1C0823),
+            color: const Color(0xFF2C1647),
           ),
         ),
         Text(
@@ -5499,7 +5138,7 @@ class _KonfirmasiPembayaranTagihanScreenState
           style: GoogleFonts.robotoSlab(
             fontSize: fontSize,
             fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-            color: const Color(0xFF1C0823),
+            color: const Color(0xFF2C1647),
           ),
         ),
       ],
@@ -5519,7 +5158,7 @@ class _KonfirmasiPembayaranTagihanScreenState
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFA655D9),
+        backgroundColor: const Color(0xFFAD84D4),
         elevation: 0,
         leading: IconButton(
           icon:
@@ -5565,7 +5204,7 @@ class _KonfirmasiPembayaranTagihanScreenState
                     style: GoogleFonts.robotoSlab(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF1C0823),
+                      color: const Color(0xFF2C1647),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -5664,7 +5303,7 @@ class _KonfirmasiPembayaranTagihanScreenState
                                 style: GoogleFonts.robotoSlab(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF1C0823),
+                                  color: const Color(0xFF2C1647),
                                 ),
                               ),
                             ),
@@ -5683,7 +5322,7 @@ class _KonfirmasiPembayaranTagihanScreenState
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x4D8B29C2),
+                      color: Color(0x4D9867C5),
                       blurRadius: 14,
                       offset: Offset(0, 5),
                     ),
@@ -5707,7 +5346,7 @@ class _KonfirmasiPembayaranTagihanScreenState
                     statusFetcher: widget.statusFetcher,
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B29C2),
+                    backgroundColor: const Color(0xFF9867C5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(28),
                     ),
@@ -5834,11 +5473,11 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFA655D9),
+        backgroundColor: const Color(0xFFAD84D4),
         elevation: 0,
         leading: IconButton(
           icon:
-              const Icon(Icons.arrow_back, color: Color(0xFF52086B), size: 28),
+              const Icon(Icons.arrow_back, color: Color(0xFF6B3FA0), size: 28),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -5846,7 +5485,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
           style: GoogleFonts.robotoSlab(
             fontSize: 24,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF52086B),
+            color: const Color(0xFF6B3FA0),
           ),
         ),
         centerTitle: false,
@@ -5937,7 +5576,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                               style: GoogleFonts.robotoSlab(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w500,
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                               ),
                             ),
                             Row(
@@ -5958,7 +5597,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF1C0823),
+                                    color: const Color(0xFF2C1647),
                                   ),
                                 ),
                               ],
@@ -5981,7 +5620,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                               style: GoogleFonts.robotoSlab(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w500,
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                               ),
                             ),
                             Row(
@@ -6000,7 +5639,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                                   style: GoogleFonts.robotoSlab(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF1C0823),
+                                    color: const Color(0xFF2C1647),
                                   ),
                                 ),
                               ],
@@ -6036,7 +5675,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                               style: GoogleFonts.robotoSlab(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                               ),
                             ),
                             const Spacer(),
@@ -6045,7 +5684,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                               style: GoogleFonts.robotoSlab(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1C0823),
+                                color: const Color(0xFF2C1647),
                               ),
                             ),
                           ],
@@ -6134,7 +5773,7 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                           style: GoogleFonts.robotoSlab(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1C0823),
+                            color: const Color(0xFF2C1647),
                           ),
                         ),
                       ),
@@ -6162,11 +5801,11 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                       height: 52,
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF8B29C2),
+                        color: const Color(0xFF9867C5),
                         borderRadius: BorderRadius.circular(28),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x608B29C2),
+                            color: Color(0x609867C5),
                             blurRadius: 10,
                             offset: Offset(0, 4),
                           ),
@@ -6269,7 +5908,7 @@ class PinPlnScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE8D9F6)),
+              border: Border.all(color: const Color(0xFFEFE8F8)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -6279,7 +5918,7 @@ class PinPlnScreen extends StatelessWidget {
                   height: 30,
                   child: CircularProgressIndicator(
                     strokeWidth: 3,
-                    color: Color(0xFF8B29C2),
+                    color: Color(0xFF9867C5),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -6330,7 +5969,7 @@ class PinPlnScreen extends StatelessWidget {
             checkout.errorMessage ?? 'Gagal memproses transaksi PLN.',
             style: GoogleFonts.robotoSlab(fontSize: 13, color: Colors.white),
           ),
-          backgroundColor: const Color(0xFF52086B),
+          backgroundColor: const Color(0xFF6B3FA0),
           behavior: SnackBarBehavior.floating,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -6541,7 +6180,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
             right: 0,
             height: topPadding + 215,
             child: Container(
-              color: const Color(0xFFA655D9),
+              color: const Color(0xFFAD84D4),
             ),
           ),
 
@@ -6591,7 +6230,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF3ECF9),
+                      color: Color(0xFFF7F3FC),
                       borderRadius: BorderRadius.only(
                         topLeft: Radius.circular(34),
                         topRight: Radius.circular(34),
@@ -6599,16 +6238,16 @@ class BuktiTransaksiScreen extends StatelessWidget {
                         bottomRight: Radius.circular(0),
                       ),
                       border: Border(
-                        top: BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
-                        left: BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
-                        right: BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
+                        top: BorderSide(color: Color(0xFFEFE8F8), width: 1.0),
+                        left: BorderSide(color: Color(0xFFEFE8F8), width: 1.0),
+                        right: BorderSide(color: Color(0xFFEFE8F8), width: 1.0),
                         bottom:
-                            BorderSide(color: Color(0xFFE8D9F6), width: 1.0),
+                            BorderSide(color: Color(0xFFEFE8F8), width: 1.0),
                       ),
                       boxShadow: [
                         BoxShadow(
                           color: Color(
-                              0x668B29C2), // 40% Pure Glowing Magenta Shadow
+                              0x669867C5), // 40% Pure Glowing Magenta Shadow
                           blurRadius: 24,
                           spreadRadius: 3,
                           offset: Offset(0, 10),
@@ -6639,10 +6278,10 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     height: 62,
                                     decoration: const BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xFF8B29C2),
+                                      color: Color(0xFF9867C5),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Color(0x668B29C2),
+                                          color: Color(0x669867C5),
                                           blurRadius: 14,
                                           offset: Offset(0, 5),
                                         ),
@@ -6674,11 +6313,11 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFE8D9F6),
+                                      color: const Color(0xFFEFE8F8),
                                       borderRadius: BorderRadius.circular(16),
                                       boxShadow: const [
                                         BoxShadow(
-                                          color: Color(0x26570374),
+                                          color: Color(0x266B3FA0),
                                           blurRadius: 8,
                                           offset: Offset(0, 3),
                                         ),
@@ -6698,7 +6337,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                               style: GoogleFonts.robotoSlab(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.bold,
-                                                color: const Color(0xFF1C0823),
+                                                color: const Color(0xFF2C1647),
                                               ),
                                             ),
                                           ],
@@ -6769,7 +6408,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                           alignment: Alignment.centerRight,
                                           child: Icon(
                                             Icons.keyboard_arrow_up,
-                                            color: Color(0xFF1C0823),
+                                            color: Color(0xFF2C1647),
                                             size: 28,
                                           ),
                                         ),
@@ -6795,7 +6434,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     height: 58,
                                     decoration: const BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xFF8B29C2),
+                                      color: Color(0xFF9867C5),
                                     ),
                                     child: const Icon(
                                       Icons.check,
@@ -6812,7 +6451,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 22,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF1C0823),
+                                      color: const Color(0xFF2C1647),
                                     ),
                                   ),
 
@@ -6877,7 +6516,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                             const Padding(
                               padding: EdgeInsets.symmetric(horizontal: 20),
                               child: Divider(
-                                  color: Color(0xFFE8D9F6), thickness: 1),
+                                  color: Color(0xFFEFE8F8), thickness: 1),
                             ),
 
                             // SECTION 2: KOTAK TOKEN 20 DIGIT
@@ -6902,7 +6541,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFE8D9F6),
+                                      color: const Color(0xFFEFE8F8),
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Row(
@@ -6918,7 +6557,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                                   fontFamily: 'RobotoSlab',
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.bold,
-                                                  color: Color(0xFF570374),
+                                                  color: Color(0xFF6B3FA0),
                                                   letterSpacing: 0.8,
                                                 ),
                                               ),
@@ -6930,7 +6569,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                                     fontFamily: 'RobotoSlab',
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.bold,
-                                                    color: Color(0xFF570374),
+                                                    color: Color(0xFF6B3FA0),
                                                     letterSpacing: 0.8,
                                                   ),
                                                 ),
@@ -6959,7 +6598,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 12),
                                   const Divider(
-                                      color: Color(0xFFE8D9F6), thickness: 1),
+                                      color: Color(0xFFEFE8F8), thickness: 1),
                                   const SizedBox(height: 10),
                                   _buildReceiptRow('NOMINAL', effectiveNominal),
                                   const SizedBox(height: 8),
@@ -6975,7 +6614,7 @@ class BuktiTransaksiScreen extends StatelessWidget {
                             const Padding(
                               padding: EdgeInsets.symmetric(horizontal: 20),
                               child: Divider(
-                                  color: Color(0xFFE8D9F6), thickness: 1),
+                                  color: Color(0xFFEFE8F8), thickness: 1),
                             ),
 
                             // SECTION 4: TOTAL ROW
