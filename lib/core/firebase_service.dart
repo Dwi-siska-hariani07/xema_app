@@ -156,6 +156,41 @@ class FirebaseService {
     );
   }
 
+  /// Mendaftarkan email baru di Firebase Auth, atau mengklaim ulang akun Firebase yatim
+  /// jika email sudah lolos verifikasi OTP pendaftaran namun belum tercatat di MySQL.
+  static Future<UserCredential> registerOrClaimVerifiedEmail({
+    required String email,
+    required String password,
+    required Future<({bool ok, String message})> Function({
+      required String email,
+      required String password,
+    })
+        syncOrphanPassword,
+  }) async {
+    try {
+      return await registerWithEmail(email: email, password: password);
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'email-already-in-use') rethrow;
+
+      try {
+        return await signInWithEmail(email: email, password: password);
+      } on FirebaseAuthException catch (signInErr) {
+        if (signInErr.code != 'wrong-password' &&
+            signInErr.code != 'invalid-credential') {
+          rethrow;
+        }
+        final syncRes = await syncOrphanPassword(
+          email: email.trim(),
+          password: password,
+        );
+        if (!syncRes.ok) {
+          throw StateError(syncRes.message);
+        }
+        return await signInWithEmail(email: email, password: password);
+      }
+    }
+  }
+
   /// Login menggunakan Email dan Password di Firebase Authentication.
   static Future<UserCredential> signInWithEmail({
     required String email,

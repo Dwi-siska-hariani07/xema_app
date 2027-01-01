@@ -334,9 +334,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 onComplete: (pin, name, address) async {
                   if (createdUid == null) {
                     ApiService.authToken = null;
-                    final credential = await FirebaseService.registerWithEmail(
+                    final credential =
+                        await FirebaseService.registerOrClaimVerifiedEmail(
                       email: email,
                       password: password,
+                      syncOrphanPassword: ApiService.syncSignupOrphanFirebase,
                     );
                     createdUid = credential.user?.uid;
                     if (createdUid == null) {

@@ -299,6 +299,48 @@ class AuthController extends Controller
         ]);
     }
 
+    /**
+     * Menyelaraskan password akun Firebase Auth yatim (ada di Firebase, belum ada di MySQL)
+     * setelah kepemilikan email terbukti lolos OTP pendaftaran.
+     */
+    public function syncSignupOrphanFirebase(Request $request, FirebaseAuthAdminService $firebaseAdmin): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        if (! Cache::has('xema_signup_verified:'.$email)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Verifikasi OTP email terlebih dahulu.',
+            ], 403);
+        }
+
+        if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Email sudah terdaftar. Silakan langsung Login.',
+            ], 422);
+        }
+
+        if (! app()->runningUnitTests()) {
+            $firebaseResult = $firebaseAdmin->updateUserPassword($email, null, $validated['password']);
+            if (! $firebaseResult['ok']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $firebaseResult['message'],
+                ], 503);
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Akun Firebase siap dilanjutkan.',
+        ]);
+    }
+
     public function sendPasswordOtp(Request $request): JsonResponse
     {
         $validated = $request->validate([

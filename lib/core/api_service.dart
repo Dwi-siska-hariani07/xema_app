@@ -411,6 +411,42 @@ class ApiService {
     }
   }
 
+  static Future<({bool ok, String message})> syncSignupOrphanFirebase({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/signup-otp/sync-firebase'),
+            headers: _headers(),
+            body: jsonEncode({
+              'email': email.trim(),
+              'password': password,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        return (
+          ok: true,
+          message: data['message']?.toString() ?? 'Akun Firebase siap dilanjutkan.',
+        );
+      }
+      return (
+        ok: false,
+        message: data['message']?.toString() ??
+            'Email sudah terdaftar. Silakan langsung Login.',
+      );
+    } catch (e) {
+      debugPrint('ApiService syncSignupOrphanFirebase: $e');
+      return (
+        ok: false,
+        message: 'Gagal menyambungkan akun pendaftaran ke server.',
+      );
+    }
+  }
+
   static Future<
       ({bool ok, String message, String? email, String? maskedEmail})>
       sendPasswordOtp({

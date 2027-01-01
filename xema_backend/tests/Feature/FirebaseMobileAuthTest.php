@@ -55,4 +55,28 @@ class FirebaseMobileAuthTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertDatabaseCount('wallets', 0);
     }
+
+    public function test_orphan_firebase_sync_requires_verified_otp_and_unregistered_mysql_user(): void
+    {
+        $email = 'orphan@example.test';
+
+        $this->postJson('/api/auth/signup-otp/sync-firebase', [
+            'email' => $email,
+            'password' => 'Xema2027',
+        ])->assertForbidden();
+
+        \Illuminate\Support\Facades\Cache::put('xema_signup_verified:'.$email, true, now()->addMinutes(10));
+
+        $this->postJson('/api/auth/signup-otp/sync-firebase', [
+            'email' => $email,
+            'password' => 'Xema2027',
+        ])->assertOk()->assertJsonPath('status', 'success');
+
+        \App\Models\User::factory()->create(['email' => $email]);
+
+        $this->postJson('/api/auth/signup-otp/sync-firebase', [
+            'email' => $email,
+            'password' => 'Xema2027',
+        ])->assertStatus(422);
+    }
 }
