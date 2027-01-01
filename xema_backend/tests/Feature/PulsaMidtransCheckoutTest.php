@@ -513,4 +513,48 @@ class PulsaMidtransCheckoutTest extends TestCase
         $resolvedStatus = $gateway->checkOrderStatus($parentOrderId, $link['url']);
         $this->assertSame('settlement', $resolvedStatus);
     }
+
+    public function test_midtrans_webhook_acknowledges_dashboard_test_notification_and_child_order_id(): void
+    {
+        $testOrderId = 'payment_notif_test_G123456789_1704100000';
+
+        $this->postJson('/api/midtrans/webhook', [
+            'order_id' => $testOrderId,
+            'status_code' => '200',
+            'gross_amount' => '10000.00',
+            'transaction_status' => 'settlement',
+            'signature_key' => 'dummy-test-signature',
+        ])->assertStatus(200)->assertJsonPath('status', 'ok');
+
+        $user = $this->makeUser();
+        $tx = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-TOPUP-DANA-777',
+            'type' => 'topup',
+            'title' => 'Top Up DANA Rp 50.000',
+            'provider' => 'DANA',
+            'payment_method' => 'Midtrans Sandbox Gateway',
+            'amount' => 50000,
+            'admin_fee' => 0,
+            'total_amount' => 50000,
+            'status' => 'pending',
+        ]);
+
+        $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
+        $childOrderId = 'XM-TOPUP-DANA-777-1704100123';
+        $childSig = $serverKey !== ''
+            ? hash('sha512', $childOrderId.'200'.'50000.00'.$serverKey)
+            : '';
+
+        $this->postJson('/api/midtrans/webhook', [
+            'order_id' => $childOrderId,
+            'status_code' => '200',
+            'gross_amount' => '50000.00',
+            'transaction_status' => 'settlement',
+            'signature_key' => $childSig,
+        ])->assertStatus(200)->assertJsonPath('transaction.status', 'success');
+
+        $this->assertSame('success', $tx->fresh()->status);
+        $this->assertSame(150000, (int) $user->wallet()->firstOrFail()->balance);
+    }
 }

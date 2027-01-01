@@ -398,6 +398,14 @@ class PlnController extends Controller
             ], 422);
         }
 
+        // Balasan 200 OK langsung untuk ping "Test notification URL" dari Dashboard Midtrans (tanpa menyentuh DB)
+        if (str_starts_with(strtolower($orderId), 'payment_notif_test')) {
+            return response()->json([
+                'status' => 'ok',
+                'message' => 'Webhook Midtrans Xema aktif.',
+            ]);
+        }
+
         $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
         if ($serverKey !== '' && $signatureKey !== '') {
             $expected = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
@@ -409,26 +417,33 @@ class PlnController extends Controller
             }
         }
 
-        $plnTx = PlnTransaction::where('order_id', $orderId)->first();
-        if ($plnTx) {
-            $updated = $this->applyMidtransStatus($plnTx, $transactionStatus, $fcmService);
-            return response()->json([
-                'status' => 'success',
-                'transaction' => $updated,
-            ]);
+        $candidateIds = [$orderId];
+        if (preg_match('/^(.+)-\d{6,}$/', $orderId, $matches) === 1) {
+            $candidateIds[] = $matches[1];
         }
 
-        $regularTx = Transaction::where('reference_no', $orderId)->first();
-        if ($regularTx) {
-            if (in_array($transactionStatus, ['settlement', 'capture'], true) && $regularTx->status === 'pending') {
-                $regularTx = TransactionController::settlePending($regularTx, $fcmService);
-            } elseif (in_array($transactionStatus, ['expire', 'cancel', 'deny', 'failure'], true)) {
-                $regularTx->update(['status' => 'failed']);
+        foreach ($candidateIds as $candidateId) {
+            $plnTx = PlnTransaction::where('order_id', $candidateId)->first();
+            if ($plnTx) {
+                $updated = $this->applyMidtransStatus($plnTx, $transactionStatus, $fcmService);
+                return response()->json([
+                    'status' => 'success',
+                    'transaction' => $updated,
+                ]);
             }
-            return response()->json([
-                'status' => 'success',
-                'transaction' => $regularTx,
-            ]);
+
+            $regularTx = Transaction::where('reference_no', $candidateId)->first();
+            if ($regularTx) {
+                if (in_array($transactionStatus, ['settlement', 'capture'], true) && $regularTx->status === 'pending') {
+                    $regularTx = TransactionController::settlePending($regularTx, $fcmService);
+                } elseif (in_array($transactionStatus, ['expire', 'cancel', 'deny', 'failure'], true)) {
+                    $regularTx->update(['status' => 'failed']);
+                }
+                return response()->json([
+                    'status' => 'success',
+                    'transaction' => $regularTx,
+                ]);
+            }
         }
 
         return response()->json([
