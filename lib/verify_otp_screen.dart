@@ -395,7 +395,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                     decoration: BoxDecoration(
                       color: primaryPurple,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFF4A006A), width: 1),
+                      border: Border.all(color: const Color(0xFF6B3FA0), width: 1),
                       boxShadow: [
                         BoxShadow(
                           color: primaryPurple.withValues(alpha: 0.40),

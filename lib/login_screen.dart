@@ -87,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message, style: GoogleFonts.poppins(fontSize: 13)),
-        backgroundColor: const Color(0xFFE91E63),
+        backgroundColor: const Color(0xFFC62828),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

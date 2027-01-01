@@ -206,7 +206,7 @@ class _KoinScreenState extends State<KoinScreen> {
                                       style: GoogleFonts.robotoSlab(
                                         fontSize: 22,
                                         fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF42045C),
+                                        color: const Color(0xFF2C1647),
                                       ),
                                     ),
                                     const SizedBox(height: 6),
@@ -237,7 +237,7 @@ class _KoinScreenState extends State<KoinScreen> {
                                               style: GoogleFonts.poppins(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.bold,
-                                                color: const Color(0xFF42045C),
+                                                color: const Color(0xFF2C1647),
                                               ),
                                             ),
                                           ),

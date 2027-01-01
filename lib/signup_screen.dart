@@ -525,7 +525,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             ),
           ],
         ),
-        backgroundColor: isError ? const Color(0xFFE91E63) : _btnDaftarColor,
+        backgroundColor: isError ? const Color(0xFFC62828) : _btnDaftarColor,
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

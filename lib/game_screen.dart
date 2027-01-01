@@ -43,7 +43,7 @@ class _GameScreenState extends State<GameScreen> {
                 style: GoogleFonts.robotoSlab(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFF490B60),
+                  color: const Color(0xFF2C1647),
                 ),
               ),
               const SizedBox(height: 8),
@@ -190,7 +190,7 @@ class _GameScreenState extends State<GameScreen> {
                       style: GoogleFonts.robotoSlab(
                         fontSize: 32,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF490B60),
+                        color: const Color(0xFF2C1647),
                       ),
                     ),
 

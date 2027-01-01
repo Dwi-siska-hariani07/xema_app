@@ -245,7 +245,7 @@ class _PlnMidtransPaymentScreenState extends State<PlnMidtransPaymentScreen> {
           style: GoogleFonts.robotoSlab(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF3B0054),
+            color: const Color(0xFF2C1647),
           ),
         ),
         content: Text(

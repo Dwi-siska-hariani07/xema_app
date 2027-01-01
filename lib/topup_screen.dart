@@ -1032,7 +1032,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                         style: GoogleFonts.robotoSlab(
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFFFF2F68),
+                          color: const Color(0xFFC62828),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -1259,7 +1259,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                         style: GoogleFonts.robotoSlab(
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFFFF2F68),
+                          color: const Color(0xFFC62828),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -1580,7 +1580,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                           style: GoogleFonts.robotoSlab(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFFFF2F68),
+                            color: const Color(0xFFC62828),
                           ),
                         ),
 
@@ -1653,7 +1653,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                                 style: GoogleFonts.robotoSlab(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFFFF2F68),
+                                  color: const Color(0xFFC62828),
                                 ),
                               ),
                             ],
@@ -1777,7 +1777,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
         child: Container(
           height: 42,
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF4A0D66) : const Color(0xFF6E1692),
+            color: isSelected ? const Color(0xFF2C1647) : const Color(0xFF6B3FA0),
             borderRadius: BorderRadius.circular(10),
             boxShadow: [
               BoxShadow(
@@ -1982,11 +1982,11 @@ class _TopUpScreenState extends State<TopUpScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6E1692),
+                            color: const Color(0xFF6B3FA0),
                             borderRadius: BorderRadius.circular(20),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF6E1692).withValues(alpha: 0.3),
+                                color: const Color(0xFF6B3FA0).withValues(alpha: 0.3),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
@@ -2217,7 +2217,7 @@ class _MidtransTopUpSheetState extends State<_MidtransTopUpSheet> {
                 style: GoogleFonts.robotoSlab(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF5A0B78),
+                  color: const Color(0xFF6B3FA0),
                 ),
               ),
             ),

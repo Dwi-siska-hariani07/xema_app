@@ -217,7 +217,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                           style: GoogleFonts.robotoSlab(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF490B60),
+                                            color: const Color(0xFF2C1647),
                                           ),
                                         ),
                                       ),
@@ -233,7 +233,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                     style: GoogleFonts.robotoSlab(
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF490B60),
+                                      color: const Color(0xFF2C1647),
                                     ),
                                   ),
                                 ),
@@ -363,7 +363,7 @@ class _TopUpGameDiamondsScreenState extends State<TopUpGameDiamondsScreen> {
                                               style: GoogleFonts.robotoSlab(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w600,
-                                                color: const Color(0xFF490B60),
+                                                color: const Color(0xFF2C1647),
                                               ),
                                             ),
                                           ],

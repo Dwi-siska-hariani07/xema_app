@@ -316,7 +316,7 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) => Icon(
               Icons.money_rounded,
-              color: const Color(0xFF6A0D8B),
+              color: const Color(0xFF6B3FA0),
               size: 28 * scale,
             ),
           ),
