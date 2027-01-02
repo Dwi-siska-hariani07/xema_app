@@ -1865,8 +1865,8 @@ class _TransferScreenState extends State<TransferScreen> {
                                 children: [
                                   const SizedBox(height: 178),
                                   Padding(
-                                    padding: const EdgeInsets.only(
-                                        left: 25, right: 17),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20),
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFF7F3FC),
@@ -1947,7 +1947,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
                                           const SizedBox(height: 18),
                                           const Divider(
-                                              color: Color(0xFFEFE8F8),
+                                              color: Color(0x40000000),
                                               height: 1,
                                               thickness: 1),
                                           const SizedBox(height: 16),
@@ -2066,7 +2066,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
                                           const SizedBox(height: 18),
                                           const Divider(
-                                              color: Color(0xFFEFE8F8),
+                                              color: Color(0x40000000),
                                               height: 1,
                                               thickness: 1),
                                           const SizedBox(height: 16),
@@ -2231,20 +2231,20 @@ class _TransferScreenState extends State<TransferScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14),
                                     child: SizedBox(
-                                      height: 48,
+                                      height: 49,
                                       child: Container(
                                         decoration: BoxDecoration(
                                           color: const Color(0xFF9867C5),
                                           borderRadius:
-                                              BorderRadius.circular(24),
+                                              BorderRadius.circular(15),
                                           border: Border.all(
-                                              color: Colors.black, width: 2.0),
+                                              color: Colors.black, width: 1.0),
                                         ),
                                         child: Material(
                                           color: Colors.transparent,
                                           child: InkWell(
                                             borderRadius:
-                                                BorderRadius.circular(24),
+                                                BorderRadius.circular(15),
                                             onTap: () {
                                               setState(() => _currentStep = 1);
                                             },
@@ -2252,9 +2252,10 @@ class _TransferScreenState extends State<TransferScreen> {
                                               child: Text(
                                                 'OK',
                                                 style: GoogleFonts.robotoSlab(
-                                                  fontSize: 20,
+                                                  fontSize: 17,
                                                   fontWeight: FontWeight.bold,
                                                   color: Colors.white,
+                                                  letterSpacing: 1,
                                                 ),
                                               ),
                                             ),

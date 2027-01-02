@@ -1647,10 +1647,10 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
 
                 // Tombol OK di Bagian Bawah Layar
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24 * scale),
+                  padding: EdgeInsets.symmetric(horizontal: 16 * scale),
                   child: SizedBox(
                     width: double.infinity,
-                    height: 50 * scale,
+                    height: 49,
                     child: ElevatedButton(
                       onPressed: () {
                         Navigator.pushAndRemoveUntil(
@@ -1663,16 +1663,18 @@ class _TarikTunaiScreenState extends State<TarikTunaiScreen> {
                         backgroundColor: const Color(0xFF9867C5),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16 * scale),
+                          borderRadius: BorderRadius.circular(15),
+                          side: const BorderSide(color: Colors.black, width: 1.0),
                         ),
-                        elevation: 3,
+                        elevation: 0,
                       ),
                       child: Text(
                         'OK',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16 * scale,
+                        style: GoogleFonts.robotoSlab(
+                          fontSize: 17,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
+                          letterSpacing: 1,
                         ),
                       ),
                     ),
