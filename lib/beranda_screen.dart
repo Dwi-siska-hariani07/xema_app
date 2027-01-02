@@ -14,6 +14,7 @@ import 'history_screen.dart';
 import 'user_profile_tab_screen.dart';
 import 'notification_screen.dart';
 import 'daftar_menu_screen.dart';
+import 'core/api_service.dart';
 import 'core/app_icons.dart';
 import 'core/wallet_service.dart';
 import 'core/xema_hover_scale.dart';
@@ -28,12 +29,28 @@ class BerandaScreen extends StatefulWidget {
   State<BerandaScreen> createState() => _BerandaScreenState();
 }
 
-class _BerandaScreenState extends State<BerandaScreen> {
+class _BerandaScreenState extends State<BerandaScreen>
+    with WidgetsBindingObserver {
   late int _currentTabIndex;
   int _currentBannerIndex = 0;
   bool _isBalanceVisible = true;
   late final PageController _bannerPageController;
   Timer? _bannerAutoTimer;
+  Timer? _syncTimer;
+
+  void _refreshLiveAccountData() {
+    if (!mounted || ApiService.authToken == null) return;
+    unawaited(ApiService.fetchWallet());
+    unawaited(ApiService.fetchTransactions());
+    unawaited(ApiService.fetchNotifications());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshLiveAccountData();
+    }
+  }
 
   final List<String> _bannerAssets = [
     'assets/images/banner_promo_yellow.png',
@@ -44,8 +61,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _currentTabIndex = widget.initialTabIndex.clamp(0, 3);
     _bannerPageController = PageController(viewportFraction: 0.88);
+    _syncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      _refreshLiveAccountData();
+    });
     _bannerAutoTimer =
         Timer.periodic(const Duration(milliseconds: 3200), (_) {
       if (!mounted ||
@@ -64,6 +85,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _syncTimer?.cancel();
     _bannerAutoTimer?.cancel();
     _bannerPageController.dispose();
     super.dispose();
@@ -636,6 +659,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         setState(() {
           _currentTabIndex = index;
         });
+        _refreshLiveAccountData();
       },
     );
   }

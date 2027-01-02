@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Models\Wallet;
 use App\Services\FcmService;
 use App\Services\MidtransGatewayService;
@@ -146,7 +147,28 @@ class TransactionController extends Controller
             }
         }
 
-        $result = DB::transaction(function () use ($user, $validated, $amount, $adminFee, $totalAmount, $referenceNo, $metadata, $awaitPayment, $isWalletPayment, $gatewayUrl) {
+        $isPeerXemaTransfer = $validated['type'] === 'ewallet'
+            && strcasecmp(trim((string) ($validated['provider'] ?? '')), 'Xema') === 0
+            && $isWalletPayment
+            && ! $awaitPayment;
+
+        $result = DB::transaction(function () use ($user, $validated, $amount, $adminFee, $totalAmount, $referenceNo, $metadata, $awaitPayment, $isWalletPayment, $gatewayUrl, $isPeerXemaTransfer) {
+            $recipientUser = null;
+            if ($isPeerXemaTransfer) {
+                $recipientUser = User::findByNormalizedPhone((string) ($validated['target_number'] ?? ''));
+                if (! $recipientUser) {
+                    return ['error' => 'Nomor Xema tujuan belum terdaftar.'];
+                }
+                if ($recipientUser->id === $user->id) {
+                    return ['error' => 'Tidak bisa mengirim saldo ke nomor Xema sendiri.'];
+                }
+            }
+
+            // Kunci wallet secara terurut berdasarkan user_id agar transfer antar-teman aman dari deadlock.
+            if ($recipientUser !== null && $recipientUser->id < $user->id) {
+                Wallet::where('user_id', $recipientUser->id)->lockForUpdate()->first();
+            }
+
             $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
             if (! $wallet) {
                 $wallet = Wallet::create([
@@ -155,6 +177,19 @@ class TransactionController extends Controller
                     'xema_points' => 0,
                     'gold_grams' => 0,
                 ]);
+            }
+
+            $recipientWallet = null;
+            if ($recipientUser !== null) {
+                $recipientWallet = Wallet::where('user_id', $recipientUser->id)->lockForUpdate()->first();
+                if (! $recipientWallet) {
+                    $recipientWallet = Wallet::create([
+                        'user_id' => $recipientUser->id,
+                        'balance' => 0,
+                        'xema_points' => 0,
+                        'gold_grams' => 0,
+                    ]);
+                }
             }
 
             $status = ($awaitPayment && ! $isWalletPayment) ? 'pending' : 'success';
@@ -189,9 +224,35 @@ class TransactionController extends Controller
                 'metadata' => empty($metadata) ? null : $metadata,
             ]);
 
+            if ($recipientUser !== null && $recipientWallet !== null && $status === 'success') {
+                $recipientWallet->balance += $amount;
+                $recipientWallet->save();
+
+                $senderLabel = trim((string) ($user->name ?: $user->phone ?: 'Pengguna Xema'));
+                Transaction::create([
+                    'user_id' => $recipientUser->id,
+                    'reference_no' => $referenceNo.'-IN',
+                    'type' => 'topup',
+                    'title' => "Terima Saldo Xema dari {$senderLabel}",
+                    'target_number' => $user->phone,
+                    'provider' => 'Xema',
+                    'payment_method' => 'Transfer Sesama Xema',
+                    'amount' => $amount,
+                    'admin_fee' => 0,
+                    'total_amount' => $amount,
+                    'status' => 'success',
+                    'metadata' => [
+                        'sender_user_id' => $user->id,
+                        'sender_name' => $user->name,
+                        'sender_phone' => $user->phone,
+                    ],
+                ]);
+            }
+
             return [
                 'transaction' => $transaction,
                 'wallet' => $wallet,
+                'recipient' => $recipientUser,
             ];
         });
 
@@ -215,6 +276,18 @@ class TransactionController extends Controller
                 'transaction'
             );
             $emailService->sendIfOutgoing($user, $result['transaction']);
+
+            $recipientUser = $result['recipient'] ?? null;
+            if ($recipientUser instanceof User) {
+                $receivedFormatted = number_format($amount, 0, ',', '.');
+                $senderLabel = trim((string) ($user->name ?: $user->phone ?: 'Pengguna Xema'));
+                $fcmService->sendToUser(
+                    $recipientUser,
+                    'Saldo Xema Masuk',
+                    "Kamu menerima Rp {$receivedFormatted} dari {$senderLabel}.",
+                    'transaction'
+                );
+            }
         }
 
         return response()->json([

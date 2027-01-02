@@ -563,9 +563,6 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   return _buildBankRow(retail, isSelected, isRetail: true);
                 },
               ),
-
-              // Baris menu Isi Saldo via Midtrans sejajar dengan Transfer Bank & Ritel
-              _buildMidtransMenuRow(),
             ],
           ),
         ),
@@ -598,9 +595,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(29),
                     onTap: () {
-                      if (_selectedMethodName == 'Isi Saldo via Midtrans') {
-                        _showMidtransTopUpDialog();
-                      } else if (_selectedMethodName == 'Indomaret') {
+                      if (_selectedMethodName == 'Indomaret') {
                         setState(() {
                           _currentStep = TopUpStep.indomaretNominal;
                           _showKeypad = false;
@@ -637,74 +632,6 @@ class _TopUpScreenState extends State<TopUpScreen> {
             ),
           ),
       ],
-    );
-  }
-
-  Widget _buildMidtransMenuRow() {
-    const methodName = 'Isi Saldo via Midtrans';
-    final isSelected = _selectedMethodName == methodName;
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedMethodName = methodName;
-          _selectedMethodLogo = '';
-          _isRetail = false;
-        });
-      },
-      child: Container(
-        height: 61,
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEBEBEB) : Colors.white,
-          border: const Border(
-            bottom: BorderSide(color: Colors.black, width: 1.0),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.payment_rounded,
-                  size: 26,
-                  color: Color(0xFF9867C5),
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                methodName,
-                style: GoogleFonts.robotoSlab(
-                  fontSize: 16,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? const Color(0xFF333333) : Colors.black,
-                ),
-              ),
-            ),
-            if (isSelected)
-              Image.asset(
-                AppIcons.icBankSelectedCheck,
-                width: 26,
-                height: 26,
-                fit: BoxFit.contain,
-              ),
-          ],
-        ),
-      ),
     );
   }
 

@@ -171,17 +171,8 @@ class WalletController extends Controller
             ]);
         }
 
-        $intlDigits = str_starts_with($digits, '0')
-            ? '62' . substr($digits, 1)
-            : $digits;
-
-        $matchedUser = User::with('wallet')
-            ->whereNotNull('phone')
-            ->get(['id', 'name', 'phone'])
-            ->first(function (User $u) use ($digits, $intlDigits) {
-                $userDigits = EwalletAccount::normalizePhone((string) $u->phone);
-                return $userDigits === $digits || $userDigits === $intlDigits;
-            });
+        $matchedUser = User::findByNormalizedPhone($rawPhone);
+        $matchedUser?->loadMissing('wallet');
 
         if (strcasecmp($merchant, 'Xema') === 0) {
             $hasWallet = $matchedUser !== null && $matchedUser->wallet !== null;

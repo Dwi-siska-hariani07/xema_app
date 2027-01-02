@@ -139,6 +139,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kantor Pos Indonesia'), findsNothing);
+    expect(find.text('Isi Saldo via Midtrans'), findsNothing);
 
     await tester.tap(find.text('Alfamart / Alfamidi'));
     await tester.pumpAndSettle();
@@ -167,9 +168,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: TopUpScreen()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Isi Saldo via Midtrans'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Konfirmasi'));
+    await tester.tap(find.byTooltip('Top Up Otomatis (Midtrans)'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '50000');
     await tester.pump();

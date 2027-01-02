@@ -70,4 +70,31 @@ class User extends Authenticatable
     {
         return $this->hasMany(PushNotification::class);
     }
+
+    public static function findByNormalizedPhone(string $rawPhone): ?self
+    {
+        $digits = preg_replace('/\D+/', '', $rawPhone) ?? '';
+        if ($digits === '') {
+            return null;
+        }
+
+        $localDigits = str_starts_with($digits, '62')
+            ? '0' . substr($digits, 2)
+            : $digits;
+        $intlDigits = str_starts_with($localDigits, '0')
+            ? '62' . substr($localDigits, 1)
+            : $localDigits;
+
+        return self::query()
+            ->whereNotNull('phone')
+            ->get()
+            ->first(function (self $u) use ($localDigits, $intlDigits) {
+                $userDigits = preg_replace('/\D+/', '', (string) $u->phone) ?? '';
+                if (str_starts_with($userDigits, '62')) {
+                    $userDigits = '0' . substr($userDigits, 2);
+                }
+
+                return $userDigits === $localDigits || $userDigits === $intlDigits;
+            });
+    }
 }
