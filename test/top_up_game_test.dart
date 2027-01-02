@@ -221,6 +221,53 @@ void main() {
       expect(find.text('Rp 33.000'), findsOneWidget);
       expect(WalletService.saldo, initialSaldo - 33000);
     });
+
+    testWidgets(
+        'TopUpGameUserScreen suppresses OS keyboard with TextInputType.none for numeric keypad games',
+        (tester) async {
+      setPhoneViewport(tester);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TopUpGameUserScreen(
+            game: GameCatalog.mlbb,
+            gameName: GameCatalog.mlbb.gameName,
+            gameSubtitle: GameCatalog.mlbb.gameSubtitle,
+            gameIcon: GameCatalog.mlbb.gameIcon,
+            selectedPackage: '70 Diamonds',
+            selectedPrice: 'Rp 33.000',
+            selectedPriceAmount: 33000,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final primaryField = tester.widget<TextField>(
+          find.byKey(const ValueKey('game_primary_input')));
+      final zoneField = tester.widget<TextField>(
+          find.byKey(const ValueKey('game_zone_input')));
+      expect(primaryField.keyboardType, TextInputType.none);
+      expect(zoneField.keyboardType, TextInputType.none);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TopUpGameUserScreen(
+            game: GameCatalog.roblox,
+            gameName: GameCatalog.roblox.gameName,
+            gameSubtitle: GameCatalog.roblox.gameSubtitle,
+            gameIcon: GameCatalog.roblox.gameIcon,
+            selectedPackage: '800 Robux',
+            selectedPrice: 'Rp 150.000',
+            selectedPriceAmount: 150000,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final robloxField = tester.widget<TextField>(
+          find.byKey(const ValueKey('game_primary_input')));
+      expect(robloxField.keyboardType, TextInputType.text);
+    });
   });
 }
 

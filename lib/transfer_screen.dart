@@ -1420,8 +1420,9 @@ class _TransferScreenState extends State<TransferScreen> {
   Future<void> _reviewAccount() async {
     final selectedBank = _selectedBankName;
     await _loadTransferRules();
-    if (!mounted || _currentStep != 2 || selectedBank != _selectedBankName)
+    if (!mounted || _currentStep != 2 || selectedBank != _selectedBankName) {
       return;
+    }
     if (_validateAccount()) setState(() => _showPenerimaSheet = true);
   }
 

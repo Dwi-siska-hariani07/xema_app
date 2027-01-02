@@ -5656,13 +5656,13 @@ class _PembayaranListrikScreenState extends State<PembayaranListrikScreen> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                    color: const Color(0xFF00FF11), width: 1.8),
+                                    color: const Color(0xFF9867C5), width: 1.8),
                               ),
                               child: const Center(
                                 child: Text(
                                   r'$',
                                   style: TextStyle(
-                                    color: Color(0xFF00FF11),
+                                    color: Color(0xFF9867C5),
                                     fontWeight: FontWeight.bold,
                                     fontSize: 13,
                                   ),

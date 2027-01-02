@@ -382,6 +382,7 @@ class _BerandaScreenState extends State<BerandaScreen>
                             AppIcons.icTopupNavbar,
                             width: 26 * scale,
                             height: 26 * scale,
+                            color: const Color(0xFF6B3FA0),
                             fit: BoxFit.contain,
                           ),
                           onTap: () => Navigator.push(
@@ -397,6 +398,7 @@ class _BerandaScreenState extends State<BerandaScreen>
                             'assets/icons/phone_wifi_figma.png',
                             width: 27 * scale,
                             height: 27 * scale,
+                            color: const Color(0xFF6B3FA0),
                             fit: BoxFit.contain,
                           ),
                           onTap: () => Navigator.push(
@@ -431,7 +433,7 @@ class _BerandaScreenState extends State<BerandaScreen>
                           scale: scale,
                           icon: Icon(
                             Icons.account_balance_wallet_rounded,
-                            color: const Color(0xFF7E51B3),
+                            color: const Color(0xFF6B3FA0),
                             size: 25 * scale,
                           ),
                           onTap: () => Navigator.push(

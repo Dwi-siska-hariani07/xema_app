@@ -1058,8 +1058,9 @@ class _TopUpGameUserScreenState extends State<TopUpGameUserScreen> {
         key: key,
         controller: controller,
         focusNode: focusNode,
+        showCursor: true,
         keyboardType:
-            isAlphanumeric ? TextInputType.text : TextInputType.number,
+            isAlphanumeric ? TextInputType.text : TextInputType.none,
         textInputAction: TextInputAction.done,
         inputFormatters: [
           FilteringTextInputFormatter.allow(

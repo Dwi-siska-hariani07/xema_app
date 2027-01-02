@@ -90,7 +90,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
             height: 852,
             child: Column(
               children: [
-                // 1. HEADER UNGU FIGMA (Asli tanpa ubah icon/warna)
+                // 1. HEADER UNGU IRIS (Teks & ikon putih kontras + selaras Beranda/Menu)
                 Container(
                   width: 393,
                   height: 110,
@@ -106,7 +106,7 @@ class _EwalletScreenState extends State<EwalletScreen> {
                             child: const Icon(
                               Icons.arrow_back,
                               size: 26,
-                              color: Color(0xFF6B3FA0),
+                              color: Colors.white,
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -115,16 +115,15 @@ class _EwalletScreenState extends State<EwalletScreen> {
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF6B3FA0),
+                              color: Colors.white,
                             ),
                           ),
                         ],
                       ),
-                      Image.asset(
-                        'assets/images/ewallet_header_wallet.png',
-                        width: 30,
-                        height: 30,
-                        fit: BoxFit.contain,
+                      const Icon(
+                        Icons.account_balance_wallet_rounded,
+                        size: 28,
+                        color: Colors.white,
                       ),
                     ],
                   ),
@@ -265,9 +264,10 @@ class _EwalletScreenState extends State<EwalletScreen> {
                                   children: [
                                     Image.asset(
                                       wallet.iconPath,
-                                      width: 36,
-                                      height: 36,
+                                      width: 38,
+                                      height: 38,
                                       fit: BoxFit.contain,
+                                      filterQuality: FilterQuality.high,
                                     ),
                                     const SizedBox(width: 16),
                                     Text(
