@@ -28,9 +28,9 @@ class UserProfileTabScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final scale = (screenWidth / 373.0).clamp(0.85, 1.25);
     final double statusBarHeight = MediaQuery.of(context).padding.top;
-    // Header murni di SVG Figma adalah 128px
-    final double headerHeight = 128.0 + statusBarHeight;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -39,332 +39,136 @@ class UserProfileTabScreen extends StatelessWidget {
         child: Column(
           children: [
             // ===================================================================
-            // 1. HEADER SECTION (FIGMA NODE 1520:1759 / 32:2)
+            // 1. HEADER SECTION (Responsif untuk semua lebar layar HP)
             // ===================================================================
-            SizedBox(
+            Container(
               width: double.infinity,
-              height: headerHeight,
-              child: Stack(
-                fit: StackFit.expand,
+              color: const Color(0xFF9867C5),
+              padding: EdgeInsets.fromLTRB(
+                20 * scale,
+                (statusBarHeight > 0 ? statusBarHeight + 10 : 34) * 1.0,
+                20 * scale,
+                16 * scale,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Latar Header Ungu Bersih Tanpa Gelembung/Elips (#CA31FF)
-                  Container(
-                    color: const Color(0xFF9867C5),
-                  ),
-
-                  // Logo Dompet & Teks "xema" (Node 834:3707)
-                  // Logo layout w:152 h:152, position x:230 y:-39
-                  // Text xema layout w:64 h:20, position x:327 y:31, font: Rasa Bold 24
-                  Positioned(
-                    top: statusBarHeight - 39,
-                    left: 230,
-                    width: 152,
-                    height: 152,
-                    child: IgnorePointer(
-                      child: Image.asset(
-                        'assets/images/logo.png',
-                        fit: BoxFit.contain,
-                      ),
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: Image.asset(
+                      'assets/images/xema_header_logo_flawless.png',
+                      height: 34 * scale,
+                      fit: BoxFit.contain,
                     ),
                   ),
-                  Positioned(
-                    top: statusBarHeight + 31,
-                    left: 327,
-                    width: 64,
-                    height: 28,
-                    child: Text(
-                      'xema',
-                      style: GoogleFonts.rasa(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        height: 1.0,
-                      ),
+                  SizedBox(height: 4 * scale),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: screenWidth - (40 * scale),
                     ),
-                  ),
-
-                  // Kapsul Oval Profil Lisa Arunia (Node 834:3711)
-                  // Dimensi Figma Group: Position X: 21, Y: 58 | Dimensions W: 251, H: 62
-                  Positioned(
-                    top: statusBarHeight + 58,
-                    left: 21,
-                    width: 251,
-                    height: 62,
-                    child: Stack(
-                      children: [
-                        // 1. Background Kapsul Oval Figma:
-                        // d="M0 25C0 11.1929 11.1929 0 25 0H194C207.807 0 219 11.1929 219 25V36C219 49.8071 207.807 61 194 61H25C11.1929 61 0 49.8071 0 36V25Z" fill="#8F46A8" opacity="0.5"
-                        Positioned(
-                          left: 0,
-                          top: 0,
-                          width: 219,
-                          height: 61,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF7E51B3).withValues(alpha: 0.50),
-                              borderRadius: BorderRadius.circular(25),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12 * scale,
+                        vertical: 10 * scale,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF7E51B3).withValues(alpha: 0.50),
+                        borderRadius: BorderRadius.circular(25 * scale),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 40 * scale,
+                            height: 40 * scale,
+                            child: ValueListenableBuilder<Uint8List?>(
+                              valueListenable:
+                                  WalletService.userAvatarBytesNotifier,
+                              builder: (context, avatarBytes, _) {
+                                if (avatarBytes != null) {
+                                  return ClipOval(
+                                    child: Image.memory(
+                                      avatarBytes,
+                                      width: 40 * scale,
+                                      height: 40 * scale,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  );
+                                }
+                                return Image.asset(
+                                  'assets/profile/figma_avatar_user.png',
+                                  width: 40 * scale,
+                                  height: 40 * scale,
+                                  fit: BoxFit.contain,
+                                );
+                              },
                             ),
                           ),
-                        ),
-
-                        // 2. Avatar User Asli Figma (Posisi Center: cx=30.5, cy=28.5)
-                        // Bounding Box: X: 11, Y: 9, Diameter: 39.4 x 39.4
-                        Positioned(
-                          left: 11,
-                          top: 9,
-                          width: 39.4,
-                          height: 39.4,
-                          child: ValueListenableBuilder<Uint8List?>(
-                            valueListenable:
-                                WalletService.userAvatarBytesNotifier,
-                            builder: (context, avatarBytes, _) {
-                              if (avatarBytes != null) {
-                                return ClipOval(
-                                  child: Image.memory(
-                                    avatarBytes,
-                                    width: 39.4,
-                                    height: 39.4,
-                                    fit: BoxFit.cover,
-                                  ),
-                                );
-                              }
-                              return Image.asset(
-                                'assets/profile/figma_avatar_user.png',
-                                width: 39.4,
-                                height: 39.4,
-                                fit: BoxFit.contain,
-                              );
-                            },
-                          ),
-                        ),
-
-                        Positioned(
-                          left: 64.86,
-                          top: 13,
-                          child: ValueListenableBuilder<String>(
-                            valueListenable: WalletService.userNameNotifier,
-                            builder: (context, userName, _) {
-                              return Text(
-                                userName.toUpperCase(),
-                                style: GoogleFonts.poltawskiNowy(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                  letterSpacing: 0.5,
+                          SizedBox(width: 12 * scale),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ValueListenableBuilder<String>(
+                                  valueListenable: WalletService.userNameNotifier,
+                                  builder: (context, userName, _) {
+                                    return Text(
+                                      userName.toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.poltawskiNowy(
+                                        fontSize: 15 * scale,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-
-                        Positioned(
-                          left: 61.68,
-                          top: 35,
-                          child: ValueListenableBuilder<String>(
-                            valueListenable: WalletService.userPhoneNotifier,
-                            builder: (context, _, __) {
-                              return Text(
-                                WalletService.formattedUserPhone,
-                                style: GoogleFonts.robotoSlab(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: const Color(0xFFEFE8F8),
-                                  letterSpacing: 0.3,
+                                const SizedBox(height: 2),
+                                ValueListenableBuilder<String>(
+                                  valueListenable: WalletService.userPhoneNotifier,
+                                  builder: (context, _, __) {
+                                    return Text(
+                                      WalletService.formattedUserPhone,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.robotoSlab(
+                                        fontSize: 12.5 * scale,
+                                        fontWeight: FontWeight.w500,
+                                        color: const Color(0xFFEFE8F8),
+                                        letterSpacing: 0.3,
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                          SizedBox(width: 6 * scale),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
 
-            // Posisi Y Figma: Dari Header (Y=128) ke Card (Y=186) = 186 - 128 = 58px.
-            const SizedBox(height: 58),
+            SizedBox(height: 26 * scale),
 
             // ===================================================================
-            // 2. KARTU MENU UTAMA (FIGMA RECTANGLE 25: NODE 529:171)
-            // Layout: W 336, H 427, Corner Radius 25
-            // Fill: #FFFFFF
-            // Double Stroke Figma: #CA31FF 100% inside 1px & #000000 20%
-            // Effects: Drop Shadow rgba(213, 56, 249, 0.52) (#D538F9), blur 5, spread 3, offset (0, 4)
+            // 2. KARTU MENU UTAMA (Responsif agar muat rapi di berbagai ukuran layar)
             // ===================================================================
-            Center(
-              child: Container(
-                width: 336,
-                height: 427,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(25),
-                  border: Border.all(
-                    color: const Color(0xFF9867C5),
-                    width: 1.0,
-                  ),
-                  boxShadow: const [
-                    // Figma exact drop shadow: filter0_d_32_2
-                    // stdDeviation: 2.5 (blurRadius: 5), dx: 0, dy: 4, spread: 3
-                    // Color: #D538F9 dengan opacity 0.52 (0x859867C5)
-                    BoxShadow(
-                      color: Color(0x859867C5),
-                      blurRadius: 5,
-                      offset: Offset(0, 4),
-                      spreadRadius: 3,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    // Row 1: Profil Saya (Tinggi baris ~103.7px)
-                    Expanded(
-                      flex: 104,
-                      child: _buildMenuRow(
-                        iconAsset: 'assets/profile/icon_user.png',
-                        iconWidth: 32,
-                        iconHeight: 34,
-                        title: 'Profil Saya',
-                        isFirst: true,
-                        isLast: false,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const EditProfileScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const _FigmaDivider(),
-
-                    // Row 2: Pengaturan (Tinggi baris ~104.2px)
-                    Expanded(
-                      flex: 104,
-                      child: _buildMenuRow(
-                        iconAsset: 'assets/profile/icon_gear.png',
-                        iconWidth: 36,
-                        iconHeight: 36,
-                        title: 'Pengaturan',
-                        isFirst: false,
-                        isLast: false,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const SettingsScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const _FigmaDivider(),
-
-                    // Row 3: Keamanan (Tinggi baris ~106.0px)
-                    Expanded(
-                      flex: 106,
-                      child: _buildMenuRow(
-                        iconAsset: 'assets/profile/icon_shield.png',
-                        iconWidth: 34,
-                        iconHeight: 32,
-                        title: 'Keamanan',
-                        isFirst: false,
-                        isLast: false,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const SecurityScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const _FigmaDivider(),
-
-                    // Row 4: Bantuan (Tinggi baris ~113.0px)
-                    Expanded(
-                      flex: 113,
-                      child: _buildMenuRow(
-                        iconAsset: 'assets/profile/icon_help.png',
-                        iconWidth: 32,
-                        iconHeight: 32,
-                        title: 'Bantuan',
-                        isFirst: false,
-                        isLast: true,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const HelpScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Posisi tombol Log Out di SVG Figma:
-            // Card bottom Y = 186 + 427 = 613
-            // Log Out top Y = 666
-            // Jarak tepat: 666 - 613 = 53px
-            const SizedBox(height: 53),
-
-            // ===================================================================
-            // 3. TOMBOL LOG OUT (FIGMA NODE 529:170)
-            // Layout: W 319, H 46, Corner Radius 23 (rx="23" di SVG)
-            // Fill: #FFFFFF
-            // Stroke: #CA31FF 100% 1px & #000000 20%
-            // Effects: Drop Shadow rgba(213, 56, 249, 0.52), blur 5, spread 3, offset (0, 4)
-            // Text: "Log Out", Poltawski Nowy SemiBold 18, Fill: #FA2323
-            // ===================================================================
-            Center(
-              child: GestureDetector(
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) {
-                      return AlertDialog(
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20)),
-                        title: const Text('Keluar dari Akun?'),
-                        content: const Text(
-                            'Apakah Anda yakin ingin keluar dari akun Xema ini?'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Batal'),
-                          ),
-                          TextButton(
-                            onPressed: () async {
-                              await WalletService.signOutSession();
-                              if (!context.mounted) return;
-                              Navigator.pop(context);
-                              Navigator.pushAndRemoveUntil(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const LoginScreen()),
-                                (route) => false,
-                              );
-                            },
-                            child: const Text('Keluar',
-                                style: TextStyle(color: Color(0xFFFA2323))),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24 * scale),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
                 child: Container(
-                  width: 319,
-                  height: 46,
+                  width: double.infinity,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(23),
+                    borderRadius: BorderRadius.circular(25),
                     border: Border.all(
                       color: const Color(0xFF9867C5),
                       width: 1.0,
@@ -378,20 +182,165 @@ class UserProfileTabScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    'Log Out',
-                    style: GoogleFonts.poltawskiNowy(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFFFA2323),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildMenuRow(
+                        iconAsset: 'assets/profile/icon_user.png',
+                        iconWidth: 32,
+                        iconHeight: 34,
+                        title: 'Profil Saya',
+                        isFirst: true,
+                        isLast: false,
+                        scale: scale,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const EditProfileScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const _FigmaDivider(),
+                      _buildMenuRow(
+                        iconAsset: 'assets/profile/icon_gear.png',
+                        iconWidth: 36,
+                        iconHeight: 36,
+                        title: 'Pengaturan',
+                        isFirst: false,
+                        isLast: false,
+                        scale: scale,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const SettingsScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const _FigmaDivider(),
+                      _buildMenuRow(
+                        iconAsset: 'assets/profile/icon_shield.png',
+                        iconWidth: 34,
+                        iconHeight: 32,
+                        title: 'Keamanan',
+                        isFirst: false,
+                        isLast: false,
+                        scale: scale,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const SecurityScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const _FigmaDivider(),
+                      _buildMenuRow(
+                        iconAsset: 'assets/profile/icon_help.png',
+                        iconWidth: 32,
+                        iconHeight: 32,
+                        title: 'Bantuan',
+                        isFirst: false,
+                        isLast: true,
+                        scale: scale,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const HelpScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            SizedBox(height: 24 * scale),
+
+            // ===================================================================
+            // 3. TOMBOL LOG OUT
+            // ===================================================================
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 32 * scale),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: GestureDetector(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (context) {
+                        return AlertDialog(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20)),
+                          title: const Text('Keluar dari Akun?'),
+                          content: const Text(
+                              'Apakah Anda yakin ingin keluar dari akun Xema ini?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text('Batal'),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                await WalletService.signOutSession();
+                                if (!context.mounted) return;
+                                Navigator.pop(context);
+                                Navigator.pushAndRemoveUntil(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const LoginScreen()),
+                                  (route) => false,
+                                );
+                              },
+                              child: const Text('Keluar',
+                                  style: TextStyle(color: Color(0xFFFA2323))),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(23),
+                      border: Border.all(
+                        color: const Color(0xFF9867C5),
+                        width: 1.0,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x859867C5),
+                          blurRadius: 5,
+                          offset: Offset(0, 4),
+                          spreadRadius: 3,
+                        ),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Log Out',
+                      style: GoogleFonts.poltawskiNowy(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFFA2323),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
 
-            const SizedBox(height: 104),
+            SizedBox(height: 28 * scale),
           ],
         ),
       ),
@@ -405,6 +354,7 @@ class UserProfileTabScreen extends StatelessWidget {
     required String title,
     required bool isFirst,
     required bool isLast,
+    required double scale,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -414,48 +364,46 @@ class UserProfileTabScreen extends StatelessWidget {
         bottom: isLast ? const Radius.circular(25) : Radius.zero,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: EdgeInsets.symmetric(
+          horizontal: 24 * scale,
+          vertical: 20 * scale,
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Ikon Menu Asli Figma dengan warna tepat #52086B
             SizedBox(
-              width: 40,
-              height: 40,
+              width: 40 * scale,
+              height: 40 * scale,
               child: Center(
                 child: Image.asset(
                   iconAsset,
-                  width: iconWidth,
-                  height: iconHeight,
+                  width: iconWidth * scale,
+                  height: iconHeight * scale,
                   fit: BoxFit.contain,
                   color: const Color(0xFF6B3FA0),
                   filterQuality: FilterQuality.high,
                 ),
               ),
             ),
-            const SizedBox(width: 20),
-
-            // Teks Label Menu (Poltawski Nowy SemiBold (w600) 20px Asli Figma)
+            SizedBox(width: 20 * scale),
             Expanded(
               child: Text(
                 title,
                 style: GoogleFonts.poltawskiNowy(
-                  fontSize: 20,
+                  fontSize: 20 * scale,
                   fontWeight: FontWeight.w600,
                   color: const Color(0xFF000000),
                 ),
               ),
             ),
-
-            // Ikon Panah Kanan Asli Figma (Node 38:167 - Vector arrow) dengan warna #52086B
             SizedBox(
-              width: 26,
-              height: 26,
+              width: 26 * scale,
+              height: 26 * scale,
               child: Center(
                 child: Image.asset(
                   'assets/profile/icon_arrow.png',
-                  width: 22,
-                  height: 20,
+                  width: 22 * scale,
+                  height: 20 * scale,
                   fit: BoxFit.contain,
                   color: const Color(0xFF6B3FA0),
                   filterQuality: FilterQuality.high,
