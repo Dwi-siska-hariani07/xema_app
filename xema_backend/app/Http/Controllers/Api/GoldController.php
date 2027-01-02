@@ -204,22 +204,27 @@ class GoldController extends Controller
                 'metadata' => ['grams' => $units / self::SCALE, 'price' => $price, 'pph22' => $payment['tax']],
             ]);
 
-            if ($buy) {
-                DB::afterCommit(fn () => app(TransactionEmailService::class)->sendIfOutgoing($user, $transaction));
-            } else {
-                DB::afterCommit(function () use ($user, $trade, $net) {
-                    try {
-                        $formatted = number_format($net, 0, ',', '.');
-                        app(FcmService::class)->sendToUser(
-                            $user,
-                            'Penjualan emas berhasil',
-                            "Rp {$formatted} masuk ke saldo XEMA. Referensi: {$trade['reference_no']}.",
-                        );
-                    } catch (\Throwable $error) {
-                        report($error);
+            DB::afterCommit(function () use ($user, $transaction, $trade, $net, $units, $buy) {
+                if ($buy) {
+                    app(TransactionEmailService::class)->sendIfOutgoing($user, $transaction);
+                }
+
+                try {
+                    $formatted = number_format($net, 0, ',', '.');
+                    if ($buy) {
+                        $gramsFormatted = number_format($units / self::SCALE, 4, ',', '.');
+                        $title = 'Pembelian emas berhasil';
+                        $body = "Pembelian {$gramsFormatted} g emas (Rp {$formatted}) berhasil. Referensi: {$trade['reference_no']}.";
+                    } else {
+                        $title = 'Penjualan emas berhasil';
+                        $body = "Rp {$formatted} masuk ke saldo XEMA. Referensi: {$trade['reference_no']}.";
                     }
-                });
-            }
+
+                    app(FcmService::class)->sendToUser($user, $title, $body, 'transaction');
+                } catch (\Throwable $error) {
+                    report($error);
+                }
+            });
 
             return response()->json($this->snapshot($wallet, $day) + ['trade' => $trade], 201);
         }, 3);

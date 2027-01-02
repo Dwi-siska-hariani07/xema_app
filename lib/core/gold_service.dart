@@ -191,6 +191,6 @@ class GoldOrder {
     updated = GoldSummary.fromJson(response);
     receipt = GoldReceipt(response['trade'] as Map<String, dynamic>, buy: buy);
     unawaited(ApiService.fetchTransactions());
-    if (!buy) unawaited(ApiService.fetchNotifications());
+    unawaited(ApiService.fetchNotifications());
   }
 }

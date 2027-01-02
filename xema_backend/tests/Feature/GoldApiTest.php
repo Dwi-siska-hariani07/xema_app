@@ -191,4 +191,20 @@ class GoldApiTest extends TestCase
         $this->postJson('/api/gold/sell/quote', ['amount' => 100000])->assertUnprocessable();
     }
 
+    public function test_gold_buy_and_sell_create_in_app_notifications(): void
+    {
+        $this->loginWithWallet(2300000);
+        $this->trade('buy', 500000, 'buy-notif')->assertCreated();
+        $this->assertDatabaseHas('push_notifications', [
+            'title' => 'Pembelian emas berhasil',
+            'type' => 'transaction',
+        ]);
+
+        $this->trade('sell', 225000, 'sell-notif')->assertCreated();
+        $this->assertDatabaseHas('push_notifications', [
+            'title' => 'Penjualan emas berhasil',
+            'type' => 'transaction',
+        ]);
+    }
+
 }
