@@ -33,6 +33,7 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KEY_PASSPHRASE: ${{ secrets.SSH_KEY_PASSPHRASE }}
         run: |
           set -euo pipefail
           PORT="${SSH_PORT:-64000}"
@@ -41,7 +42,18 @@ jobs:
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
 
-          ssh -i ~/.ssh/deploy_key \
+          SSH_KEY_ARGS="-i ~/.ssh/deploy_key"
+          if [ -n "${SSH_KEY_PASSPHRASE:-}" ]; then
+            eval "$(ssh-agent -s)"
+            ASKPASS_SCRIPT="$(mktemp)"
+            printf '#!/bin/sh\nprintf "%%s\\n" "$SSH_KEY_PASSPHRASE"\n' > "$ASKPASS_SCRIPT"
+            chmod 700 "$ASKPASS_SCRIPT"
+            DISPLAY=1 SSH_ASKPASS="$ASKPASS_SCRIPT" SSH_ASKPASS_REQUIRE=force ssh-add ~/.ssh/deploy_key </dev/null
+            rm -f "$ASKPASS_SCRIPT"
+            SSH_KEY_ARGS=""
+          fi
+
+          ssh $SSH_KEY_ARGS \
             -o StrictHostKeyChecking=accept-new \
             -o ConnectTimeout=15 \
             -p "$PORT" \
