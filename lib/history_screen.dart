@@ -70,7 +70,7 @@ class _HistoryScreenState extends State<HistoryScreen>
     return Container(
       width: double.infinity,
       height: headerHeight,
-      color: const Color(0xFFAD84D4),
+      color: const Color(0xFF9867C5),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -103,11 +103,11 @@ class _HistoryScreenState extends State<HistoryScreen>
                     child: Text(
                       'Riwayat Transaksi',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.robotoSlab(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF6B3FA0),
-                      ),
+                        style: GoogleFonts.robotoSlab(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                     ),
                   ),
                   // Tombol Ikon Kalender
@@ -122,11 +122,11 @@ class _HistoryScreenState extends State<HistoryScreen>
                         builder: (context, child) {
                           return Theme(
                             data: Theme.of(context).copyWith(
-                              colorScheme: const ColorScheme.light(
-                                primary: Color(0xFFAD84D4),
-                                onPrimary: Colors.white,
-                                onSurface: AppColors.textDark,
-                              ),
+                                colorScheme: const ColorScheme.light(
+                                  primary: Color(0xFF9867C5),
+                                  onPrimary: Colors.white,
+                                  onSurface: AppColors.textDark,
+                                ),
                             ),
                             child: child!,
                           );
@@ -142,6 +142,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                         width: 26,
                         height: 26,
                         fit: BoxFit.contain,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -157,11 +158,10 @@ class _HistoryScreenState extends State<HistoryScreen>
             right: 0,
             child: TabBar(
               controller: _tabController,
-              labelColor: const Color(0xFF6B3FA0),
-              unselectedLabelColor:
-                  const Color(0xFF6B3FA0).withValues(alpha: 0.65),
-              indicatorColor: const Color(0xFF6B3FA0),
-              indicatorWeight: 2.5,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white.withValues(alpha: 0.75),
+              indicatorColor: Colors.white,
+              indicatorWeight: 3.0,
               indicatorSize: TabBarIndicatorSize.label,
               labelStyle: GoogleFonts.cormorantGaramond(
                 fontSize: 19,
