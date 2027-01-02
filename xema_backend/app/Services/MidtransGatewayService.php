@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -327,20 +328,139 @@ class MidtransGatewayService
         return null;
     }
 
+    public function resolveMerchantId(?string $orderId = null, ?string $gatewayUrl = null): ?string
+    {
+        $configured = trim((string) env('MIDTRANS_MERCHANT_ID', ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        $serverKey = (string) env('MIDTRANS_SERVER_KEY', '');
+        if ($serverKey === '') {
+            return null;
+        }
+
+        $cacheKey = 'midtrans_merchant_id_' . sha1($serverKey);
+        $cached = Cache::get($cacheKey);
+        if (is_string($cached) && trim($cached) !== '') {
+            return trim($cached);
+        }
+
+        $found = $this->discoverMerchantIdFromRemote($serverKey, $orderId, $gatewayUrl);
+        if ($found !== null) {
+            Cache::put($cacheKey, $found, now()->addDays(7));
+        }
+
+        return $found;
+    }
+
+    private function discoverMerchantIdFromRemote(string $serverKey, ?string $orderId, ?string $gatewayUrl): ?string
+    {
+        try {
+            if (is_string($orderId) && trim($orderId) !== '') {
+                $v2Merchant = $this->fetchMerchantIdFromV2($serverKey, trim($orderId));
+                if ($v2Merchant !== null) {
+                    return $v2Merchant;
+                }
+            }
+
+            foreach ($this->buildPaymentLinkCandidates($orderId, $gatewayUrl) as $candidate) {
+                $attempt = Http::withBasicAuth($serverKey, '')
+                    ->acceptJson()
+                    ->timeout(4)
+                    ->get(self::PAYMENT_LINK_ENDPOINT . '/' . rawurlencode($candidate));
+                if (! $attempt->successful()) {
+                    continue;
+                }
+
+                $direct = trim((string) ($attempt->json('merchant_id') ?? $attempt->json('last_payment.merchant_id') ?? ''));
+                if ($direct !== '') {
+                    return $direct;
+                }
+
+                $childIds = [];
+                $lastOrderId = trim((string) ($attempt->json('last_payment.order_id') ?? ''));
+                if ($lastOrderId !== '') {
+                    $childIds[] = $lastOrderId;
+                }
+                $purchases = $attempt->json('purchases');
+                if (is_array($purchases)) {
+                    foreach (array_reverse($purchases) as $purchase) {
+                        if (! is_array($purchase)) {
+                            continue;
+                        }
+                        $directPurchase = trim((string) ($purchase['merchant_id'] ?? ''));
+                        if ($directPurchase !== '') {
+                            return $directPurchase;
+                        }
+                        $childOrderId = trim((string) ($purchase['order_id'] ?? ''));
+                        if ($childOrderId !== '') {
+                            $childIds[] = $childOrderId;
+                        }
+                    }
+                }
+
+                foreach (array_values(array_unique($childIds)) as $childOrderId) {
+                    $v2Merchant = $this->fetchMerchantIdFromV2($serverKey, $childOrderId);
+                    if ($v2Merchant !== null) {
+                        return $v2Merchant;
+                    }
+                }
+                break;
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    private function fetchMerchantIdFromV2(string $serverKey, string $orderId): ?string
+    {
+        try {
+            $resp = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(4)
+                ->get(self::STATUS_BASE_URL . rawurlencode($orderId) . '/status');
+            if ($resp->successful()) {
+                $mid = trim((string) ($resp->json('merchant_id') ?? ''));
+                if ($mid !== '') {
+                    return $mid;
+                }
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function buildPaymentLinkCandidates(?string $orderId, ?string $gatewayUrl): array
+    {
+        $candidates = [];
+        if (is_string($gatewayUrl) && $gatewayUrl !== '') {
+            $urlPath = (string) parse_url($gatewayUrl, PHP_URL_PATH);
+            $slug = trim(basename($urlPath));
+            if ($slug !== '' && $slug !== 'payment-links') {
+                $candidates[] = $slug;
+            }
+        }
+        if (is_string($orderId) && trim($orderId) !== '') {
+            $cleanOrderId = trim($orderId);
+            $candidates[] = Str::lower($cleanOrderId);
+            $candidates[] = $cleanOrderId;
+        }
+
+        return array_values(array_unique(array_filter($candidates, static fn ($v) => is_string($v) && $v !== '')));
+    }
+
     private function checkPaymentLinkOrderStatus(string $serverKey, string $orderId, ?string $gatewayUrl = null): ?string
     {
         try {
-            $candidates = [];
-            if (is_string($gatewayUrl) && $gatewayUrl !== '') {
-                $urlPath = (string) parse_url($gatewayUrl, PHP_URL_PATH);
-                $slug = trim(basename($urlPath));
-                if ($slug !== '' && $slug !== 'payment-links') {
-                    $candidates[] = $slug;
-                }
-            }
-            $candidates[] = Str::lower($orderId);
-            $candidates[] = $orderId;
-            $candidates = array_values(array_unique(array_filter($candidates, static fn ($v) => is_string($v) && $v !== '')));
+            $candidates = $this->buildPaymentLinkCandidates($orderId, $gatewayUrl);
 
             $response = null;
             foreach ($candidates as $candidate) {

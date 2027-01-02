@@ -778,6 +778,26 @@ class ApiService {
     );
   }
 
+  static Future<String?> fetchMidtransMerchantId({String? reference}) async {
+    if (authToken == null) return null;
+    try {
+      final cleanRef = reference?.trim() ?? '';
+      final uri = Uri.parse('$baseUrl/transactions/midtrans/merchant-id').replace(
+        queryParameters: cleanRef.isNotEmpty ? {'reference': cleanRef} : null,
+      );
+      final response = await http
+          .get(uri, headers: _headers(authenticated: true))
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final merchantId = data['merchant_id']?.toString().trim() ?? '';
+      return merchantId.isNotEmpty ? merchantId : null;
+    } catch (e) {
+      debugPrint('ApiService fetchMidtransMerchantId: $e');
+      return null;
+    }
+  }
+
   static Future<String> checkMidtransTopup({String? reference}) async {
     if (authToken == null) return 'unavailable';
     try {

@@ -867,6 +867,27 @@ class TransactionController extends Controller
         return self::checkMidtransRemoteStatus($orderId, $gatewayUrl);
     }
 
+    public function resolveMidtransMerchantId(Request $request, MidtransGatewayService $gateway): JsonResponse
+    {
+        $reference = trim((string) $request->query('reference', ''));
+        $transaction = null;
+        if ($reference !== '') {
+            $transaction = Transaction::where('user_id', $request->user()->id)
+                ->where('reference_no', $reference)
+                ->first();
+        }
+
+        $merchantId = $gateway->resolveMerchantId(
+            $transaction?->reference_no ?? ($reference !== '' ? $reference : null),
+            $transaction?->payment_gateway_url
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'merchant_id' => $merchantId,
+        ]);
+    }
+
     public static function checkMidtransRemoteStatus(string $orderId, ?string $gatewayUrl = null): ?string
     {
         return app(MidtransGatewayService::class)->checkOrderStatus($orderId, $gatewayUrl);

@@ -307,6 +307,10 @@ class _BankPaymentInstructionScreenState
                   title: 'Pembayaran Midtrans',
                   confirmLabel: 'Cek Status',
                   simulatorChannel: widget.channelCode,
+                  merchantIdLoader: () => ApiService.fetchMidtransMerchantId(
+                    reference:
+                        widget.initialOrderId ?? widget.initialReferenceNo,
+                  ),
                 ),
               ),
             );
@@ -345,6 +349,10 @@ class _BankPaymentInstructionScreenState
                   confirmLabel: 'Selesai & Cek Status',
                   showSimulatorShortcut: false,
                   simulatorChannel: widget.channelCode,
+                  merchantIdLoader: () => ApiService.fetchMidtransMerchantId(
+                    reference:
+                        widget.initialOrderId ?? widget.initialReferenceNo,
+                  ),
                 ),
               ),
             );

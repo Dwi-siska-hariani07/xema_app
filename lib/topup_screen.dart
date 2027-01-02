@@ -395,6 +395,8 @@ class _TopUpScreenState extends State<TopUpScreen> {
               : 'Top Up Midtrans Sandbox',
           confirmLabel: 'Cek Pembayaran',
           simulatorChannel: channel,
+          merchantIdLoader: () =>
+              ApiService.fetchMidtransMerchantId(reference: reference),
         ),
       ),
     );
@@ -456,6 +458,8 @@ class _TopUpScreenState extends State<TopUpScreen> {
                 : 'Top Up Midtrans Sandbox',
             confirmLabel: 'Cek Pembayaran',
             simulatorChannel: channel,
+            merchantIdLoader: () =>
+                ApiService.fetchMidtransMerchantId(reference: reference),
           ),
         ),
       );

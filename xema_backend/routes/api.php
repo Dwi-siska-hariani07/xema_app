@@ -52,6 +52,7 @@ Route::middleware(['auth:sanctum', RequireCompletedFirebaseProfile::class])->gro
     Route::get('/tarik-tunai/rules', [TransactionController::class, 'cashWithdrawalRules']);
     Route::get('/pulsa/promo', [TransactionController::class, 'pulsaPromo']);
     Route::post('/topups/midtrans/check', [TransactionController::class, 'checkMidtransTopup'])->middleware('throttle:15,1');
+    Route::get('/transactions/midtrans/merchant-id', [TransactionController::class, 'resolveMidtransMerchantId']);
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::post('/transactions', [TransactionController::class, 'store']);
     Route::get('/transactions/{transaction}/status', [TransactionController::class, 'showStatus']);

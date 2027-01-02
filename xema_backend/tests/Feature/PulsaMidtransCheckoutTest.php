@@ -668,4 +668,56 @@ class PulsaMidtransCheckoutTest extends TestCase
         $this->assertSame('success', $tx2->fresh()->status);
         $this->assertSame(200000, (int) $user->wallet()->firstOrFail()->balance);
     }
+
+    public function test_resolves_midtrans_merchant_id_from_payment_link_purchase_v2_status(): void
+    {
+        $serverKey = 'SB-Mid-server-MerchantLookupKey';
+        putenv('MIDTRANS_MERCHANT_ID=');
+        unset($_ENV['MIDTRANS_MERCHANT_ID']);
+        putenv("MIDTRANS_SERVER_KEY={$serverKey}");
+        $_ENV['MIDTRANS_SERVER_KEY'] = $serverKey;
+        \Illuminate\Support\Facades\Cache::forget('midtrans_merchant_id_' . sha1($serverKey));
+
+        $user = $this->makeUser();
+        $tx = Transaction::create([
+            'user_id' => $user->id,
+            'reference_no' => 'XM-TOPUP-INDOMARET-123',
+            'type' => 'topup',
+            'title' => 'Top Up Indomaret Rp 50.000',
+            'provider' => 'Indomaret',
+            'payment_method' => 'Midtrans Sandbox Gateway',
+            'amount' => 50000,
+            'admin_fee' => 0,
+            'total_amount' => 50000,
+            'status' => 'pending',
+            'payment_gateway_url' => 'https://app.sandbox.midtrans.com/payment-links/indomaret-slug-123',
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/XM-TOPUP-INDOMARET-123/status' => Http::response([
+                'status_code' => '404',
+            ], 200),
+            'https://api.sandbox.midtrans.com/v1/payment-links/indomaret-slug-123' => Http::response([
+                'purchases' => [
+                    [
+                        'order_id' => 'XM-TOPUP-INDOMARET-123-child1',
+                        'payment_status' => 'pending',
+                    ],
+                ],
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/XM-TOPUP-INDOMARET-123-child1/status' => Http::response([
+                'status_code' => '201',
+                'merchant_id' => 'G123456789',
+                'payment_type' => 'cstore',
+                'transaction_status' => 'pending',
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/transactions/midtrans/merchant-id?reference=' . $tx->reference_no);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('merchant_id', 'G123456789');
+    }
 }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -54,10 +55,36 @@ class MidtransWebViewScreen extends StatefulWidget {
       'mandiri' => 'https://simulator.sandbox.midtrans.com/openapi/va/index?bank=mandiri',
       'permata' => 'https://simulator.sandbox.midtrans.com/openapi/va/index?bank=permata',
       'seabank' => 'https://simulator.sandbox.midtrans.com/openapi/va/index?bank=seabank',
+      'indomaret' =>
+        'https://simulator.sandbox.midtrans.com/indomaret/phoenix/index',
+      'alfamart' => 'https://simulator.sandbox.midtrans.com/alfamart/index',
       'qris' || 'gopay' || 'dana' || 'ovo' || 'shopeepay' =>
         'https://simulator.sandbox.midtrans.com/v2/qris/index',
       _ => simulatorUrl,
     };
+  }
+
+  static bool isIndomaretSimulatorUrl(String rawUrl) {
+    return rawUrl.trim().toLowerCase().contains(
+      'simulator.sandbox.midtrans.com/indomaret',
+    );
+  }
+
+  /// Mengisi kolom Merchant Id (`product_code`) secara otomatis di simulator Indomaret
+  /// tanpa menyentuh `payment_code` sehingga kode pembayaran tetap disalin manual.
+  static String buildIndomaretMerchantFillJs(String merchantId) {
+    final encoded = jsonEncode(merchantId.trim());
+    return '''
+(function() {
+  var mid = $encoded;
+  if (!mid) return;
+  var el = document.querySelector('input[name="product_code"], input#product_code');
+  if (!el || el.value === mid) return;
+  el.value = mid;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+})();
+''';
   }
 
   final String paymentUrl;
@@ -65,6 +92,7 @@ class MidtransWebViewScreen extends StatefulWidget {
   final String confirmLabel;
   final bool showSimulatorShortcut;
   final String? simulatorChannel;
+  final Future<String?> Function()? merchantIdLoader;
 
   const MidtransWebViewScreen({
     super.key,
@@ -73,6 +101,7 @@ class MidtransWebViewScreen extends StatefulWidget {
     this.confirmLabel = 'Cek Status Pembayaran',
     this.showSimulatorShortcut = true,
     this.simulatorChannel,
+    this.merchantIdLoader,
   });
 
   @override
@@ -104,13 +133,61 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
   double _progress = 0;
   late bool _onSimulator;
   bool _hasPopped = false;
+  String? _resolvedMerchantId;
+  String _currentUrl = '';
 
   void _syncSimulatorFlag(String rawUrl) {
+    _currentUrl = rawUrl;
     if (!mounted) return;
     final isSim = rawUrl.toLowerCase().contains('simulator.sandbox.midtrans.com');
     if (isSim != _onSimulator) {
       setState(() => _onSimulator = isSim);
     }
+  }
+
+  Future<void> _applyIndomaretMerchantFillIfReady(String url) async {
+    if (!MidtransWebViewScreen.isIndomaretSimulatorUrl(url)) return;
+    final mid = _resolvedMerchantId ?? await _ensureMerchantIdLoaded();
+    if (!mounted || mid == null || mid.isEmpty) return;
+    if (!MidtransWebViewScreen.isIndomaretSimulatorUrl(_currentUrl)) return;
+    await _controller.runJavaScript(
+      MidtransWebViewScreen.buildIndomaretMerchantFillJs(mid),
+    );
+  }
+
+  Future<String?> _ensureMerchantIdLoaded() async {
+    if (_resolvedMerchantId != null && _resolvedMerchantId!.isNotEmpty) {
+      return _resolvedMerchantId;
+    }
+
+    if (!_onSimulator) {
+      try {
+        final raw = await _controller.runJavaScriptReturningResult(
+          "(document.body && document.body.innerText) ? document.body.innerText : ''",
+        );
+        final text = raw.toString();
+        final match = RegExp(
+          r'Merchant\s*Id\s*[:#]?\s*([A-Z]\d{6,})',
+          caseSensitive: false,
+        ).firstMatch(text);
+        if (match != null && (match.group(1) ?? '').isNotEmpty) {
+          _resolvedMerchantId = match.group(1)!.trim();
+          return _resolvedMerchantId;
+        }
+      } catch (_) {}
+    }
+
+    final loader = widget.merchantIdLoader;
+    if (loader != null) {
+      try {
+        final fetched = await loader();
+        if (fetched != null && fetched.trim().isNotEmpty) {
+          _resolvedMerchantId = fetched.trim();
+          return _resolvedMerchantId;
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   void _finishCheckout() {
@@ -143,7 +220,12 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
   @override
   void initState() {
     super.initState();
+    _currentUrl = widget.paymentUrl;
     _onSimulator = widget.paymentUrl.contains('simulator.sandbox.midtrans.com');
+    if (_onSimulator &&
+        MidtransWebViewScreen.isIndomaretSimulatorUrl(widget.paymentUrl)) {
+      _ensureMerchantIdLoaded();
+    }
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
@@ -156,6 +238,7 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
           onPageFinished: (url) {
             _syncSimulatorFlag(url);
             _controller.runJavaScript(_windowOpenBridgeJs);
+            _applyIndomaretMerchantFillIfReady(url);
           },
           onUrlChange: (change) {
             final url = change.url;
@@ -171,13 +254,15 @@ class _MidtransWebViewScreenState extends State<MidtransWebViewScreen> {
       ..loadRequest(Uri.parse(widget.paymentUrl));
   }
 
-  void _openSimulatorInPlace() {
+  Future<void> _openSimulatorInPlace() async {
+    final targetUrl =
+        MidtransWebViewScreen.simulatorUrlForChannel(widget.simulatorChannel);
+    if (MidtransWebViewScreen.isIndomaretSimulatorUrl(targetUrl)) {
+      await _ensureMerchantIdLoaded();
+    }
+    if (!mounted) return;
     setState(() => _onSimulator = true);
-    _controller.loadRequest(
-      Uri.parse(
-        MidtransWebViewScreen.simulatorUrlForChannel(widget.simulatorChannel),
-      ),
-    );
+    _controller.loadRequest(Uri.parse(targetUrl));
   }
 
   void _backToCheckoutLink() {

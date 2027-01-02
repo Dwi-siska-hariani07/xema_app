@@ -617,6 +617,25 @@ void main() {
         ),
         isFalse,
       );
+      expect(
+        MidtransWebViewScreen.simulatorUrlForChannel('indomaret'),
+        'https://simulator.sandbox.midtrans.com/indomaret/phoenix/index',
+      );
+      expect(
+        MidtransWebViewScreen.simulatorUrlForChannel('alfamart'),
+        'https://simulator.sandbox.midtrans.com/alfamart/index',
+      );
+      expect(
+        MidtransWebViewScreen.isIndomaretSimulatorUrl(
+          'https://simulator.sandbox.midtrans.com/indomaret/phoenix/index',
+        ),
+        isTrue,
+      );
+      final fillJs = MidtransWebViewScreen.buildIndomaretMerchantFillJs('G987654321');
+      expect(fillJs, contains('product_code'));
+      expect(fillJs, contains('"G987654321"'));
+      expect(fillJs, isNot(contains('#payment_code')));
+      expect(fillJs, isNot(contains('[name="payment_code"]')));
     });
   });
 }
