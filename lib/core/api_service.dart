@@ -37,6 +37,30 @@ class ApiService {
   );
 
   static String? authToken;
+  static bool _notificationsBaselineLoaded = false;
+  static final Set<String> _seenNotificationKeys = <String>{};
+
+  @visibleForTesting
+  static Future<void> Function({required String title, required String body})?
+      debugLocalNotificationHandler;
+
+  @visibleForTesting
+  static void resetNotificationTracking() {
+    _notificationsBaselineLoaded = false;
+    _seenNotificationKeys.clear();
+  }
+
+  static Future<void> _showLocalBannerNotification({
+    required String title,
+    required String body,
+  }) async {
+    final handler = debugLocalNotificationHandler;
+    if (handler != null) {
+      await handler(title: title, body: body);
+      return;
+    }
+    await FirebaseService.showLocalNotification(title: title, body: body);
+  }
 
   static Map<String, String> _headers({bool authenticated = false}) {
     final headers = <String, String>{
@@ -1080,15 +1104,22 @@ class ApiService {
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        await Future.wait([fetchTransactions(), fetchNotifications()]);
-        final tx = data['transaction'] as Map<String, dynamic>?;
-        final resolvedCash =
-            (tx?['total_amount'] as num?)?.toInt() ?? cashReward ?? (pointsCost ~/ 10);
-        await FirebaseService.showLocalNotification(
-          title: 'Penukaran Xema Poin Berhasil',
-          body:
-              'Penukaran ${WalletService.formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${WalletService.formatRupiah(resolvedCash)} telah ditambahkan ke Xema Wallet.',
-        );
+        final results = await Future.wait<dynamic>([
+          fetchTransactions(),
+          fetchNotifications(),
+        ]);
+        final emittedNotifs = results[1] as int;
+        if (emittedNotifs == 0) {
+          final tx = data['transaction'] as Map<String, dynamic>?;
+          final resolvedCash = (tx?['total_amount'] as num?)?.toInt() ??
+              cashReward ??
+              (pointsCost ~/ 10);
+          await _showLocalBannerNotification(
+            title: 'Penukaran Xema Poin Berhasil',
+            body:
+                'Penukaran ${WalletService.formatRupiah(pointsCost)} Xema Poin berhasil! Saldo Rp ${WalletService.formatRupiah(resolvedCash)} telah ditambahkan ke Xema Wallet.',
+          );
+        }
         return (
           ok: true,
           message: data['message']?.toString() ?? 'Penukaran Xema Poin berhasil!',
@@ -1213,9 +1244,49 @@ class ApiService {
     );
   }
 
+  /// Menerapkan daftar notifikasi dari server ke Inbox dan memunculkan banner lokal
+  /// di HP untuk notifikasi baru yang belum pernah terlihat di sesi aktif.
+  @visibleForTesting
+  static Future<int> applyNotificationsResponse(List<dynamic> rows) async {
+    final list = <Map<String, dynamic>>[];
+    final pendingPopups = <({String title, String body})>[];
+    final wasBaselineLoaded = _notificationsBaselineLoaded;
+
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final map = Map<String, dynamic>.from(row);
+      final title = (map['title'] ?? 'Notifikasi Xema').toString();
+      final body = (map['body'] ?? '').toString();
+      final createdAt = (map['created_at'] ?? '').toString();
+      final key = map['id']?.toString() ?? '$title|$body|$createdAt';
+      final isRead = map['is_read'] == true;
+
+      list.add({
+        'title': title,
+        'body': body,
+        'date': createdAt.split('T').first,
+        'type': (map['type'] ?? 'info').toString(),
+        'is_read': map['is_read'] ?? true,
+      });
+
+      final isNew = _seenNotificationKeys.add(key);
+      if (wasBaselineLoaded && isNew && !isRead && pendingPopups.length < 2) {
+        pendingPopups.add((title: title, body: body));
+      }
+    }
+
+    _notificationsBaselineLoaded = true;
+    WalletService.notificationsNotifier.value = list;
+
+    for (final item in pendingPopups) {
+      await _showLocalBannerNotification(title: item.title, body: item.body);
+    }
+    return pendingPopups.length;
+  }
+
   /// Mengambil daftar notifikasi push dari Laravel (`push_notifications`) ke Inbox HP.
-  static Future<void> fetchNotifications() async {
-    if (authToken == null) return;
+  static Future<int> fetchNotifications() async {
+    if (authToken == null) return 0;
     try {
       final response = await http
           .get(
@@ -1226,22 +1297,12 @@ class ApiService {
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         final rows = decoded['data'] as List<dynamic>? ?? [];
-
-        final list = rows.map<Map<String, dynamic>>((row) {
-          final map = row as Map<String, dynamic>;
-          return {
-            'title': (map['title'] ?? 'Notifikasi Xema').toString(),
-            'body': (map['body'] ?? '').toString(),
-            'date': (map['created_at'] ?? '').toString().split('T').first,
-            'type': (map['type'] ?? 'info').toString(),
-            'is_read': map['is_read'] ?? true,
-          };
-        }).toList();
-        WalletService.notificationsNotifier.value = list;
+        return await applyNotificationsResponse(rows);
       }
     } catch (e) {
       debugPrint('ApiService fetchNotifications error: $e');
     }
+    return 0;
   }
 
   /// Inquiry tagihan atau token PLN ke backend (`POST /api/pln/inquiry`).
@@ -1420,6 +1481,7 @@ class ApiService {
   /// Menghapus token sesi Xema dari memori dan penyimpanan lokal saat Log Out.
   static Future<void> clearPersistedSession() async {
     authToken = null;
+    resetNotificationTracking();
     await persistAuthToken(null);
   }
 
