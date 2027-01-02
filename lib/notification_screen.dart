@@ -383,6 +383,7 @@ class _UnreadEmptyTab extends StatelessWidget {
               width: 330,
               height: 260,
               fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
               errorBuilder: (_, __, ___) => Image.asset(
                 'assets/images/empty_inbox_cat.png',
                 width: 300,
